@@ -66,6 +66,15 @@ describe('catalog and roles', () => {
     expect(hasPermission(SYSTEM_ROLE_PERMISSIONS.CASHIER, 'cash.close_with_variance')).toBe(true);
   });
 
+  it('front desk manages guest profiles but cannot merge, export or anonymize them', () => {
+    const fd = SYSTEM_ROLE_PERMISSIONS.FRONT_DESK;
+    for (const p of ['guests.read', 'guests.create', 'guests.update'] as const)
+      expect(hasPermission(fd, p)).toBe(true);
+    for (const p of ['guests.merge', 'guests.export', 'guests.anonymize'] as const)
+      expect(hasPermission(fd, p)).toBe(false);
+    expect(hasPermission(SYSTEM_ROLE_PERMISSIONS.MANAGER, 'guests.merge')).toBe(true);
+  });
+
   it('catalog.read (read-only product picker) is granted to posting roles, not to settings.manage', () => {
     for (const role of ['FRONT_DESK', 'CASHIER', 'RESTAURANT_STAFF', 'SPA_STAFF', 'MANAGER', 'ADMIN', 'OWNER'] as const)
       expect(hasPermission(SYSTEM_ROLE_PERMISSIONS[role], 'catalog.read'), role).toBe(true);
