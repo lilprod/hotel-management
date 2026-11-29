@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { GuestAlerts } from '@hm/shared';
 import { ApiError } from '@hm/ui';
 
 import { apiClient } from '../auth/session';
@@ -69,6 +70,10 @@ export interface Booker {
   phone: string | null;
   email: string | null;
   isBlacklisted: boolean;
+  blacklistReason?: string | null;
+  vip?: boolean;
+  /** Allergies, blacklist and VIP (EX-44, EX-45). */
+  alerts?: GuestAlerts;
 }
 
 export interface Reservation {

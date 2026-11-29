@@ -43,6 +43,7 @@ import { CheckOutDrawer } from './CheckOutDrawer';
 import { RoomChangeDialog, StayDatesDialog } from './StayDialogs';
 import { WalkInDrawer } from './WalkInDrawer';
 import { DAY_LISTS, fdKeys, openPoliceForm, useDayList, useSummary } from './api';
+import { AlertTags } from '../guests/AlertTags';
 import type { DayListKind, DayRow } from './api';
 import { useFdError } from './useFdError';
 
@@ -274,6 +275,7 @@ export function FrontDeskPage() {
               render: (_, r) => (
                 <Space direction="vertical" size={0}>
                   <strong>{r.guest.name}</strong>
+                  <AlertTags alerts={r.guest.alerts} />
                   {r.companyName ? <span>{r.companyName}</span> : null}
                 </Space>
               ),

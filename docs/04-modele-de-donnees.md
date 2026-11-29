@@ -55,8 +55,8 @@ Conventions : PK `id UUID v7`, `created_at`, `updated_at`, `created_by`. Toute t
 | `seasons` | property_id, name, from_date, to_date, priority |
 | `rates` | rate_plan_id, room_type_id, season_id, dow_mask, price, extra_adult, extra_child, min_stay, max_stay, closed_to_arrival, closed_to_departure |
 | `policies` | property_id, kind (`CANCELLATION`/`DEPOSIT`), rules (JSONB) |
-| `guests` | tenant_id, first_name, last_name, gender, birth_date, birth_place, nationality, profession, phone, email, address, id_doc_type, id_doc_number_enc, id_doc_file_id, tags[], is_blacklisted, notes |
-| `companies` | tenant_id, name, tax_id, address, contact, credit_limit, rate_plan_id |
+| `guests` | tenant_id, first_name, last_name, gender, birth_date, birth_place, nationality, profession, phone, email, address, id_doc_type, id_doc_number_enc, id_doc_file_id, tags[], vip, is_blacklisted + blacklist_reason / blacklisted_at / blacklisted_by (motif obligatoire : CHECK), notes, merged_into_id + merged_at (fusion de doublons : suppression logique, CHECK de cohérence), anonymized_at (anonymisation irréversible) — recherche et alertes : voir §3 ter |
+| `companies` | tenant_id, name, tax_id (NIF), address, contact (JSON : nom, fonction, e-mail, téléphone), credit_limit, rate_plan_id (tarif négocié), conditions, payment_terms_days — compte débiteur : `folios` kind `COMPANY` (une par établissement) |
 | `reservations` | property_id, number, status, source, segment, booker_guest_id, company_id, group_id, arrival, departure, adults, children, notes, option_expires_at, cancelled_at, cancel_reason, penalty_kind (`CANCELLATION`/`NO_SHOW`), penalty_amount (facturé, 0 si exonéré), penalty_computed_amount, penalty_currency, penalty_waived, penalty_business_date, penalty_lines (JSONB, détail par ligne) — pénalité : tout NULL ou tout renseigné (CHECK) ; `custom_fields` ne contient que des champs personnalisés (clé `_sys` refusée) |
 | `reservation_rooms` | reservation_id, room_type_id, room_id (nullable jusqu'à l'affectation), rate_plan_id, arrival, departure, status, daily_prices (JSONB) |
 | `unit_nights` | tenant_id, unit_id (= `rooms.id`), night, reservation_room_id — **UNIQUE (unit_id, night)** |
@@ -97,8 +97,8 @@ Remarques :
 | Portail | `guest_requests` | stay_id, guest_id, type (`ROOM_SERVICE`/`AMENITY`/`MAINTENANCE`/`OTHER`), details, status, handled_by, linked_order_id / maintenance_request_id |
 | Portail | `deposit_declarations` | reservation_id, amount, method (`MIXX`/`MOOV_MONEY`/`BANK_TRANSFER`), reference, attachment_file_id, status (`SUBMITTED`/`APPROVED`/`REJECTED`), reviewed_by, folio_payment_id |
 | CRM | `guest_preferences` | guest_id, key, value |
-| CRM | `communications` | guest_id, channel (`EMAIL`/`SMS`/`WHATSAPP`/`PHONE`/`NOTE`), direction, subject, body, template_code, sent_at, user_id |
-| CRM | `consents` | guest_id, purpose (`MARKETING`/`PROFILING`), granted, at, source |
+| CRM | `communications` | guest_id, channel (`EMAIL`/`SMS`/`WHATSAPP`/`PHONE`/`NOTE`), direction, kind (`MESSAGE` envoyé par la plateforme / `NOTE` / `CALL` / `SPECIAL_REQUEST` saisis par le personnel), subject, body, template_code, sent_at, user_id |
+| CRM | `consents` | guest_id, purpose (`MARKETING`/`PROFILING`), granted, at, source — **immuable** (trigger : ni UPDATE ni DELETE ; seule la fusion de doublons peut ré-affecter `guest_id`) ; l'état courant d'une finalité est sa dernière ligne |
 | Fidélité | `loyalty_programs` | tenant_id, points_per_unit (ex. 1 pt / 1 000 XOF), point_value, expiry_months, rules (JSONB par département) |
 | Fidélité | `loyalty_tiers` | program_id, code, name, min_points, discount_percent, perks (JSONB) |
 | Fidélité | `loyalty_accounts` | guest_id, tier_id, balance, lifetime_points |
@@ -161,6 +161,8 @@ Ajouts aux tables existantes :
 | Opérations | `minibar_templates`, `minibar_counts`, `lost_found_items` | — |
 | Intégrations | `api_keys`, `webhook_subscriptions`, `webhook_deliveries` | scopes, hash, last_used_at ; url, events[], secret_enc ; status, attempts, response_code |
 | Analytique | `daily_stats_property`, `daily_stats_department` | business_date, occupied, available, revenue_room, revenue_total, revenue_by_dept (JSONB), adr, revpar, vat_total (TVA), tourist_tax_total (taxe de séjour), taxes (JSONB par code), payments_by_method (JSONB, encaissements de la date d'exploitation), payments_total, arrivals, departures, in_house, no_shows, covers, appointments — source des KPI de l'audit de nuit |
+
+**CRM (L9, migration `20261128000100_l9_crm`).** Colonnes additives sur `guests` (`vip`, `blacklist_reason`/`blacklisted_at`/`blacklisted_by`, `merged_into_id`/`merged_at`, `anonymized_at`), `companies` (`conditions`, `payment_terms_days`) et `communications` (`kind`). Règles portées par la base : motif obligatoire pour une liste noire (`guests_blacklist_reason_check`), cohérence d'une fusion (`guests_merge_check` : `merged_into_id` ≠ id, `deleted_at` et `merged_at` posés), historique des consentements append-only (trigger `hm_consent_guard`, `DELETE` retiré à `hm_app`), fonction `hm_norm_phone()` (clé de téléphone normalisée +228 pour la détection de doublons). La fusion pose `hm.guest_merge = 'on'` pour la durée de sa transaction : c'est le seul cas où `consents.guest_id` et `police_records.guest_id` peuvent être ré-affectés (le snapshot légal de la fiche de police n'est jamais modifié). Toutes les FK vers `guests` sont traitées par la fusion (réservations, occupants, fiches de police, communications, consentements, préférences, compte portail, comptes fidélité, liste d'attente, demandes, restaurant, spa, activités, objets trouvés) : un test compare la liste au catalogue PostgreSQL. Paramètre `settings` `crm.retention_months` (durée de conservation, défaut 36 mois après la dernière activité).
 
 ## 4. Index et contraintes notables
 - `UNIQUE (tenant_id, property_id, number)` sur les chambres (`WHERE deleted_at IS NULL`), réservations, factures et folios.

@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
+import type { GuestAlerts } from '@hm/shared';
+
 import { apiClient } from '../../auth/session';
 import { get, post, qs } from '../../reservations/api';
 
@@ -14,7 +16,14 @@ export interface DayRow {
   stayId: string | null;
   number: string;
   status: string;
-  guest: { id: string | null; name: string; phone: string | null; email: string | null };
+  guest: {
+    id: string | null;
+    name: string;
+    phone: string | null;
+    email: string | null;
+    /** Allergies, blacklist and VIP (EX-44, EX-45). */
+    alerts?: GuestAlerts;
+  };
   companyName: string | null;
   roomTypeId: string;
   roomTypeName: string;

@@ -34,6 +34,9 @@ import { SecurityPage } from './pages/security/SecurityPage';
 import { BillingPage } from './pages/billing/BillingPage';
 import { CashPage } from './pages/billing/CashPage';
 import { FolioByRoomPage, FolioPage } from './pages/billing/FolioPage';
+import { CompaniesPage } from './pages/guests/CompaniesPage';
+import { GuestPage } from './pages/guests/GuestPage';
+import { GuestsPage } from './pages/guests/GuestsPage';
 import { NightAuditPage } from './pages/night-audit/NightAuditPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
 import { CheckEmailPage } from './signup/CheckEmailPage';
@@ -106,6 +109,18 @@ function moduleElement(m: (typeof modules)[number]) {
     return (
       <Guard {...guard}>
         <CashPage />
+      </Guard>
+    );
+  if (m.key === 'guests')
+    return (
+      <Guard {...guard}>
+        <GuestsPage />
+      </Guard>
+    );
+  if (m.key === 'companies')
+    return (
+      <Guard {...guard}>
+        <CompaniesPage />
       </Guard>
     );
   if (m.key === 'night-audit')
@@ -186,6 +201,14 @@ export function App() {
               element={
                 <Guard permission="front_desk.police_form">
                   <PoliceRegisterPage />
+                </Guard>
+              }
+            />
+            <Route
+              path="/guests/:id"
+              element={
+                <Guard permission="guests.read" feature="crm.core">
+                  <GuestPage />
                 </Guard>
               }
             />

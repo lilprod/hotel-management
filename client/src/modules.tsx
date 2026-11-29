@@ -12,6 +12,7 @@ import {
   ExperimentOutlined,
   ClockCircleOutlined,
   ApartmentOutlined,
+  ShopOutlined,
   FileTextOutlined,
   IdcardOutlined,
   KeyOutlined,
@@ -74,6 +75,15 @@ export const modules: readonly ModuleDef[] = [
     labelKey: 'nav:guests',
     icon: <IdcardOutlined />,
     path: '/guests',
+    requiredFeature: 'crm.core',
+    requiredPermission: 'guests.read',
+  },
+  {
+    key: 'companies',
+    labelKey: 'nav:companies',
+    icon: <ShopOutlined />,
+    path: '/companies',
+    requiredFeature: 'crm.core',
     requiredPermission: 'guests.read',
   },
   {

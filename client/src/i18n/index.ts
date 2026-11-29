@@ -7,6 +7,7 @@ import enAuth from './locales/en/auth.json';
 import enBilling from './locales/en/billing.json';
 import enBranding from './locales/en/branding.json';
 import enCommon from './locales/en/common.json';
+import enCrm from './locales/en/crm.json';
 import enFrontDesk from './locales/en/frontDesk.json';
 import enNav from './locales/en/nav.json';
 import enNightAudit from './locales/en/nightAudit.json';
@@ -20,6 +21,7 @@ import frAuth from './locales/fr/auth.json';
 import frBilling from './locales/fr/billing.json';
 import frBranding from './locales/fr/branding.json';
 import frCommon from './locales/fr/common.json';
+import frCrm from './locales/fr/crm.json';
 import frFrontDesk from './locales/fr/frontDesk.json';
 import frNav from './locales/fr/nav.json';
 import frNightAudit from './locales/fr/nightAudit.json';
@@ -37,6 +39,7 @@ void i18n.use(initReactI18next).init({
       billing: frBilling,
       branding: frBranding,
       common: frCommon,
+      crm: frCrm,
       errors: errorMessages.fr,
       frontDesk: frFrontDesk,
       nav: frNav,
@@ -53,6 +56,7 @@ void i18n.use(initReactI18next).init({
       billing: enBilling,
       branding: enBranding,
       common: enCommon,
+      crm: enCrm,
       errors: errorMessages.en,
       frontDesk: enFrontDesk,
       nav: enNav,
@@ -73,6 +77,7 @@ void i18n.use(initReactI18next).init({
     'billing',
     'branding',
     'common',
+    'crm',
     'errors',
     'frontDesk',
     'nav',

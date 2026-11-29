@@ -40,6 +40,7 @@ import {
   usePenaltyPreview,
 } from './api';
 import type { AuditEntry, Reservation, ReservationRoom } from './api';
+import { AlertTags } from '../pages/guests/AlertTags';
 import { useCustomFieldDefs, useLabel, useLookup, useRoomTypes } from './refs';
 import { ReservationStatusTag } from './status';
 
@@ -302,7 +303,11 @@ function Detail({ r, typeName }: { r: Reservation; typeName: (id: string) => str
               <strong>
                 {r.booker.firstName} {r.booker.lastName}
               </strong>
-              {r.booker.isBlacklisted ? <Tag color="red">{t('guest.blacklisted')}</Tag> : null}
+              {r.booker.alerts ? (
+                <AlertTags alerts={r.booker.alerts} reason={r.booker.blacklistReason ?? null} />
+              ) : r.booker.isBlacklisted ? (
+                <Tag color="red">{t('guest.blacklisted')}</Tag>
+              ) : null}
               <Text type="secondary">
                 {[r.booker.phone, r.booker.email].filter(Boolean).join(' - ')}
               </Text>
