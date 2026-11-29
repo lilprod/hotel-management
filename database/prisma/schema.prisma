@@ -2348,6 +2348,8 @@ model LoyaltyProgram {
   expiryMonths    Int?             @map("expiry_months")
   rules           Json?
   isActive        Boolean          @default(true) @map("is_active")
+  /// Guests are enrolled automatically when a first invoice earns points (L9b).
+  autoEnroll      Boolean          @default(true) @map("auto_enroll")
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
   loyaltyTiers    LoyaltyTier[]
@@ -2369,6 +2371,8 @@ model LoyaltyTier {
   discountPercent Decimal          @default(0) @map("discount_percent") @db.Decimal(5, 2)
   perks           Json?
   sort            Int              @default(0)
+  /// Reaching the tier makes the guest VIP (guests.vip); leaving it removes the flag (L9b).
+  vip             Boolean          @default(false)
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
   loyaltyAccounts LoyaltyAccount[]
@@ -2402,25 +2406,32 @@ model LoyaltyAccount {
 }
 
 model LoyaltyTransaction {
-  id           String              @id @default(uuid(7)) @db.Uuid
-  tenantId     String              @map("tenant_id") @db.Uuid
-  tenant       Tenant              @relation(fields: [tenantId], references: [id])
-  accountId    String              @map("account_id") @db.Uuid
-  account      LoyaltyAccount      @relation(fields: [accountId], references: [id])
-  reversalOfId String?             @unique @map("reversal_of_id") @db.Uuid
-  reversalOf   LoyaltyTransaction? @relation("LoyaltyTransactionReversalOf", fields: [reversalOfId], references: [id])
+  id           String               @id @default(uuid(7)) @db.Uuid
+  tenantId     String               @map("tenant_id") @db.Uuid
+  tenant       Tenant               @relation(fields: [tenantId], references: [id])
+  accountId    String               @map("account_id") @db.Uuid
+  account      LoyaltyAccount       @relation(fields: [accountId], references: [id])
+  reversalOfId String?              @unique @map("reversal_of_id") @db.Uuid
+  reversalOf   LoyaltyTransaction?  @relation("LoyaltyTransactionReversalOf", fields: [reversalOfId], references: [id])
   type         LoyaltyTxType
   points       Int
-  sourceType   String?             @map("source_type")
-  sourceId     String?             @map("source_id") @db.Uuid
-  expiresAt    DateTime?           @map("expires_at") @db.Timestamptz(6)
+  sourceType   String?              @map("source_type")
+  sourceId     String?              @map("source_id") @db.Uuid
+  expiresAt    DateTime?            @map("expires_at") @db.Timestamptz(6)
+  /// Lot (credit transaction) a targeted debit consumes first: EXPIRE, credit-note REVERSAL (L9b).
+  lotId        String?              @map("lot_id") @db.Uuid
+  lot          LoyaltyTransaction?  @relation("LoyaltyTransactionLot", fields: [lotId], references: [id], onDelete: Restrict)
+  /// Computation details (earning base per department, amounts in XOF, shortfall of a reversal).
+  meta         Json?
   note         String?
-  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdBy    String?             @map("created_by") @db.Uuid
-  reversal     LoyaltyTransaction? @relation("LoyaltyTransactionReversalOf")
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy    String?              @map("created_by") @db.Uuid
+  reversal     LoyaltyTransaction?  @relation("LoyaltyTransactionReversalOf")
+  lotDebits    LoyaltyTransaction[] @relation("LoyaltyTransactionLot")
 
-  @@index([tenantId])
-  @@index([accountId])
+  @@index([tenantId, createdAt])
+  @@index([accountId, createdAt])
+  @@index([lotId])
   @@map("loyalty_transactions")
 }
 
