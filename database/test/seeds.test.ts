@@ -71,6 +71,10 @@ async function snapshot(db: AdminClient) {
     guestPreferences: await db.guestPreference.count({ where: inTenants }),
     communications: await db.communication.count({ where: inTenants }),
     consents: await db.consent.count({ where: inTenants }),
+    loyaltyPrograms: await db.loyaltyProgram.count({ where: inTenants }),
+    loyaltyTiers: await db.loyaltyTier.count({ where: inTenants }),
+    loyaltyAccounts: await db.loyaltyAccount.count({ where: inTenants }),
+    loyaltyTransactions: await db.loyaltyTransaction.count({ where: inTenants }),
     companies: await db.company.count({ where: inTenants }),
     products: await db.product.count({ where: inTenants }),
     outlets: await db.outlet.count({ where: inTenants }),
@@ -359,6 +363,31 @@ describe('seeds', () => {
       orderBy: { at: 'desc' },
     });
     expect(latest.granted).toBe(false);
+  });
+
+  it('seeds loyalty only where the plan includes it: program, three tiers, members with a consistent ledger', async () => {
+    expect(first.loyaltyPrograms).toBe(2); // PREMIUM (Lomé) and MEDIUM (Jess), not STANDARD
+    expect(first.loyaltyTiers).toBe(6);
+    expect(first.loyaltyAccounts).toBe(8);
+    expect(await admin.loyaltyProgram.count({ where: { tenantId: KPALIME_ID } })).toBe(0);
+    for (const tenantId of [LOME_ID, JESS_ID]) {
+      const program = await admin.loyaltyProgram.findFirstOrThrow({
+        where: { tenantId, isActive: true },
+        include: { loyaltyTiers: { orderBy: { minPoints: 'asc' } } },
+      });
+      expect(program.loyaltyTiers.map((t) => t.code)).toEqual(['SILVER', 'GOLD', 'PLATINUM']);
+      expect(program.loyaltyTiers.filter((t) => t.vip).map((t) => t.code)).toEqual(['PLATINUM']);
+      const accounts = await admin.loyaltyAccount.findMany({
+        where: { programId: program.id },
+        include: { loyaltyTransactions: true, tier: true, guest: true },
+      });
+      for (const a of accounts) {
+        expect(a.balance).toBe(a.loyaltyTransactions.reduce((s, t) => s + t.points, 0));
+        expect(a.balance).toBeGreaterThanOrEqual(0);
+        if (a.tier?.vip) expect(a.guest.vip).toBe(true);
+      }
+      expect(accounts.map((a) => a.tier?.code ?? null).sort()).toEqual(['GOLD', 'PLATINUM', 'SILVER', null].sort());
+    }
   });
 
   it('lets the tenant client see only its own guests (RLS)', async () => {

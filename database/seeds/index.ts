@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { createAdminClient, type AdminClient } from '../src/index.js';
 import { seedDemoJess } from './demo-jess.js';
 import { seedDemoCrm } from './demo-crm.js';
+import { seedDemoLoyalty } from './demo-loyalty.js';
 import { seedDemoReservations } from './demo-reservations.js';
 import { seedDemoKpalime } from './demo-kpalime.js';
 import { seedDemoLome } from './demo-lome.js';
@@ -35,6 +36,7 @@ export interface SeedSummary {
   jess: Awaited<ReturnType<typeof seedDemoJess>>;
   reservations: Awaited<ReturnType<typeof seedDemoReservations>>;
   crm: Awaited<ReturnType<typeof seedDemoCrm>>;
+  loyalty: Awaited<ReturnType<typeof seedDemoLoyalty>>;
 }
 
 export function seedOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): SeedOptions {
@@ -62,7 +64,8 @@ export async function runSeeds(
   const jess = await seedDemoJess(admin, { demoPassword: options.demoPassword, log });
   const reservations = await seedDemoReservations(admin, { log });
   const crm = await seedDemoCrm(admin, { log });
-  return { platform, togo, lome, kpalime, jess, reservations, crm };
+  const loyalty = await seedDemoLoyalty(admin, { log });
+  return { platform, togo, lome, kpalime, jess, reservations, crm, loyalty };
 }
 
 // CLI entry point (pnpm db:seed).

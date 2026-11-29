@@ -860,7 +860,7 @@ describe('merge of duplicates (OP-33)', () => {
       data: { tenantId: A.tenantId, name: `P${uniq()}`, unitAmount: 1000n, pointValue: 10n },
     });
     const prog2 = await admin.loyaltyProgram.create({
-      data: { tenantId: A.tenantId, name: `Q${uniq()}`, unitAmount: 1000n, pointValue: 10n },
+      data: { tenantId: A.tenantId, name: `Q${uniq()}`, unitAmount: 1000n, pointValue: 10n, isActive: false },
     });
     const silver = await admin.loyaltyTier.create({
       data: {
@@ -1081,7 +1081,7 @@ describe('merge of duplicates (OP-33)', () => {
       `CREATE OR REPLACE FUNCTION hm_test_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'boom'; END $$`,
     );
     const prog = await admin.loyaltyProgram.create({
-      data: { tenantId: A.tenantId, name: `R${uniq()}`, unitAmount: 1000n, pointValue: 10n },
+      data: { tenantId: A.tenantId, name: `R${uniq()}`, unitAmount: 1000n, pointValue: 10n, isActive: false },
     });
     await admin.loyaltyAccount.create({
       data: { tenantId: A.tenantId, programId: prog.id, guestId: source.id, balance: 10 },
