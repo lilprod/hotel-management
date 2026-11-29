@@ -13,6 +13,7 @@ import { brandingModule, brandingPublicModule } from './branding/index.js';
 import { catalogModule, departmentsModule } from './catalog/index.js';
 import { cashierModule, exchangeRatesModule } from './cashier/index.js';
 import { cityLedgerModule } from './city-ledger/index.js';
+import { companiesModule } from './companies/index.js';
 import { customFieldsModule } from './custom-fields/index.js';
 import { businessDateModule, folioModule } from './folio/index.js';
 import { frontDeskModule } from './front-desk/index.js';
@@ -79,6 +80,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   signupModule,
   onboardingModule,
   guestsModule,
+  companiesModule,
   availabilityModule,
   planningModule,
   reservationsModule,

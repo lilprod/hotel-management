@@ -1315,8 +1315,20 @@ model Guest {
   idDocFileId       String?            @map("id_doc_file_id") @db.Uuid
   tags              String[]
   isBlacklisted     Boolean            @default(false) @map("is_blacklisted")
+  /// Mandatory when is_blacklisted (CHECK). Never shared across tenants (RLS).
+  blacklistReason   String?            @map("blacklist_reason")
+  blacklistedAt     DateTime?          @map("blacklisted_at") @db.Timestamptz(6)
+  blacklistedBy     String?            @map("blacklisted_by") @db.Uuid
+  vip               Boolean            @default(false)
   notes             String?
   customFields      Json               @default("{}") @map("custom_fields")
+  /// Duplicate merged into another guest (soft delete: deleted_at is set with it).
+  mergedIntoId      String?            @map("merged_into_id") @db.Uuid
+  mergedInto        Guest?             @relation("GuestMerge", fields: [mergedIntoId], references: [id])
+  mergedFrom        Guest[]            @relation("GuestMerge")
+  mergedAt          DateTime?          @map("merged_at") @db.Timestamptz(6)
+  /// Irreversible anonymization (identity, contacts and document wiped; legal records kept).
+  anonymizedAt      DateTime?          @map("anonymized_at") @db.Timestamptz(6)
   deletedAt         DateTime?          @map("deleted_at") @db.Timestamptz(6)
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1340,31 +1352,35 @@ model Guest {
   @@index([tenantId, lastName, firstName])
   @@index([tenantId, phone])
   @@index([tenantId, email])
+  @@index([mergedIntoId])
   @@index([lastName(ops: raw("gin_trgm_ops"))], type: Gin, map: "guests_last_name_trgm_idx")
   @@index([customFields(ops: JsonbPathOps)], type: Gin)
   @@map("guests")
 }
 
 model Company {
-  id           String        @id @default(uuid(7)) @db.Uuid
-  tenantId     String        @map("tenant_id") @db.Uuid
-  tenant       Tenant        @relation(fields: [tenantId], references: [id])
-  ratePlanId   String?       @map("rate_plan_id") @db.Uuid
-  ratePlan     RatePlan?     @relation("CompanyRatePlan", fields: [ratePlanId], references: [id])
-  name         String
-  taxId        String?       @map("tax_id")
-  address      String?
-  contact      Json?
-  creditLimit  BigInt?       @map("credit_limit")
-  currency     String        @default("XOF") @db.Char(3)
-  customFields Json          @default("{}") @map("custom_fields")
-  deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz(6)
-  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
-  ratePlans    RatePlan[]    @relation("RatePlanCompany")
-  reservations Reservation[]
-  groups       Group[]
-  folios       Folio[]
+  id               String        @id @default(uuid(7)) @db.Uuid
+  tenantId         String        @map("tenant_id") @db.Uuid
+  tenant           Tenant        @relation(fields: [tenantId], references: [id])
+  ratePlanId       String?       @map("rate_plan_id") @db.Uuid
+  ratePlan         RatePlan?     @relation("CompanyRatePlan", fields: [ratePlanId], references: [id])
+  name             String
+  taxId            String?       @map("tax_id")
+  address          String?
+  contact          Json?
+  creditLimit      BigInt?       @map("credit_limit")
+  currency         String        @default("XOF") @db.Char(3)
+  /// Negotiated conditions (free text) and payment term of the city-ledger account.
+  conditions       String?
+  paymentTermsDays Int?          @map("payment_terms_days")
+  customFields     Json          @default("{}") @map("custom_fields")
+  deletedAt        DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  ratePlans        RatePlan[]    @relation("RatePlanCompany")
+  reservations     Reservation[]
+  groups           Group[]
+  folios           Folio[]
 
   @@index([tenantId])
   @@index([ratePlanId])
@@ -2288,6 +2304,8 @@ model Communication {
   guest        Guest                  @relation(fields: [guestId], references: [id])
   channel      CommunicationChannel
   direction    CommunicationDirection
+  /// MESSAGE (sent by the platform), NOTE, CALL, SPECIAL_REQUEST (logged by staff).
+  kind         CommunicationKind      @default(MESSAGE)
   subject      String?
   body         String
   templateCode String?                @map("template_code")
@@ -2296,7 +2314,7 @@ model Communication {
   createdAt    DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@index([tenantId, guestId])
+  @@index([tenantId, guestId, createdAt])
   @@index([guestId])
   @@map("communications")
 }
@@ -2313,7 +2331,7 @@ model Consent {
   source    String
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  @@index([tenantId, guestId])
+  @@index([tenantId, guestId, purpose, at])
   @@index([guestId])
   @@map("consents")
 }
@@ -4038,6 +4056,15 @@ enum CommunicationChannel {
   NOTE
 
   @@map("communication_channel")
+}
+
+enum CommunicationKind {
+  MESSAGE
+  NOTE
+  CALL
+  SPECIAL_REQUEST
+
+  @@map("communication_kind")
 }
 
 enum CommunicationDirection {

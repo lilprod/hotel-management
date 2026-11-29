@@ -348,8 +348,8 @@ async function planCreate(
       if (g.isBlacklisted)
         warnings.push({
           code: 'GUEST_BLACKLISTED',
-          message: `${g.firstName} ${g.lastName} is on the blacklist`,
-          meta: { guestId: g.id },
+          message: `${g.firstName} ${g.lastName} is on the blacklist: ${g.blacklistReason ?? '—'}`,
+          meta: { guestId: g.id, reason: g.blacklistReason },
         });
     } else newGuest = input.guest;
   }

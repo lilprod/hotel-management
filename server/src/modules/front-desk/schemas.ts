@@ -1,3 +1,4 @@
+import { guestAlertsSchema } from '@hm/shared';
 import { z } from 'zod';
 import { guestInput } from '../guests/schemas.js';
 import { dayString, idParams, pageOf, uuid } from '../property/common.js';
@@ -186,7 +187,14 @@ export const dayRowSchema = z.object({
   stayId: uuid.nullable(),
   number: z.string(),
   status: z.string(),
-  guest: z.object({ id: uuid.nullable(), name: z.string(), phone: nullableStr, email: nullableStr }),
+  guest: z.object({
+    id: uuid.nullable(),
+    name: z.string(),
+    phone: nullableStr,
+    email: nullableStr,
+    /** CRM alerts (EX-44 allergies, EX-45 blacklist, VIP). */
+    alerts: guestAlertsSchema,
+  }),
   companyName: nullableStr,
   roomTypeId: uuid,
   roomTypeName: z.string(),

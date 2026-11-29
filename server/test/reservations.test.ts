@@ -232,7 +232,7 @@ describe('reservation lifecycle', () => {
 
   it('replays an Idempotency-Key and warns about a blacklisted guest', async () => {
     const g = await asA('post', '/guests').send({ firstName: 'Kodjo', lastName: 'Blacklisted' });
-    await asA('patch', `/guests/${g.body.id}`).send({ isBlacklisted: true });
+    await asA('patch', `/guests/${g.body.id}`).send({ isBlacklisted: true, blacklistReason: 'Impayé 2025' });
     const body = {
       propertyId: A.propertyId,
       arrival: '2026-12-20',

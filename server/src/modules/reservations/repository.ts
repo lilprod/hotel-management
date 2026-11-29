@@ -1,4 +1,5 @@
 import type { Prisma, TransactionClient } from '@hm/database';
+import { ALLERGY_PREFERENCE_KEY, allergyList } from '@hm/shared';
 import { formatDay, must, parseDay } from '../property/common.js';
 import { parseNightPrices, sumNights } from '../availability/pricing.js';
 import type { PenaltyDto, ReservationDto } from './schemas.js';
@@ -25,6 +26,21 @@ export function penaltyOf(r: {
   };
 }
 
+type BookerRow = NonNullable<ReservationRow['bookerGuest']>;
+
+/** Booker summary with the CRM alerts (blacklist with reason, VIP, allergies — EX-44, EX-45). */
+function toBooker(g: BookerRow): NonNullable<ReservationDto['booker']> {
+  const { guestPreferences, ...rest } = g;
+  return {
+    ...rest,
+    alerts: {
+      blacklisted: g.isBlacklisted,
+      vip: g.vip,
+      allergies: allergyList(guestPreferences[0]?.value),
+    },
+  };
+}
+
 /** Columns written for a penalty (see `penaltyOf`). */
 export function penaltyData(p: PenaltyDto) {
   return {
@@ -48,6 +64,10 @@ export const reservationInclude = {
       phone: true,
       email: true,
       isBlacklisted: true,
+      blacklistReason: true,
+      vip: true,
+      // EX-44: allergy alert travels with the dossier (one batched query, no N+1).
+      guestPreferences: { where: { key: ALLERGY_PREFERENCE_KEY }, select: { value: true } },
     },
   },
   reservationRooms: {
@@ -115,7 +135,7 @@ export function toReservation(r: ReservationRow): ReservationDto {
     groupId: r.groupId,
     companyId: r.companyId,
     isAllotment: !!r.allotmentOfGroup,
-    booker: r.bookerGuest,
+    booker: r.bookerGuest ? toBooker(r.bookerGuest) : null,
     currency: rooms[0]?.currency ?? 'XOF',
     roomTotal: (active.length ? active : rooms).reduce((s, x) => s + x.total, 0),
     penalty: penaltyOf(r),

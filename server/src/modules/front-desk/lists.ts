@@ -1,6 +1,7 @@
 import type { Prisma } from '@hm/database';
 import type { z } from 'zod';
 import { loadInventory, unitStatus } from '../availability/index.js';
+import { alertsOf, asTx, loadAlerts } from '../guests/alerts.js';
 import { formatDay, num, parseDay } from '../property/common.js';
 import type { RCtx } from '../reservations/context.js';
 import { reservationSettings } from '../reservations/settings.js';
@@ -125,6 +126,7 @@ export async function dayList(ctx: RCtx, kind: DayListKind, q: z.infer<typeof da
     select: { id: true, firstName: true, lastName: true, phone: true, email: true },
   });
   const byGuest = new Map(guests.map((g) => [g.id, g]));
+  const alerts = await loadAlerts(asTx(ctx.db), guestIds);
   const stayIds = rows.flatMap((r) => (r.stay ? [r.stay.id] : []));
   const folios = stayIds.length
     ? await ctx.db.folio.findMany({
@@ -152,6 +154,7 @@ export async function dayList(ctx: RCtx, kind: DayListKind, q: z.infer<typeof da
         name: g ? `${g.lastName.toUpperCase()} ${g.firstName}` : '—',
         phone: g?.phone ?? null,
         email: g?.email ?? null,
+        alerts: alertsOf(alerts.get(g?.id ?? '')),
       },
       companyName: r.reservation.company?.name ?? null,
       roomTypeId: r.roomTypeId,

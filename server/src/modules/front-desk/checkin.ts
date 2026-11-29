@@ -2,6 +2,7 @@ import type { AppClient, Prisma, TransactionClient } from '@hm/database';
 import { AppError } from '../../lib/errors.js';
 import { nightsOf } from '../availability/dates.js';
 import { loadInventory, unitStatus } from '../availability/index.js';
+import { asTx, loadAlerts } from '../guests/alerts.js';
 import { ensureRoomFolio, recordPayment } from '../folio/index.js';
 import { conflict, formatDay, invalid, must, parseDay } from '../property/common.js';
 import { publishPlanningChanged } from '../reservations/events.js';
@@ -219,6 +220,13 @@ async function afterCheckIn(ctx: RCtx, w: Written, input: CheckInInput, extra: R
       warnings.push(`DEPOSIT_FAILED: ${message}`);
     }
   }
+  // CRM alerts (EX-44, EX-45): non-blocking, the desk decides.
+  const alert = (await loadAlerts(asTx(ctx.db), [w.primaryGuest.id])).get(w.primaryGuest.id);
+  if (alert?.blacklisted)
+    warnings.push(
+      `GUEST_BLACKLISTED: ${w.primaryGuest.firstName} ${w.primaryGuest.lastName} — ${alert.blacklistReason ?? '—'}`,
+    );
+  if (alert?.allergies.length) warnings.push(`GUEST_ALLERGIES: ${alert.allergies.join(', ')}`);
   const notified = input.notifyGuest
     ? await sendStayNotice(ctx, {
         template: 'welcome',
