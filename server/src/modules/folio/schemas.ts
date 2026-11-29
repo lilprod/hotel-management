@@ -85,6 +85,10 @@ export const paymentBody = z
     reference: z.string().trim().min(1).max(100).optional(),
     isDeposit: z.boolean().optional(),
     companyId: uuid.optional(),
+    /** LOYALTY_POINTS: points used (amount = points × point value). */
+    points: z.number().int().min(1).max(100_000_000).optional(),
+    /** LOYALTY_POINTS: member whose points pay (default: the folio's guest). */
+    guestId: uuid.optional(),
   })
   .refine((v) => v.tenderedCurrency === undefined || v.tenderedAmount !== undefined, {
     message: 'tenderedAmount is required with tenderedCurrency',

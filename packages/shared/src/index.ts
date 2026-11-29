@@ -9,3 +9,4 @@ export * from './money.js';
 export * from './phone.js';
 export * from './http.js';
 export * from './crm.js';
+export * from './loyalty.js';

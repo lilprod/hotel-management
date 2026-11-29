@@ -37,6 +37,7 @@ import {
   type Tx,
 } from '../folio/repository.js';
 import { addDays, lineGroup, linksOf, loadFolio, writeReversal, type FCtx } from '../folio/service.js';
+import { earnForInvoice, reverseForCreditNote } from '../loyalty/index.js';
 import type { creditNoteBody, customerInput, issueBody, listQuery } from './schemas.js';
 import { invoicingSettings } from './settings.js';
 
@@ -249,6 +250,8 @@ export async function issueInvoice(ctx: FCtx, input: z.infer<typeof issueBody>) 
   const f0 = await loadFolio(ctx, input.folioId);
   // Read before the transaction: settings use their own connection.
   const pattern = await setting(ctx, invoicingSettings.invoicePattern, f0.propertyId);
+  // Read before the transaction (entitlements use their own connection / cache).
+  const loyalty = await ctx.services.entitlements.has(ctx.tenantId, 'loyalty');
   const issued = await ctx.db.$transaction(async (tx) => {
     const folio = await lockFolio(tx, f0.id);
     if (folio.status !== 'OPEN')
@@ -334,6 +337,8 @@ export async function issueInvoice(ctx: FCtx, input: z.infer<typeof issueBody>) 
     });
     if (!interim)
       await tx.folio.update({ where: { id: folio.id }, data: { status: 'CLOSED', closedAt: new Date() } });
+    // Loyalty (L9b): points are earned when the invoice is issued, in the same transaction.
+    if (loyalty) await earnForInvoice(ctx, tx, inv.id);
     await publishFolioChanged(tx, folio, interim ? 'invoiced_interim' : 'invoiced', { invoiceId: inv.id });
     await publishFinance(tx, FOLIO_EVENTS.invoiceIssued, {
       propertyId: folio.propertyId,
@@ -568,6 +573,9 @@ export async function issueCreditNote(ctx: FCtx, invoiceId: string, input: z.inf
     });
     if (selected.length === live.length)
       await tx.invoice.update({ where: { id: inv.id }, data: { status: 'CREDITED' } });
+    // Loyalty (L9b): the points earned by the invoice are reversed proportionally — even when
+    // the plan no longer includes loyalty, points of a credited sale must not stay.
+    await reverseForCreditNote(ctx, tx, inv.id, cn.id);
     await tx.folio.update({ where: { id: folio.id }, data: { status: 'OPEN', closedAt: null } });
     await refreshBalance(tx, folio.id);
     await publishFolioChanged(tx, folio, 'credit_note', { invoiceId: inv.id, creditNoteId: cn.id });

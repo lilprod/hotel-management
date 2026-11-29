@@ -206,6 +206,8 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'catalog.read',
     'cash.session',
     'waitlist.*',
+    // L9b: the loyalty tab of the guest file (balance, tier, history).
+    'loyalty.read',
   ],
   HOUSEKEEPING: ['housekeeping.*', 'maintenance.create', 'tasks.update_own', 'inventory.consume'],
   RESTAURANT_STAFF: [
@@ -219,5 +221,6 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
   SPA_STAFF: ['spa.appointments.*', 'spa.records.read', 'spa.records.write', 'folio.charge_room', 'catalog.read'],
   MAINTENANCE: ['maintenance.*', 'assets.read', 'inventory.consume'],
   CASHIER: ['folio.pay', 'cash.*', 'catalog.read'],
-  ACCOUNTANT: ['reports.*', 'invoices.read', 'city_ledger.*', 'exports.*'],
+  // L9b: loyalty.read for the outstanding points / liability report.
+  ACCOUNTANT: ['reports.*', 'invoices.read', 'city_ledger.*', 'exports.*', 'loyalty.read'],
 };

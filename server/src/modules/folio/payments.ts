@@ -28,6 +28,7 @@ import {
   companyAccountWhere,
   ensureCompanyFolio,
   getFolio,
+  linksOf,
   loadFolio,
   writeReversal,
   type FCtx,
@@ -35,6 +36,7 @@ import {
 import { folioSettings } from './settings.js';
 import { convertMinor, TaxMathError } from './tax-math.js';
 import { reverseAllocations } from './ledger.js';
+import { planRedemption, reverseRedemption, writeRedemption, type RedemptionPlan } from '../loyalty/index.js';
 
 export interface PaymentInput {
   method: FolioPaymentMethod;
@@ -46,6 +48,10 @@ export interface PaymentInput {
   isDeposit?: boolean | undefined;
   /** CITY_LEDGER: company account the balance is transferred to. */
   companyId?: string | undefined;
+  /** LOYALTY_POINTS: points used (amount = points × point value). */
+  points?: number | undefined;
+  /** LOYALTY_POINTS: member whose points pay (default: the folio's guest). */
+  guestId?: string | undefined;
 }
 
 const setting = <T>(ctx: FCtx, def: { key: string; default: T }, propertyId: string) =>
@@ -114,10 +120,12 @@ export async function recordPayment(ctx: FCtx, folioId: string, input: PaymentIn
   const ent = (k: string) => ctx.services.entitlements.has(ctx.tenantId, k);
   if (input.method === 'LOYALTY_POINTS') {
     if (!(await ent('loyalty'))) throw notInPlan('loyalty');
-    throw new AppError('PRECONDITION_FAILED', undefined, {
-      detail: 'Loyalty points redemption is not available yet',
-      meta: { reason: 'NOT_IMPLEMENTED' },
-    });
+    if (input.tenderedAmount !== undefined)
+      throw invalid('tenderedAmount', 'A loyalty points payment has no tender');
+    if (input.points === undefined && input.amount === undefined)
+      throw invalid('points', 'points or amount is required');
+  } else if (input.points !== undefined || input.guestId !== undefined) {
+    throw invalid('points', 'points and guestId apply to LOYALTY_POINTS payments only');
   }
   if (input.method === 'CITY_LEDGER') {
     if (!(await ent('city_ledger'))) throw notInPlan('city_ledger');
@@ -145,6 +153,7 @@ export async function recordPayment(ctx: FCtx, folioId: string, input: PaymentIn
       });
     const { balance } = await folioSums(tx, folio.id);
     let applied: bigint;
+    let redemption: RedemptionPlan | null = null;
     let tender: { currency: string; amount: bigint; rate: string; converted: bigint } | null = null;
     if (input.tenderedAmount !== undefined) {
       const currency = input.tenderedCurrency ?? folio.currency;
@@ -168,6 +177,20 @@ export async function recordPayment(ctx: FCtx, folioId: string, input: PaymentIn
       if (converted < applied)
         throw invalid('tenderedAmount', `The tender (${converted} ${folio.currency}) is below the amount`, 'TENDER_TOO_LOW');
       tender = { currency, amount: BigInt(input.tenderedAmount), rate, converted };
+    } else if (input.method === 'LOYALTY_POINTS') {
+      // Points × point value; the member's account is locked after the folio (lock order).
+      const links = await linksOf(tx, folio);
+      const guestId =
+        input.guestId ??
+        ((c) => (c.type === 'guest' ? c.id : null))(await defaultCustomer(tx, folio, links));
+      redemption = await planRedemption(ctx, tx, {
+        guestId,
+        points: input.points,
+        amount: input.amount !== undefined ? BigInt(input.amount) : undefined,
+        currency: folio.currency,
+        due: balance,
+      });
+      applied = redemption.amount;
     } else if (input.amount !== undefined) {
       applied = BigInt(input.amount);
     } else if (input.method === 'CITY_LEDGER') {
@@ -217,6 +240,7 @@ export async function recordPayment(ctx: FCtx, folioId: string, input: PaymentIn
         createdBy: ctx.actorId,
       },
     });
+    if (redemption) await writeRedemption(ctx, tx, redemption, p.id, folio.id);
     if (change > 0n)
       await tx.cashMovement.create({
         data: {
@@ -387,6 +411,8 @@ export async function reversePayment(ctx: FCtx, folioId: string, paymentId: stri
           createdBy: ctx.actorId,
         },
       });
+    // Points payment: the points come back to the member (REVERSAL of the REDEEM).
+    if (p.method === 'LOYALTY_POINTS') await reverseRedemption(ctx, tx, p.id, r.id, reason);
     if (p.method === 'CITY_LEDGER') {
       const line = await tx.folioLine.findFirst({
         where: { sourceType: SRC.transfer, sourceId: p.id, reversalOfId: null, reversal: { is: null } },
