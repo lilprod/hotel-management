@@ -9,6 +9,7 @@ import { ApiError } from '@hm/ui';
 import { useApiError } from '../../auth/useApiError';
 import { useCan } from '../../auth/useCan';
 import { useCompanies } from '../front-desk/api';
+import { useProgram } from '../loyalty/api';
 import { PAY_METHODS, bkKeys, get, post, qs } from './api';
 import type { ExchangeRate, Folio, PayMethod, PaymentResult } from './api';
 import { fromMinor, money, tenderSummary, toMinor } from './model';
@@ -40,7 +41,8 @@ interface Props {
  */
 export function PaymentForm({ folio, onPaid }: Props) {
   const { t } = useTranslation('billing');
-  const { has } = useCan();
+  const { t: tl } = useTranslation('loyalty');
+  const { can, has } = useCan();
   const toMessage = useApiError();
   const cur = folio.currency;
   const [method, setMethod] = useState<PayMethod>('CASH');
@@ -51,6 +53,7 @@ export function PaymentForm({ folio, onPaid }: Props) {
   const [tenderCur, setTenderCur] = useState(cur);
   const [tendered, setTendered] = useState<number | null>(null);
   const [company, setCompany] = useState<string | null>(null);
+  const [points, setPoints] = useState<number | null>(null);
   const [companySearch, setCompanySearch] = useState('');
   const [fieldError, setFieldError] = useState<{ reference?: string; tender?: string } | null>(
     null,
@@ -59,7 +62,14 @@ export function PaymentForm({ folio, onPaid }: Props) {
   const [noSession, setNoSession] = useState(false);
   const key = useRef(crypto.randomUUID());
 
-  const methods = PAY_METHODS.filter((m) => m !== 'CITY_LEDGER' || has('city_ledger'));
+  const methods = PAY_METHODS.filter(
+    (m) =>
+      (m !== 'CITY_LEDGER' || has('city_ledger')) && (m !== 'LOYALTY_POINTS' || has('loyalty')),
+  );
+  const isPoints = method === 'LOYALTY_POINTS';
+  // Point value shown when the user may read the program (the API computes the real amount).
+  const program = useProgram(isPoints && can('loyalty.read'));
+  const pointValue = program.data?.program?.pointValue ?? null;
   const rates = useQuery({
     queryKey: bkKeys.rates,
     queryFn: () =>
@@ -88,21 +98,23 @@ export function PaymentForm({ folio, onPaid }: Props) {
   // a changed payment is a new attempt: new Idempotency-Key (a plain retry keeps the same one)
   useEffect(() => {
     key.current = crypto.randomUUID();
-  }, [method, amount, reference, tenderCur, tendered, company]);
+  }, [method, amount, reference, tenderCur, tendered, company, points]);
 
   const pay = useMutation({
     mutationFn: () =>
       post<PaymentResult>(
         `/folios/${folio.id}/payments`,
-        {
-          method,
-          ...(amountMinor !== null && method !== 'CITY_LEDGER' ? { amount: amountMinor } : {}),
-          ...(method === 'CITY_LEDGER' && company ? { companyId: company } : {}),
-          ...(tenderMinor !== null
-            ? { tenderedCurrency: tenderCur, tenderedAmount: tenderMinor }
-            : {}),
-          ...(reference.trim() ? { reference: reference.trim() } : {}),
-        },
+        isPoints
+          ? { method, points }
+          : {
+              method,
+              ...(amountMinor !== null && method !== 'CITY_LEDGER' ? { amount: amountMinor } : {}),
+              ...(method === 'CITY_LEDGER' && company ? { companyId: company } : {}),
+              ...(tenderMinor !== null
+                ? { tenderedCurrency: tenderCur, tenderedAmount: tenderMinor }
+                : {}),
+              ...(reference.trim() ? { reference: reference.trim() } : {}),
+            },
         { 'Idempotency-Key': key.current },
       ),
     onSuccess: (res) => {
@@ -110,6 +122,7 @@ export function PaymentForm({ folio, onPaid }: Props) {
       setFieldError(null);
       setReference('');
       setTendered(null);
+      setPoints(null);
       onPaid(res);
     },
     onError: (e) => {
@@ -122,6 +135,13 @@ export function PaymentForm({ folio, onPaid }: Props) {
         setFieldError({ reference: t('pay.errors.REFERENCE_FORMAT') });
       } else if (e instanceof ApiError && e.reason === 'NO_OPEN_CASH_SESSION') {
         setNoSession(true);
+      } else if (
+        e instanceof ApiError &&
+        ['INSUFFICIENT_POINTS', 'LOYALTY_PROGRAM_INACTIVE', 'NO_LOYALTY_ACCOUNT'].includes(
+          e.reason ?? '',
+        )
+      ) {
+        setFailure(tl(`pay.errors.${e.reason}`));
       } else if (e instanceof ApiError && e.errors.some((x) => x.code === 'TENDER_TOO_LOW')) {
         setFieldError({ tender: t('pay.errors.TENDER_TOO_LOW') });
       } else {
@@ -133,7 +153,11 @@ export function PaymentForm({ folio, onPaid }: Props) {
 
   const invalid =
     folio.status !== 'OPEN' ||
-    (method === 'CITY_LEDGER' ? !company : amountMinor === null && sum === null) ||
+    (method === 'CITY_LEDGER'
+      ? !company
+      : isPoints
+        ? !points
+        : amountMinor === null && sum === null) ||
     (tenderCur !== cur && (tenderMinor === null || !rate));
 
   return (
@@ -163,6 +187,24 @@ export function PaymentForm({ folio, onPaid }: Props) {
               value: c.id,
               label: c.taxId ? `${c.name} (NIF ${c.taxId})` : c.name,
             }))}
+          />
+        </Form.Item>
+      ) : isPoints ? (
+        <Form.Item
+          label={tl('pay.points')}
+          extra={
+            pointValue && points
+              ? tl('pay.equivalent', { amount: money(points * pointValue, cur) })
+              : undefined
+          }
+        >
+          <InputNumber
+            aria-label={tl('pay.points')}
+            min={1}
+            precision={0}
+            style={{ width: '100%' }}
+            value={points}
+            onChange={setPoints}
           />
         </Form.Item>
       ) : (
@@ -230,22 +272,24 @@ export function PaymentForm({ folio, onPaid }: Props) {
           ) : null}
         </Space>
       ) : null}
-      <Form.Item
-        label={t('pay.reference')}
-        validateStatus={fieldError?.reference ? 'error' : undefined}
-        help={fieldError?.reference}
-      >
-        <Input
-          aria-label={t('pay.reference')}
-          value={reference}
-          onChange={(e) => {
-            setReference(e.target.value);
-            setFieldError(null);
-          }}
-          maxLength={100}
-          placeholder={t('pay.referenceHint')}
-        />
-      </Form.Item>
+      {isPoints ? null : (
+        <Form.Item
+          label={t('pay.reference')}
+          validateStatus={fieldError?.reference ? 'error' : undefined}
+          help={fieldError?.reference}
+        >
+          <Input
+            aria-label={t('pay.reference')}
+            value={reference}
+            onChange={(e) => {
+              setReference(e.target.value);
+              setFieldError(null);
+            }}
+            maxLength={100}
+            placeholder={t('pay.referenceHint')}
+          />
+        </Form.Item>
+      )}
       {noSession ? (
         <Alert
           type="warning"

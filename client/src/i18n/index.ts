@@ -9,6 +9,7 @@ import enBranding from './locales/en/branding.json';
 import enCommon from './locales/en/common.json';
 import enCrm from './locales/en/crm.json';
 import enFrontDesk from './locales/en/frontDesk.json';
+import enLoyalty from './locales/en/loyalty.json';
 import enNav from './locales/en/nav.json';
 import enNightAudit from './locales/en/nightAudit.json';
 import enReservations from './locales/en/reservations.json';
@@ -23,6 +24,7 @@ import frBranding from './locales/fr/branding.json';
 import frCommon from './locales/fr/common.json';
 import frCrm from './locales/fr/crm.json';
 import frFrontDesk from './locales/fr/frontDesk.json';
+import frLoyalty from './locales/fr/loyalty.json';
 import frNav from './locales/fr/nav.json';
 import frNightAudit from './locales/fr/nightAudit.json';
 import frReservations from './locales/fr/reservations.json';
@@ -42,6 +44,7 @@ void i18n.use(initReactI18next).init({
       crm: frCrm,
       errors: errorMessages.fr,
       frontDesk: frFrontDesk,
+      loyalty: frLoyalty,
       nav: frNav,
       nightAudit: frNightAudit,
       onboarding: frOnboarding,
@@ -59,6 +62,7 @@ void i18n.use(initReactI18next).init({
       crm: enCrm,
       errors: errorMessages.en,
       frontDesk: enFrontDesk,
+      loyalty: enLoyalty,
       nav: enNav,
       nightAudit: enNightAudit,
       onboarding: enOnboarding,
@@ -80,6 +84,7 @@ void i18n.use(initReactI18next).init({
     'crm',
     'errors',
     'frontDesk',
+    'loyalty',
     'nav',
     'reservations',
     'security',

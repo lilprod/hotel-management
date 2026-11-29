@@ -37,6 +37,7 @@ import { FolioByRoomPage, FolioPage } from './pages/billing/FolioPage';
 import { CompaniesPage } from './pages/guests/CompaniesPage';
 import { GuestPage } from './pages/guests/GuestPage';
 import { GuestsPage } from './pages/guests/GuestsPage';
+import { LoyaltyReportPage } from './pages/loyalty/LoyaltyReportPage';
 import { NightAuditPage } from './pages/night-audit/NightAuditPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
 import { CheckEmailPage } from './signup/CheckEmailPage';
@@ -121,6 +122,12 @@ function moduleElement(m: (typeof modules)[number]) {
     return (
       <Guard {...guard}>
         <CompaniesPage />
+      </Guard>
+    );
+  if (m.key === 'loyalty')
+    return (
+      <Guard {...guard}>
+        <LoyaltyReportPage />
       </Guard>
     );
   if (m.key === 'night-audit')

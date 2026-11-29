@@ -14,6 +14,7 @@ import {
   ApartmentOutlined,
   ShopOutlined,
   FileTextOutlined,
+  GiftOutlined,
   IdcardOutlined,
   KeyOutlined,
   MessageOutlined,
@@ -85,6 +86,14 @@ export const modules: readonly ModuleDef[] = [
     path: '/companies',
     requiredFeature: 'crm.core',
     requiredPermission: 'guests.read',
+  },
+  {
+    key: 'loyalty',
+    labelKey: 'nav:loyalty',
+    icon: <GiftOutlined />,
+    path: '/loyalty',
+    requiredFeature: 'loyalty',
+    requiredPermission: 'loyalty.read',
   },
   {
     key: 'billing',

@@ -36,9 +36,18 @@ import {
   StaysTab,
 } from './GuestTabs';
 import { MergeDialog } from './MergeDialog';
+import { LoyaltyTab } from '../loyalty/LoyaltyTab';
 
 const { Text } = Typography;
-const TABS = ['profile', 'preferences', 'stays', 'communications', 'consents', 'privacy'] as const;
+const TABS = [
+  'profile',
+  'preferences',
+  'stays',
+  'communications',
+  'consents',
+  'loyalty',
+  'privacy',
+] as const;
 type TabKey = (typeof TABS)[number];
 
 /** Reason mandatory (OP-33): the blacklist cannot be set without it. */
@@ -300,6 +309,8 @@ function Header({ profile }: { profile: Profile }) {
 /** Guest file 360° (OP-30): profile, preferences, stays, journal, consents, personal data. */
 export function GuestPage() {
   const { t } = useTranslation('crm');
+  const { t: tl } = useTranslation('loyalty');
+  const { can, has } = useCan();
   const toMessage = useApiError();
   const { id = '' } = useParams();
   const [params, setParams] = useSearchParams();
@@ -356,6 +367,16 @@ export function GuestPage() {
             label: t('tabs.consents'),
             children: <ConsentsTab guestId={id} locked={locked} />,
           },
+          // L9b: loyalty tab (feature `loyalty`, permission loyalty.read).
+          ...(has('loyalty') && can('loyalty.read')
+            ? [
+                {
+                  key: 'loyalty',
+                  label: tl('tab'),
+                  children: <LoyaltyTab guestId={id} locked={locked} />,
+                },
+              ]
+            : []),
           { key: 'privacy', label: t('tabs.privacy'), children: <PrivacyTab guest={p.guest} /> },
         ]}
       />

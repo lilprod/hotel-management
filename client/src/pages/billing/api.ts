@@ -11,6 +11,7 @@ export const PAY_METHODS = [
   'MIXX',
   'MOOV_MONEY',
   'CITY_LEDGER',
+  'LOYALTY_POINTS',
 ] as const;
 export type PayMethod = (typeof PAY_METHODS)[number];
 export const TENDER_METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'MIXX', 'MOOV_MONEY'] as const;

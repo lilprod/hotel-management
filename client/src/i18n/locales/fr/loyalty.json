@@ -1,0 +1,171 @@
+{
+  "common": {
+    "cancel": "Annuler",
+    "retry": "Réessayer"
+  },
+  "types": {
+    "EARN": "Gain",
+    "REDEEM": "Utilisation",
+    "EXPIRE": "Expiration",
+    "ADJUST": "Ajustement",
+    "REVERSAL": "Contre-passation"
+  },
+  "lineTypes": {
+    "ROOM": "Hébergement",
+    "EXTRA": "Extra",
+    "POS": "Point de vente",
+    "DISCOUNT": "Remise",
+    "ADJUSTMENT": "Régularisation",
+    "SPA": "Spa",
+    "ACTIVITY": "Activité",
+    "PACKAGE": "Forfait",
+    "MINIBAR": "Minibar",
+    "PENALTY": "Pénalité"
+  },
+  "bases": {
+    "ROLLING_MONTHS": "Points gagnés sur une période glissante",
+    "LIFETIME": "Points cumulés depuis l'adhésion"
+  },
+  "tab": "Fidélité",
+  "guest": {
+    "noProgram": "Aucun programme de fidélité actif",
+    "noProgramHint": "Le programme se configure dans Paramètres > Fidélité.",
+    "configure": "Configurer le programme",
+    "notMember": "Ce client n'est pas membre du programme",
+    "autoEnrollHint": "Il sera inscrit automatiquement à sa première facture.",
+    "manualEnrollHint": "L'inscription est manuelle pour ce programme.",
+    "balance": "Solde",
+    "value": "Valeur du solde",
+    "lifetime": "Points cumulés",
+    "qualifying": "Points du palier",
+    "pts": "pts",
+    "tier": "Palier",
+    "noTier": "Aucun palier",
+    "discount": "Remise de {{percent}} %",
+    "progress": "Progression vers le palier suivant",
+    "next": "Encore {{missing}} points pour atteindre {{tier}}",
+    "expiring": "Prochaines expirations",
+    "expiringLine": "{{points}} points expirent le {{date}}"
+  },
+  "enroll": {
+    "submit": "Inscrire au programme",
+    "done": "Client inscrit au programme"
+  },
+  "history": {
+    "title": "Historique des points",
+    "empty": "Aucun mouvement de points",
+    "date": "Date",
+    "type": "Type",
+    "points": "Points",
+    "note": "Libellé",
+    "expires": "Expire le",
+    "reversed": "Contre-passé"
+  },
+  "adjust": {
+    "open": "Ajuster",
+    "title": "Ajustement manuel des points",
+    "points": "Points (négatif pour retirer)",
+    "pointsHint": "Solde actuel : {{balance}} points. Le solde ne peut pas devenir négatif.",
+    "reason": "Motif",
+    "submit": "Enregistrer l'ajustement",
+    "done": "Ajustement enregistré"
+  },
+  "reverse": {
+    "title": "Contre-passer ce mouvement ({{points}} points)",
+    "hint": "Le mouvement d'origine est conservé ; une écriture inverse est ajoutée. Le motif est obligatoire.",
+    "submit": "Contre-passer",
+    "done": "Mouvement contre-passé"
+  },
+  "settings": {
+    "tab": "Fidélité",
+    "program": "Programme",
+    "name": "Nom du programme",
+    "isActive": "Programme actif",
+    "autoEnroll": "Inscription automatique",
+    "pointsPerUnit": "Points gagnés",
+    "unitAmount": "Par tranche de (XOF)",
+    "pointValue": "Valeur d'un point (XOF)",
+    "expiryMonths": "Expiration (mois)",
+    "expiryHint": "Laisser vide : les points n'expirent pas.",
+    "summary": "{{points}} point(s) par tranche de {{amount}} ; 1 point vaut {{value}} à l'encaissement.",
+    "rules": "Règles de gain",
+    "rulesHint": "Multiplicateur appliqué au montant hors taxes de chaque ligne : d'abord le département, puis le type de ligne, sinon le multiplicateur par défaut.",
+    "defaultMultiplier": "Multiplicateur par défaut",
+    "byDepartment": "Par département",
+    "byLineType": "Par type de ligne",
+    "department": "Code du département",
+    "lineType": "Type de ligne",
+    "multiplier": "Multiplicateur",
+    "remove": "Retirer",
+    "addDepartment": "Ajouter un département",
+    "addLineType": "Ajouter un type de ligne",
+    "taxesExcluded": "Les taxes (TVA, taxe de séjour) ne rapportent jamais de points ; la part payée en points non plus.",
+    "tierPolicy": "Calcul des paliers",
+    "basis": "Base de calcul",
+    "months": "Période glissante (mois)",
+    "downgrade": "Rétrograder automatiquement",
+    "tierPolicyHint": "La montée de palier est immédiate ; la descente est recalculée chaque nuit avec l'expiration des points.",
+    "save": "Enregistrer",
+    "saved": "Programme enregistré",
+    "none": "Aucun programme : renseignez les paramètres puis enregistrez pour le créer.",
+    "inactive": "Le programme est inactif : aucun point n'est gagné ni utilisable."
+  },
+  "tiers": {
+    "title": "Paliers",
+    "empty": "Aucun palier",
+    "add": "Ajouter un palier",
+    "edit": "Modifier le palier",
+    "code": "Code",
+    "name": "Nom",
+    "minPoints": "Seuil (points)",
+    "discount": "Remise (%)",
+    "sort": "Ordre",
+    "vip": "Statut VIP",
+    "perks": "Avantages",
+    "perksHint": "Un avantage par ligne.",
+    "members": "Membres",
+    "delete": "Supprimer",
+    "deleteConfirm": "Supprimer ce palier ?",
+    "saved": "Palier enregistré"
+  },
+  "pay": {
+    "points": "Points à utiliser",
+    "equivalent": "Soit {{amount}}",
+    "member": "Solde du membre : {{points}} points",
+    "errors": {
+      "INSUFFICIENT_POINTS": "Solde de points insuffisant",
+      "LOYALTY_PROGRAM_INACTIVE": "Le programme de fidélité est inactif",
+      "NO_LOYALTY_ACCOUNT": "Ce client n'est pas membre du programme de fidélité"
+    }
+  },
+  "report": {
+    "title": "Fidélité — rapport",
+    "subtitle": "Points en circulation, passif et mouvements de la période",
+    "from": "Du",
+    "to": "Au",
+    "byMonth": "Par mois",
+    "byDay": "Par jour",
+    "outstanding": "Points en circulation",
+    "liability": "Passif (valeur des points)",
+    "redeemedAmount": "Encaissé en points sur la période",
+    "flows": "Mouvements de la période",
+    "count": "Nombre",
+    "value": "Valeur",
+    "series": "Évolution",
+    "periodCol": "Période",
+    "empty": "Aucun mouvement sur la période",
+    "byTier": "Répartition par palier",
+    "cols": {
+      "earned": "Gagnés",
+      "redeemed": "Utilisés",
+      "expired": "Expirés",
+      "adjusted": "Ajustés",
+      "reversed": "Contre-passés"
+    }
+  },
+  "errors": {
+    "required": "Champ obligatoire",
+    "code": "Code en majuscules (A-Z, 0-9, _)",
+    "rules": "Vérifiez les règles : codes en majuscules, multiplicateurs entre 0 et 10 (2 décimales)."
+  }
+}
