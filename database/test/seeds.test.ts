@@ -68,6 +68,10 @@ async function snapshot(db: AdminClient) {
     rates: await db.rate.count({ where: inTenants }),
     lookupValues: await db.lookupValue.count({ where: inTenants }),
     guests: await db.guest.count({ where: inTenants }),
+    guestPreferences: await db.guestPreference.count({ where: inTenants }),
+    communications: await db.communication.count({ where: inTenants }),
+    consents: await db.consent.count({ where: inTenants }),
+    companies: await db.company.count({ where: inTenants }),
     products: await db.product.count({ where: inTenants }),
     outlets: await db.outlet.count({ where: inTenants }),
     menuCategories: await db.menuCategory.count({ where: inTenants }),
@@ -90,7 +94,11 @@ async function snapshot(db: AdminClient) {
     policeRecords: await db.policeRecord.count({ where: inTenants }),
     roomBlocks: await db.roomBlock.count({ where: inTenants }),
     hkStatuses: (
-      await db.room.groupBy({ by: ['tenantId', 'hkStatus'], where: inTenants, _count: { _all: true } })
+      await db.room.groupBy({
+        by: ['tenantId', 'hkStatus'],
+        where: inTenants,
+        _count: { _all: true },
+      })
     )
       .map((r) => `${r.tenantId}:${r.hkStatus}=${r._count._all}`)
       .sort(),
@@ -140,7 +148,7 @@ describe('seeds', () => {
     expect(first.roles).toBe(30); // 10 system roles x 3 tenants
     expect(first.users).toBe(3); // one owner per tenant
     expect(first.rooms).toBe(110); // 60 (2 Février) + 20 (Kpalimé) + 30 (Jess)
-    expect(first.guests).toBe(30);
+    expect(first.guests).toBe(33); // 10 demo guests + 1 detectable duplicate per tenant
 
     const lome = await admin.tenant.findUniqueOrThrow({ where: { id: LOME_ID } });
     const kpalime = await admin.tenant.findUniqueOrThrow({ where: { id: KPALIME_ID } });
@@ -264,7 +272,10 @@ describe('seeds', () => {
       expect(blocks.map((b) => b.roomId).sort()).toEqual(ooo.map((r) => r.id).sort());
       // An out-of-order room carries no stay.
       const booked = await admin.reservationRoom.count({
-        where: { roomId: { in: ooo.map((r) => r.id) }, status: { in: ['CHECKED_IN', 'CONFIRMED'] } },
+        where: {
+          roomId: { in: ooo.map((r) => r.id) },
+          status: { in: ['CHECKED_IN', 'CONFIRMED'] },
+        },
       });
       expect(booked).toBe(0);
     }
@@ -311,11 +322,50 @@ describe('seeds', () => {
     expect(premiumYearly.amount).toBe((100_000n * 12n * 85n) / 100n);
   });
 
+  it('seeds the CRM demo data: preferences, journal, consents, two companies and one duplicate per tenant', async () => {
+    expect(first.guestPreferences).toBe(21); // 7 per tenant
+    expect(first.communications).toBe(12); // 4 per tenant
+    expect(first.consents).toBe(12); // 4 per tenant
+    expect(first.companies).toBe(6);
+    for (const tenantId of SEEDED_TENANTS) {
+      expect(await admin.company.count({ where: { tenantId } })).toBe(2);
+      const companies = await admin.company.findMany({ where: { tenantId } });
+      for (const c of companies) {
+        expect(typeof c.creditLimit).toBe('bigint');
+        expect(c.taxId).toBeTruthy();
+        expect(c.conditions).toBeTruthy();
+      }
+      // The duplicate shares the e-mail and the phone of guest 1 (detectable by the merge screen).
+      const dup = await admin.guest.findMany({
+        where: { tenantId, tags: { has: 'doublon' } },
+      });
+      expect(dup).toHaveLength(1);
+      const [d] = dup;
+      const twins = await admin.guest.findMany({
+        where: { tenantId, email: d!.email, id: { not: d!.id } },
+      });
+      expect(twins).toHaveLength(1);
+      expect(twins[0]!.phone).toBe(d!.phone);
+      expect(await admin.guest.count({ where: { tenantId, vip: true } })).toBe(1);
+    }
+    const blacklisted = await admin.guest.findMany({
+      where: { tenantId: { in: SEEDED_TENANTS }, isBlacklisted: true },
+    });
+    expect(blacklisted).toHaveLength(1);
+    expect(blacklisted[0]!.blacklistReason).toBeTruthy();
+    // Consent history of guest 2 ends with a withdrawal (marketing): latest line wins.
+    const latest = await admin.consent.findFirstOrThrow({
+      where: { tenantId: LOME_ID, guestId: seedId(`guest:${LOME_SLUG}:2`), purpose: 'MARKETING' },
+      orderBy: { at: 'desc' },
+    });
+    expect(latest.granted).toBe(false);
+  });
+
   it('lets the tenant client see only its own guests (RLS)', async () => {
     const lomeGuests = await runWithTenant(LOME_ID, () => app.guest.findMany());
     const kpalimeGuests = await runWithTenant(KPALIME_ID, () => app.guest.findMany());
-    expect(lomeGuests).toHaveLength(10);
-    expect(kpalimeGuests).toHaveLength(10);
+    expect(lomeGuests).toHaveLength(11);
+    expect(kpalimeGuests).toHaveLength(11);
     expect(lomeGuests.every((g) => g.tenantId === LOME_ID)).toBe(true);
     expect(kpalimeGuests.every((g) => g.tenantId === KPALIME_ID)).toBe(true);
 

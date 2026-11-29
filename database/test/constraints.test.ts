@@ -385,3 +385,88 @@ describe('platform payments: UNIQUE (method, reference) WHERE reference IS NOT N
     await expect(admin.payment.delete({ where: { id: p.id } })).rejects.toThrow(/forbidden/);
   });
 });
+
+describe('L9 CRM guards', () => {
+  it('guests: a blacklisted guest needs a reason, a merged one needs deleted_at / merged_at', async () => {
+    const g = await admin.guest.create({
+      data: { tenantId: T.tenantId, firstName: 'Liste', lastName: 'Noire' },
+    });
+    await expect(
+      admin.guest.update({ where: { id: g.id }, data: { isBlacklisted: true } }),
+    ).rejects.toThrow(/guests_blacklist_reason_check/);
+    await expect(
+      admin.guest.update({
+        where: { id: g.id },
+        data: { isBlacklisted: true, blacklistReason: '  ' },
+      }),
+    ).rejects.toThrow(/guests_blacklist_reason_check/);
+    await admin.guest.update({
+      where: { id: g.id },
+      data: { isBlacklisted: true, blacklistReason: 'Impayé' },
+    });
+    await expect(
+      admin.guest.update({ where: { id: g.id }, data: { mergedIntoId: T.guest.id } }),
+    ).rejects.toThrow(/guests_merge_check/);
+    await expect(
+      admin.guest.update({
+        where: { id: g.id },
+        data: { mergedIntoId: g.id, deletedAt: new Date(), mergedAt: new Date() },
+      }),
+    ).rejects.toThrow(/guests_merge_check/);
+    await admin.guest.update({
+      where: { id: g.id },
+      data: { mergedIntoId: T.guest.id, deletedAt: new Date(), mergedAt: new Date() },
+    });
+  });
+
+  it('consents: append-only; only a guest merge (transaction flag) may re-point guest_id', async () => {
+    const other = await admin.guest.create({
+      data: { tenantId: T.tenantId, firstName: 'Autre', lastName: 'Client' },
+    });
+    const c = await admin.consent.create({
+      data: {
+        tenantId: T.tenantId,
+        guestId: T.guest.id,
+        purpose: 'MARKETING',
+        granted: true,
+        source: 'portal',
+      },
+    });
+    await expect(
+      admin.consent.update({ where: { id: c.id }, data: { granted: false } }),
+    ).rejects.toThrow(/immutable/);
+    await expect(
+      admin.consent.update({ where: { id: c.id }, data: { guestId: other.id } }),
+    ).rejects.toThrow(/immutable/);
+    await expect(admin.consent.delete({ where: { id: c.id } })).rejects.toThrow(/immutable/);
+    // Even during a merge nothing but guest_id may change.
+    await expect(
+      admin.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('hm.guest_merge', 'on', true)`;
+        await tx.consent.update({ where: { id: c.id }, data: { source: 'x' } });
+      }),
+    ).rejects.toThrow(/immutable/);
+    await admin.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('hm.guest_merge', 'on', true)`;
+      await tx.consent.update({ where: { id: c.id }, data: { guestId: other.id } });
+    });
+    expect((await admin.consent.findUniqueOrThrow({ where: { id: c.id } })).guestId).toBe(other.id);
+    // The application role cannot delete consents at all.
+    await runWithTenant(T.tenantId, async () => {
+      await expect(app.consent.deleteMany({ where: { id: c.id } })).rejects.toThrow();
+    });
+  });
+
+  it('hm_norm_phone: Togo numbers compare on their 8 national digits', async () => {
+    const rows = await admin.$queryRaw<{ n: string | null }[]>`
+      SELECT hm_norm_phone(p) AS n FROM unnest(ARRAY['+228 90 11 22 33', '0022890112233', '90112233', '+33 6 12 34 56 78', '', '123']::text[]) AS p`;
+    expect(rows.map((r) => r.n)).toEqual([
+      '90112233',
+      '90112233',
+      '90112233',
+      '33612345678',
+      null,
+      null,
+    ]);
+  });
+});
