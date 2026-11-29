@@ -1,4 +1,4 @@
-import { Prisma, type TransactionClient } from '@hm/database';
+import type { Prisma, TransactionClient } from '@hm/database';
 import type { z } from 'zod';
 import { asTx } from './alerts.js';
 import type { RCtx } from '../reservations/context.js';
@@ -38,13 +38,13 @@ export async function savePreferences(
   input: z.infer<typeof savePreferencesBody>,
 ) {
   const g = await requireGuest(ctx, guestId);
-  if (g.anonymizedAt) throw conflict('An anonymized guest cannot be modified', { reason: 'GUEST_ANONYMIZED' });
+  if (g.anonymizedAt)
+    throw conflict('An anonymized guest cannot be modified', { reason: 'GUEST_ANONYMIZED' });
   const entries = Object.entries(input.preferences);
   const before = await listPreferenceRows(asTx(ctx.db), guestId);
   await ctx.db.$transaction(async (tx) => {
     for (const [key, value] of entries) {
-      if (value === null)
-        await tx.guestPreference.deleteMany({ where: { guestId, key } });
+      if (value === null) await tx.guestPreference.deleteMany({ where: { guestId, key } });
       else
         await tx.guestPreference.upsert({
           where: { guestId_key: { guestId, key } },
@@ -58,8 +58,12 @@ export async function savePreferences(
     action: 'guest.preferences_update',
     entity: 'guest',
     entityId: guestId,
-    before: { preferences: Object.fromEntries(before.map((p) => [p.key, p.value])) } as Prisma.InputJsonValue,
-    after: { preferences: Object.fromEntries(items.map((p) => [p.key, p.value])) } as Prisma.InputJsonValue,
+    before: {
+      preferences: Object.fromEntries(before.map((p) => [p.key, p.value])),
+    } as Prisma.InputJsonValue,
+    after: {
+      preferences: Object.fromEntries(items.map((p) => [p.key, p.value])),
+    } as Prisma.InputJsonValue,
   });
   return { items };
 }

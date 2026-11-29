@@ -120,7 +120,8 @@ export async function findDuplicates(ctx: RCtx, q: z.infer<typeof duplicatesQuer
              + similarity(lower(a.first_name || ' ' || a.last_name), lower(b.first_name || ' ' || b.last_name)) * 0.2) DESC,
               a.id, b.id
      LIMIT ${q.limit}`);
-  const guests = await duplicateGuests(asTx(ctx.db),
+  const guests = await duplicateGuests(
+    asTx(ctx.db),
     rows.flatMap((r) => [r.a_id, r.b_id]),
   );
   const items = rows.flatMap((r) => {
@@ -320,8 +321,7 @@ async function buildPlan(
       continue;
     }
     loyalty.summed.push({ programId: a.programId, points: a.balance });
-    const tierId =
-      (a.tier?.minPoints ?? -1) > (t.tier?.minPoints ?? -1) ? a.tierId : t.tierId;
+    const tierId = (a.tier?.minPoints ?? -1) > (t.tier?.minPoints ?? -1) ? a.tierId : t.tierId;
     ops.push(async () => {
       if (a.balance !== 0) {
         const note = `Fusion des fiches client ${S} → ${T}`;
@@ -333,8 +333,12 @@ async function buildPlan(
           note,
           createdBy: ctx.actorId,
         };
-        await tx.loyaltyTransaction.create({ data: { ...base, accountId: t.id, points: a.balance } });
-        await tx.loyaltyTransaction.create({ data: { ...base, accountId: a.id, points: -a.balance } });
+        await tx.loyaltyTransaction.create({
+          data: { ...base, accountId: t.id, points: a.balance },
+        });
+        await tx.loyaltyTransaction.create({
+          data: { ...base, accountId: a.id, points: -a.balance },
+        });
         await tx.loyaltyAccount.update({ where: { id: a.id }, data: { balance: 0 } });
       }
       await tx.loyaltyAccount.update({

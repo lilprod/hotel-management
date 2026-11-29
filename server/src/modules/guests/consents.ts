@@ -28,7 +28,13 @@ export async function currentConsents(db: Db, guestId: string) {
   });
 }
 
-const toConsent = (c: { id: string; purpose: string; granted: boolean; at: Date; source: string }) => ({
+const toConsent = (c: {
+  id: string;
+  purpose: string;
+  granted: boolean;
+  at: Date;
+  source: string;
+}) => ({
   id: c.id,
   purpose: c.purpose as ConsentPurpose,
   granted: c.granted,
@@ -54,9 +60,14 @@ export async function getConsents(ctx: RCtx, guestId: string) {
  * `POST /guests/:id/consents` — records a choice. The history is append-only (a DB trigger
  * refuses UPDATE/DELETE): withdrawing a consent adds a `granted: false` line.
  */
-export async function addConsent(ctx: RCtx, guestId: string, input: z.infer<typeof addConsentBody>) {
+export async function addConsent(
+  ctx: RCtx,
+  guestId: string,
+  input: z.infer<typeof addConsentBody>,
+) {
   const g = await requireGuest(ctx, guestId);
-  if (g.anonymizedAt) throw conflict('An anonymized guest cannot be modified', { reason: 'GUEST_ANONYMIZED' });
+  if (g.anonymizedAt)
+    throw conflict('An anonymized guest cannot be modified', { reason: 'GUEST_ANONYMIZED' });
   const row = await ctx.db.consent.create({
     data: {
       tenantId: ctx.tenantId,
@@ -70,7 +81,12 @@ export async function addConsent(ctx: RCtx, guestId: string, input: z.infer<type
     action: 'guest.consent',
     entity: 'guest',
     entityId: guestId,
-    after: { consentId: row.id, purpose: input.purpose, granted: input.granted, source: input.source },
+    after: {
+      consentId: row.id,
+      purpose: input.purpose,
+      granted: input.granted,
+      source: input.source,
+    },
   });
   return { consent: toConsent(row), current: await currentConsents(asTx(ctx.db), guestId) };
 }

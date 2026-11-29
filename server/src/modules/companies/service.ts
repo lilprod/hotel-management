@@ -46,11 +46,16 @@ async function balances(ctx: RCtx, ids: string[]): Promise<Map<string, number> |
         _sum: { balance: true },
       })
     : [];
-  return new Map(rows.flatMap((r) => (r.companyId ? [[r.companyId, num(r._sum.balance ?? 0n)] as const] : [])));
+  return new Map(
+    rows.flatMap((r) => (r.companyId ? [[r.companyId, num(r._sum.balance ?? 0n)] as const] : [])),
+  );
 }
 
 async function loadCompany(ctx: RCtx, id: string): Promise<Row> {
-  return must(await ctx.db.company.findFirst({ where: { id, deletedAt: null }, include }), 'Company');
+  return must(
+    await ctx.db.company.findFirst({ where: { id, deletedAt: null }, include }),
+    'Company',
+  );
 }
 
 async function checkRatePlan(ctx: RCtx, ratePlanId: string | null | undefined, companyId?: string) {
@@ -67,10 +72,18 @@ async function checkRatePlan(ctx: RCtx, ratePlanId: string | null | undefined, c
 async function assertTaxIdFree(ctx: RCtx, taxId: string | null | undefined, exceptId?: string) {
   if (!taxId) return;
   const dup = await ctx.db.company.findFirst({
-    where: { taxId: { equals: taxId, mode: 'insensitive' }, deletedAt: null, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    where: {
+      taxId: { equals: taxId, mode: 'insensitive' },
+      deletedAt: null,
+      ...(exceptId ? { id: { not: exceptId } } : {}),
+    },
     select: { id: true },
   });
-  if (dup) throw conflict('A company with this tax id already exists', { reason: 'COMPANY_EXISTS', companyId: dup.id });
+  if (dup)
+    throw conflict('A company with this tax id already exists', {
+      reason: 'COMPANY_EXISTS',
+      companyId: dup.id,
+    });
 }
 
 export async function listCompanies(ctx: RCtx, q: z.infer<typeof listCompaniesQuery>) {
@@ -92,7 +105,10 @@ export async function listCompanies(ctx: RCtx, q: z.infer<typeof listCompaniesQu
     ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}),
   });
   const page = toPage(rows, q.limit);
-  const bal = await balances(ctx, page.items.map((c) => c.id));
+  const bal = await balances(
+    ctx,
+    page.items.map((c) => c.id),
+  );
   return {
     items: page.items.map((c) => toCompany(c, bal ? (bal.get(c.id) ?? 0) : null)),
     nextCursor: page.nextCursor,
@@ -109,7 +125,10 @@ export async function createCompany(ctx: RCtx, input: z.infer<typeof createCompa
       taxId: input.taxId ?? null,
       address: input.address ?? null,
       contact: (input.contact ?? undefined) as Prisma.InputJsonValue | undefined,
-      creditLimit: input.creditLimit === null || input.creditLimit === undefined ? null : BigInt(input.creditLimit),
+      creditLimit:
+        input.creditLimit === null || input.creditLimit === undefined
+          ? null
+          : BigInt(input.creditLimit),
       ...(input.currency ? { currency: input.currency } : {}),
       ratePlanId: input.ratePlanId ?? null,
       conditions: input.conditions ?? null,
@@ -117,7 +136,12 @@ export async function createCompany(ctx: RCtx, input: z.infer<typeof createCompa
     },
     include,
   });
-  await ctx.audit({ action: 'company.create', entity: 'company', entityId: row.id, after: { name: row.name, taxId: row.taxId } });
+  await ctx.audit({
+    action: 'company.create',
+    entity: 'company',
+    entityId: row.id,
+    after: { name: row.name, taxId: row.taxId },
+  });
   return toCompany(row, seesLedger(ctx) ? 0 : null);
 }
 
@@ -130,7 +154,14 @@ export async function getCompany(ctx: RCtx, id: string) {
     ledger
       ? ctx.db.folio.findMany({
           where: { kind: 'COMPANY', companyId: id },
-          select: { id: true, propertyId: true, number: true, status: true, currency: true, balance: true },
+          select: {
+            id: true,
+            propertyId: true,
+            number: true,
+            status: true,
+            currency: true,
+            balance: true,
+          },
           orderBy: [{ number: 'asc' }],
         })
       : Promise.resolve(null),
@@ -151,7 +182,11 @@ export async function getCompany(ctx: RCtx, id: string) {
   };
 }
 
-export async function updateCompany(ctx: RCtx, id: string, input: z.infer<typeof updateCompanyBody>) {
+export async function updateCompany(
+  ctx: RCtx,
+  id: string,
+  input: z.infer<typeof updateCompanyBody>,
+) {
   const cur = await loadCompany(ctx, id);
   if (input.taxId !== undefined) await assertTaxIdFree(ctx, input.taxId, id);
   if (input.ratePlanId !== undefined) await checkRatePlan(ctx, input.ratePlanId, id);
@@ -172,8 +207,18 @@ export async function updateCompany(ctx: RCtx, id: string, input: z.infer<typeof
     action: 'company.update',
     entity: 'company',
     entityId: id,
-    before: { name: cur.name, taxId: cur.taxId, creditLimit: cur.creditLimit === null ? null : num(cur.creditLimit), ratePlanId: cur.ratePlanId },
-    after: { name: row.name, taxId: row.taxId, creditLimit: row.creditLimit === null ? null : num(row.creditLimit), ratePlanId: row.ratePlanId },
+    before: {
+      name: cur.name,
+      taxId: cur.taxId,
+      creditLimit: cur.creditLimit === null ? null : num(cur.creditLimit),
+      ratePlanId: cur.ratePlanId,
+    },
+    after: {
+      name: row.name,
+      taxId: row.taxId,
+      creditLimit: row.creditLimit === null ? null : num(row.creditLimit),
+      ratePlanId: row.ratePlanId,
+    },
   });
   const bal = await balances(ctx, [id]);
   return toCompany(row, bal ? (bal.get(id) ?? 0) : null);
@@ -186,15 +231,31 @@ export async function deleteCompany(ctx: RCtx, id: string) {
     ctx.db.reservation.count({ where: { companyId: id, status: { in: [...ACTIVE] } } }),
     ctx.db.folio.count({ where: { kind: 'COMPANY', companyId: id, NOT: { balance: 0n } } }),
   ]);
-  if (active) throw conflict('The company has active reservations', { reason: 'COMPANY_HAS_RESERVATIONS', active });
-  if (open) throw conflict('The company account has an unsettled balance', { reason: 'COMPANY_HAS_BALANCE' });
+  if (active)
+    throw conflict('The company has active reservations', {
+      reason: 'COMPANY_HAS_RESERVATIONS',
+      active,
+    });
+  if (open)
+    throw conflict('The company account has an unsettled balance', {
+      reason: 'COMPANY_HAS_BALANCE',
+    });
   await ctx.db.company.update({ where: { id }, data: { deletedAt: new Date() } });
-  await ctx.audit({ action: 'company.delete', entity: 'company', entityId: id, before: { name: c.name, taxId: c.taxId } });
+  await ctx.audit({
+    action: 'company.delete',
+    entity: 'company',
+    entityId: id,
+    before: { name: c.name, taxId: c.taxId },
+  });
   return { id, deleted: true as const };
 }
 
 /** Reservations booked on behalf of the company, newest first. */
-export async function listCompanyReservations(ctx: RCtx, id: string, q: z.infer<typeof listCompanyReservationsQuery>) {
+export async function listCompanyReservations(
+  ctx: RCtx,
+  id: string,
+  q: z.infer<typeof listCompanyReservationsQuery>,
+) {
   await loadCompany(ctx, id);
   const rows = await ctx.db.reservation.findMany({
     where: { companyId: id },
@@ -222,7 +283,9 @@ export async function listCompanyReservations(ctx: RCtx, id: string, q: z.infer<
       arrival: formatDay(r.arrival),
       departure: formatDay(r.departure),
       rooms: r._count.reservationRooms,
-      booker: r.bookerGuest ? `${r.bookerGuest.lastName.toUpperCase()} ${r.bookerGuest.firstName}` : null,
+      booker: r.bookerGuest
+        ? `${r.bookerGuest.lastName.toUpperCase()} ${r.bookerGuest.firstName}`
+        : null,
     })),
     nextCursor: page.nextCursor,
   };

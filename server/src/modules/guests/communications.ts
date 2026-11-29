@@ -15,7 +15,10 @@ type Row = Prisma.CommunicationGetPayload<object>;
 async function userNames(db: Pick<TransactionClient, 'user'>, rows: Row[]) {
   const ids = [...new Set(rows.flatMap((r) => (r.userId ? [r.userId] : [])))];
   if (!ids.length) return new Map<string, string>();
-  const users = await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+  const users = await db.user.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, name: true },
+  });
   return new Map(users.map((u) => [u.id, u.name]));
 }
 

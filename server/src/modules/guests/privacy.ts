@@ -13,7 +13,9 @@ const ACTIVE = ['PENDING', 'CONFIRMED', 'CHECKED_IN'] as const;
 
 /** BigInt → number, Decimal / Date → string: the export is plain JSON. */
 function jsonSafe<T>(value: T): unknown {
-  return JSON.parse(JSON.stringify(value, (_k, v: unknown) => (typeof v === 'bigint' ? Number(v) : v)));
+  return JSON.parse(
+    JSON.stringify(value, (_k, v: unknown) => (typeof v === 'bigint' ? Number(v) : v)),
+  );
 }
 
 /**
@@ -39,13 +41,18 @@ export async function exportGuest(ctx: RCtx, guestId: string) {
     requests,
   ] = await Promise.all([
     ctx.db.guestPreference.findMany({ where: byGuest, orderBy: { key: 'asc' } }),
-    ctx.db.communication.findMany({ where: byGuest, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+    ctx.db.communication.findMany({
+      where: byGuest,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    }),
     ctx.db.consent.findMany({ where: byGuest, orderBy: [{ at: 'asc' }, { id: 'asc' }] }),
     ctx.db.reservation.findMany({
       where: {
         OR: [
           { bookerGuestId: { in: chain } },
-          { reservationRooms: { some: { reservationGuests: { some: { guestId: { in: chain } } } } } },
+          {
+            reservationRooms: { some: { reservationGuests: { some: { guestId: { in: chain } } } } },
+          },
         ],
       },
       include: {
@@ -55,14 +62,25 @@ export async function exportGuest(ctx: RCtx, guestId: string) {
       },
       orderBy: [{ arrival: 'asc' }, { id: 'asc' }],
     }),
-    ctx.db.policeRecord.findMany({ where: byGuest, orderBy: [{ businessDate: 'asc' }, { id: 'asc' }] }),
+    ctx.db.policeRecord.findMany({
+      where: byGuest,
+      orderBy: [{ businessDate: 'asc' }, { id: 'asc' }],
+    }),
     ctx.db.loyaltyAccount.findMany({
       where: byGuest,
       include: { loyaltyTransactions: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
     }),
     ctx.db.guestAccount.findMany({
       where: byGuest,
-      select: { id: true, email: true, locale: true, emailVerifiedAt: true, lastLoginAt: true, isActive: true, createdAt: true },
+      select: {
+        id: true,
+        email: true,
+        locale: true,
+        emailVerifiedAt: true,
+        lastLoginAt: true,
+        isActive: true,
+        createdAt: true,
+      },
     }),
     ctx.db.waitlistEntry.findMany({ where: byGuest }),
     ctx.db.guestRequest.findMany({ where: byGuest }),
@@ -247,7 +265,11 @@ export async function anonymizeGuest(ctx: RCtx, guestId: string) {
     // No personal data in the trail: only what was done.
     after: { anonymizedAt: at.toISOString(), profiles: chain.length },
   });
-  return toGuest(row, ctx.services.config.JWT_ACCESS_SECRET, (await allergiesOf(asTx(ctx.db), [guestId])).get(guestId) ?? []);
+  return toGuest(
+    row,
+    ctx.services.config.JWT_ACCESS_SECRET,
+    (await allergiesOf(asTx(ctx.db), [guestId])).get(guestId) ?? [],
+  );
 }
 
 /**

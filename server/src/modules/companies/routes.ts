@@ -70,7 +70,10 @@ export const companiesRouter = createModuleRouter()
     middleware: [can('guests.update'), feature],
     request: { params: idParams },
     responses: {
-      200: { description: 'Deleted', schema: z.object({ id: z.string().uuid(), deleted: z.literal(true) }) },
+      200: {
+        description: 'Deleted',
+        schema: z.object({ id: z.string().uuid(), deleted: z.literal(true) }),
+      },
     },
     handler: (req) => withRCtx(req, (ctx) => service.deleteCompany(ctx, req.valid.params.id)),
   })

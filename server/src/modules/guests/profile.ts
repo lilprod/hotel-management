@@ -10,7 +10,8 @@ import type { listStaysQuery, StayDto } from './schemas.js';
 import { allergiesOf, requireGuest, toGuest } from './service.js';
 
 const DAY_MS = 86_400_000;
-const nightsBetween = (a: Date, d: Date) => Math.max(0, Math.round((d.getTime() - a.getTime()) / DAY_MS));
+const nightsBetween = (a: Date, d: Date) =>
+  Math.max(0, Math.round((d.getTime() - a.getTime()) / DAY_MS));
 
 const stayWhere = (guestId: string): Prisma.ReservationWhereInput => ({
   OR: [
