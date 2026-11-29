@@ -1324,7 +1324,7 @@ model Guest {
   customFields      Json               @default("{}") @map("custom_fields")
   /// Duplicate merged into another guest (soft delete: deleted_at is set with it).
   mergedIntoId      String?            @map("merged_into_id") @db.Uuid
-  mergedInto        Guest?             @relation("GuestMerge", fields: [mergedIntoId], references: [id])
+  mergedInto        Guest?             @relation("GuestMerge", fields: [mergedIntoId], references: [id], onDelete: Restrict)
   mergedFrom        Guest[]            @relation("GuestMerge")
   mergedAt          DateTime?          @map("merged_at") @db.Timestamptz(6)
   /// Irreversible anonymization (identity, contacts and document wiped; legal records kept).

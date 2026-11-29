@@ -29,6 +29,12 @@ ADD COLUMN     "merged_at" TIMESTAMPTZ(6),
 ADD COLUMN     "merged_into_id" UUID,
 ADD COLUMN     "vip" BOOLEAN NOT NULL DEFAULT false;
 
+-- DropIndex (superseded by the composite indexes below, same leading columns)
+DROP INDEX "communications_tenant_id_guest_id_idx";
+
+-- DropIndex
+DROP INDEX "consents_tenant_id_guest_id_idx";
+
 -- CreateIndex
 CREATE INDEX "communications_tenant_id_guest_id_created_at_idx" ON "communications"("tenant_id", "guest_id", "created_at");
 
