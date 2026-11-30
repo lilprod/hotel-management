@@ -40,6 +40,7 @@ export const PERMISSION_CATALOG = {
   assets: ['read', 'manage'],
   maintenance: ['read', 'create', 'update', 'assign', 'preventive.manage'],
   housekeeping: ['read', 'update', 'assign', 'inspect'],
+  lost_found: ['read', 'declare', 'manage'],
   reports: ['read', 'export', 'schedule'],
   exports: ['read', 'create'],
   branding: ['read', 'manage'],
@@ -149,6 +150,7 @@ const OPERATIONAL_MODULES: readonly PermissionModule[] = [
   'assets',
   'maintenance',
   'housekeeping',
+  'lost_found',
 ];
 
 const ADMIN_MODULES: readonly PermissionModule[] = [
@@ -186,8 +188,17 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'folio.pay',
     'cash.session',
     'waitlist.*',
+    'housekeeping.read',
+    'lost_found.*',
   ],
-  HOUSEKEEPING: ['housekeeping.*', 'maintenance.create', 'tasks.update_own', 'inventory.consume'],
+  HOUSEKEEPING: [
+    'housekeeping.*',
+    'maintenance.create',
+    'tasks.update_own',
+    'inventory.consume',
+    'lost_found.read',
+    'lost_found.declare',
+  ],
   RESTAURANT_STAFF: [
     'restaurant.orders.*',
     'restaurant.tables.*',

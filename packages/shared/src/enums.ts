@@ -256,3 +256,56 @@ export const orderStatusSchema = defineEnum(ORDER_STATUSES).schema;
 export const appointmentStatusSchema = defineEnum(APPOINTMENT_STATUSES).schema;
 export const purchaseOrderStatusSchema = defineEnum(PURCHASE_ORDER_STATUSES).schema;
 export const waitlistStatusSchema = defineEnum(WAITLIST_STATUSES).schema;
+
+// ---------------------------------------------------------------------------
+// L14 - Housekeeping, maintenance, lost & found (additive)
+// ---------------------------------------------------------------------------
+
+/** `rooms.hk_status` values (doc 04, `hk_status`). */
+export const HK_ROOM_STATUSES = [
+  'DIRTY',
+  'IN_PROGRESS',
+  'CLEAN',
+  'INSPECTED',
+  'OUT_OF_ORDER',
+  'OUT_OF_SERVICE',
+] as const;
+export type HkRoomStatus = (typeof HK_ROOM_STATUSES)[number];
+
+/** Statuses a person can set by hand. OUT_OF_* only come from a maintenance block. */
+export const HK_MANUAL_STATUSES = ['DIRTY', 'IN_PROGRESS', 'CLEAN', 'INSPECTED'] as const;
+export type HkManualStatus = (typeof HK_MANUAL_STATUSES)[number];
+
+/** Allowed manual transitions: DIRTY, IN_PROGRESS, CLEAN, INSPECTED (and back to DIRTY). */
+export const HK_TRANSITIONS: Record<HkManualStatus, readonly HkManualStatus[]> = {
+  DIRTY: ['IN_PROGRESS', 'CLEAN'],
+  IN_PROGRESS: ['CLEAN', 'DIRTY'],
+  CLEAN: ['INSPECTED', 'DIRTY', 'IN_PROGRESS'],
+  INSPECTED: ['DIRTY'],
+};
+
+export function canTransitionHk(from: string, to: HkManualStatus): boolean {
+  return (HK_TRANSITIONS[from as HkManualStatus] ?? []).includes(to);
+}
+
+/** A room is ready for an arrival once CLEAN or INSPECTED (INSPECTED only when required). */
+export function isRoomReady(status: string, requireInspection: boolean): boolean {
+  return requireInspection ? status === 'INSPECTED' : status === 'CLEAN' || status === 'INSPECTED';
+}
+
+export const PREVENTIVE_FREQUENCY_TYPES = ['DAYS', 'WEEKS', 'MONTHS', 'OCCUPIED_NIGHTS'] as const;
+export type PreventiveFrequencyType = (typeof PREVENTIVE_FREQUENCY_TYPES)[number];
+
+export const WORK_ORDER_STATUSES = ['OPEN', 'IN_PROGRESS', 'DONE', 'CANCELLED'] as const;
+export type WorkOrderStatusValue = (typeof WORK_ORDER_STATUSES)[number];
+
+export const LOST_FOUND_STATUSES = ['FOUND', 'CLAIMED', 'RETURNED', 'DISPOSED'] as const;
+export type LostFoundStatusValue = (typeof LOST_FOUND_STATUSES)[number];
+
+/** Default processing delay (hours) per maintenance priority (setting `maintenance.sla_hours`). */
+export const DEFAULT_MAINTENANCE_SLA_HOURS: Record<MaintenancePriority, number> = {
+  URGENT: 4,
+  HIGH: 24,
+  NORMAL: 72,
+  LOW: 168,
+};

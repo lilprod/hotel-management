@@ -242,6 +242,7 @@ model Tenant {
   minibarTemplates        MinibarTemplate[]
   minibarCounts           MinibarCount[]
   lostFoundItems          LostFoundItem[]
+  lostFoundEvents         LostFoundEvent[]
   apiKeys                 ApiKey[]
   webhookSubscriptions    WebhookSubscription[]
   webhookDeliveries       WebhookDelivery[]
@@ -1683,24 +1684,29 @@ model NightAudit {
 }
 
 model HkTask {
-  id           String       @id @default(uuid(7)) @db.Uuid
-  tenantId     String       @map("tenant_id") @db.Uuid
-  tenant       Tenant       @relation(fields: [tenantId], references: [id])
-  propertyId   String       @map("property_id") @db.Uuid
-  property     Property     @relation(fields: [propertyId], references: [id])
-  roomId       String       @map("room_id") @db.Uuid
-  room         Room         @relation(fields: [roomId], references: [id])
-  assignedToId String?      @map("assigned_to_id") @db.Uuid
-  assignedTo   User?        @relation(fields: [assignedToId], references: [id])
-  date         DateTime     @db.Date
-  type         String
-  status       HkTaskStatus @default(TODO)
-  notes        String?
-  startedAt    DateTime?    @map("started_at") @db.Timestamptz(6)
-  completedAt  DateTime?    @map("completed_at") @db.Timestamptz(6)
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id               String       @id @default(uuid(7)) @db.Uuid
+  tenantId         String       @map("tenant_id") @db.Uuid
+  tenant           Tenant       @relation(fields: [tenantId], references: [id])
+  propertyId       String       @map("property_id") @db.Uuid
+  property         Property     @relation(fields: [propertyId], references: [id])
+  roomId           String       @map("room_id") @db.Uuid
+  room             Room         @relation(fields: [roomId], references: [id])
+  assignedToId     String?      @map("assigned_to_id") @db.Uuid
+  assignedTo       User?        @relation(fields: [assignedToId], references: [id])
+  date             DateTime     @db.Date
+  type             String
+  status           HkTaskStatus @default(TODO)
+  notes            String?
+  sortOrder        Int          @default(0) @map("sort_order")
+  estimatedMinutes Int?         @map("estimated_minutes")
+  inspectedAt      DateTime?    @map("inspected_at") @db.Timestamptz(6)
+  inspectedBy      String?      @map("inspected_by") @db.Uuid
+  startedAt        DateTime?    @map("started_at") @db.Timestamptz(6)
+  completedAt      DateTime?    @map("completed_at") @db.Timestamptz(6)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  @@unique([roomId, date, type])
   @@index([tenantId, propertyId, date])
   @@index([propertyId])
   @@index([roomId])
@@ -3103,34 +3109,38 @@ model Asset {
 }
 
 model MaintenanceRequest {
-  id               String            @id @default(uuid(7)) @db.Uuid
-  tenantId         String            @map("tenant_id") @db.Uuid
-  tenant           Tenant            @relation(fields: [tenantId], references: [id])
-  propertyId       String            @map("property_id") @db.Uuid
-  property         Property          @relation(fields: [propertyId], references: [id])
-  roomId           String?           @map("room_id") @db.Uuid
-  room             Room?             @relation(fields: [roomId], references: [id])
-  assetId          String?           @map("asset_id") @db.Uuid
-  asset            Asset?            @relation(fields: [assetId], references: [id])
-  assignedToId     String?           @map("assigned_to_id") @db.Uuid
-  assignedTo       User?             @relation(fields: [assignedToId], references: [id])
-  preventivePlanId String?           @map("preventive_plan_id") @db.Uuid
-  preventivePlan   PreventivePlan?   @relation(fields: [preventivePlanId], references: [id])
-  source           MaintenanceSource
-  title            String
-  description      String?
-  priority         Priority          @default(NORMAL)
-  status           MaintenanceStatus @default(OPEN)
-  photos           String[]          @db.Uuid
-  blocksRoom       Boolean           @default(false) @map("blocks_room")
-  resolvedAt       DateTime?         @map("resolved_at") @db.Timestamptz(6)
-  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy        String?           @map("created_by") @db.Uuid
-  roomBlocks       RoomBlock[]
-  guestRequests    GuestRequest[]
-  workOrders       WorkOrder[]
+  id                String            @id @default(uuid(7)) @db.Uuid
+  tenantId          String            @map("tenant_id") @db.Uuid
+  tenant            Tenant            @relation(fields: [tenantId], references: [id])
+  propertyId        String            @map("property_id") @db.Uuid
+  property          Property          @relation(fields: [propertyId], references: [id])
+  roomId            String?           @map("room_id") @db.Uuid
+  room              Room?             @relation(fields: [roomId], references: [id])
+  assetId           String?           @map("asset_id") @db.Uuid
+  asset             Asset?            @relation(fields: [assetId], references: [id])
+  assignedToId      String?           @map("assigned_to_id") @db.Uuid
+  assignedTo        User?             @relation(fields: [assignedToId], references: [id])
+  preventivePlanId  String?           @map("preventive_plan_id") @db.Uuid
+  preventivePlan    PreventivePlan?   @relation(fields: [preventivePlanId], references: [id])
+  source            MaintenanceSource
+  title             String
+  description       String?
+  priority          Priority          @default(NORMAL)
+  status            MaintenanceStatus @default(OPEN)
+  photos            String[]          @db.Uuid
+  blocksRoom        Boolean           @default(false) @map("blocks_room")
+  location          String?
+  dueAt             DateTime?         @map("due_at") @db.Timestamptz(6)
+  preventiveDueDate DateTime?         @map("preventive_due_date") @db.Date
+  resolvedAt        DateTime?         @map("resolved_at") @db.Timestamptz(6)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy         String?           @map("created_by") @db.Uuid
+  roomBlocks        RoomBlock[]
+  guestRequests     GuestRequest[]
+  workOrders        WorkOrder[]
 
+  @@unique([preventivePlanId, preventiveDueDate])
   @@index([tenantId, status, priority])
   @@index([propertyId])
   @@index([roomId])
@@ -3152,6 +3162,9 @@ model WorkOrder {
   startedAt    DateTime?          @map("started_at") @db.Timestamptz(6)
   completedAt  DateTime?          @map("completed_at") @db.Timestamptz(6)
   laborMinutes Int?               @map("labor_minutes")
+  dueAt        DateTime?          @map("due_at") @db.Timestamptz(6)
+  parts        Json               @default("[]")
+  partsCost    BigInt             @default(0) @map("parts_cost")
   resolution   String?
   createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -3176,6 +3189,7 @@ model PreventivePlan {
   description         String?
   frequencyType       PreventiveFrequency  @map("frequency_type")
   frequencyValue      Int                  @map("frequency_value")
+  priority            Priority             @default(NORMAL)
   lastGeneratedAt     DateTime?            @map("last_generated_at") @db.Timestamptz(6)
   nextDueAt           DateTime?            @map("next_due_at") @db.Timestamptz(6)
   isActive            Boolean              @default(true) @map("is_active")
@@ -3464,31 +3478,55 @@ model MinibarCount {
 }
 
 model LostFoundItem {
-  id           String          @id @default(uuid(7)) @db.Uuid
-  tenantId     String          @map("tenant_id") @db.Uuid
-  tenant       Tenant          @relation(fields: [tenantId], references: [id])
-  propertyId   String          @map("property_id") @db.Uuid
-  property     Property        @relation(fields: [propertyId], references: [id])
-  roomId       String?         @map("room_id") @db.Uuid
-  room         Room?           @relation(fields: [roomId], references: [id])
-  guestId      String?         @map("guest_id") @db.Uuid
-  guest        Guest?          @relation(fields: [guestId], references: [id])
-  description  String
-  foundAt      DateTime        @map("found_at") @db.Timestamptz(6)
-  location     String?
-  status       LostFoundStatus @default(FOUND)
-  returnedAt   DateTime?       @map("returned_at") @db.Timestamptz(6)
-  photoFileIds String[]        @map("photo_file_ids") @db.Uuid
-  notes        String?
-  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy    String?         @map("created_by") @db.Uuid
+  id              String           @id @default(uuid(7)) @db.Uuid
+  tenantId        String           @map("tenant_id") @db.Uuid
+  tenant          Tenant           @relation(fields: [tenantId], references: [id])
+  propertyId      String           @map("property_id") @db.Uuid
+  property        Property         @relation(fields: [propertyId], references: [id])
+  roomId          String?          @map("room_id") @db.Uuid
+  room            Room?            @relation(fields: [roomId], references: [id])
+  guestId         String?          @map("guest_id") @db.Uuid
+  guest           Guest?           @relation(fields: [guestId], references: [id])
+  description     String
+  foundAt         DateTime         @map("found_at") @db.Timestamptz(6)
+  location        String?
+  status          LostFoundStatus  @default(FOUND)
+  returnedAt      DateTime?        @map("returned_at") @db.Timestamptz(6)
+  photoFileIds    String[]         @map("photo_file_ids") @db.Uuid
+  notes           String?
+  storageLocation String?          @map("storage_location")
+  returnedTo      String?          @map("returned_to")
+  disposalDueAt   DateTime?        @map("disposal_due_at") @db.Date
+  disposalKind    String?          @map("disposal_kind")
+  disposedAt      DateTime?        @map("disposed_at") @db.Timestamptz(6)
+  events          LostFoundEvent[]
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy       String?          @map("created_by") @db.Uuid
 
   @@index([tenantId, guestId])
   @@index([propertyId])
   @@index([roomId])
   @@index([guestId])
+  @@index([status, disposalDueAt])
   @@map("lost_found_items")
+}
+
+/// Append-only journal of a lost & found item (declaration, claim, return, disposal).
+model LostFoundEvent {
+  id       String        @id @default(uuid(7)) @db.Uuid
+  tenantId String        @map("tenant_id") @db.Uuid
+  tenant   Tenant        @relation(fields: [tenantId], references: [id])
+  itemId   String        @map("item_id") @db.Uuid
+  item     LostFoundItem @relation(fields: [itemId], references: [id])
+  action   String
+  note     String?
+  userId   String?       @map("user_id") @db.Uuid
+  at       DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([itemId, at])
+  @@index([tenantId])
+  @@map("lost_found_events")
 }
 
 model ApiKey {
@@ -4179,6 +4217,7 @@ enum WorkOrderStatus {
 
 enum PreventiveFrequency {
   DAYS
+  WEEKS
   MONTHS
   OCCUPIED_NIGHTS
 
