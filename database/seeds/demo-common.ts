@@ -1,3 +1,4 @@
+import { seedDemoOps } from './demo-ops.js';
 import {
   DEFAULT_PLANS,
   SYSTEM_ROLE_KEYS,
@@ -545,6 +546,8 @@ export async function seedDemoTenant(
     guestIds.push(id);
   }
   log(`${GUEST_NAMES.length} guests, ${spec.products.length} products`);
+
+  await seedDemoOps(admin, { slug, tenantId, propertyId, guestIds, log });
 
   return { tenantId, propertyId, guestIds };
 }

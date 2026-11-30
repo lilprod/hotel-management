@@ -69,7 +69,7 @@ Conventions : PK `id UUID v7`, `created_at`, `updated_at`, `created_by`. Toute t
 | `cash_sessions` | property_id, user_id, opened_at, opening_float, closed_at, counted_amount, expected_amount, variance, note |
 | `cash_movements` | cash_session_id, type (`IN`/`OUT`), amount, reason |
 | `night_audits` | property_id, business_date, started_by, completed_at, summary (JSONB) |
-| `hk_tasks` | property_id, room_id, date, assigned_to, type, status, notes |
+| `hk_tasks` | property_id, room_id, date, assigned_to, type (`CHECKOUT`/`STAYOVER`), status, notes, sort_order, estimated_minutes, inspected_at/by — plan du jour ; **UNIQUE (room_id, date, type)** (génération idempotente) |
 | `maintenance_tickets` | property_id, room_id, title, description, priority, status, assigned_to, photos[], blocks_room |
 | `products` | property_id, category_id, name, price, tax_id, is_stock_item, stock_item_id |
 | `outlets` (POS) | property_id, name, type |
@@ -127,10 +127,10 @@ Remarques :
 | Stocks | `suppliers`, `purchase_orders`, `purchase_order_lines`, `goods_receipts` | PO : status (`DRAFT`/`SENT`/`PARTIAL`/`RECEIVED`/`CANCELLED`) |
 | Stocks | `reorder_suggestions` | item_id, warehouse_id, suggested_qty, reason, generated_at, status |
 | Maintenance | `assets` | property_id, room_id (nullable), name, category, serial, install_date |
-| Maintenance | `maintenance_requests` | property_id, room_id, asset_id, source (`STAFF`/`GUEST`/`AUTO`/`PREVENTIVE`), title, description, priority (`URGENT`/`HIGH`/`NORMAL`/`LOW`), status, photos[], blocks_room |
-| Maintenance | `work_orders` | request_id, assigned_to, started_at, completed_at, labor_minutes, parts (lien `stock_movements`), resolution |
-| Maintenance | `preventive_plans` | asset_id / room_id, title, frequency_type (`DAYS`/`MONTHS`/`OCCUPIED_NIGHTS`), frequency_value, last_generated_at, next_due_at |
-| Maintenance | `room_status_history` | room_id, from_status, to_status, at, user_id, reason |
+| Maintenance | `maintenance_requests` | property_id, room_id, asset_id, location (zone libre), source (`STAFF`/`GUEST`/`AUTO`/`PREVENTIVE`), title, description, priority (`URGENT`/`HIGH`/`NORMAL`/`LOW`), status (`OPEN`/`ASSIGNED`/`IN_PROGRESS`/`ON_HOLD`/`RESOLVED`/`CLOSED`/`CANCELLED`), photos[] (ids `files`), blocks_room, due_at (délai par priorité, setting `maintenance.sla_hours`), preventive_plan_id + preventive_due_date — **UNIQUE (preventive_plan_id, preventive_due_date)** : une demande par plan et par échéance |
+| Maintenance | `work_orders` | request_id, assigned_to, status (`OPEN`/`IN_PROGRESS`/`DONE`/`CANCELLED`), started_at, completed_at, due_at, labor_minutes, parts (JSONB `[{label, quantity, unitCost, stockItemId?}]`), parts_cost (BIGINT, XOF entier, `CHECK >= 0`), resolution — la sortie de stock est un point d'accroche (`setPartsConsumer`, lot stock) |
+| Maintenance | `preventive_plans` | asset_id / room_id, title, frequency_type (`DAYS`/`WEEKS`/`MONTHS`/`OCCUPIED_NIGHTS`), frequency_value, priority, last_generated_at, next_due_at (jour d'échéance, minuit UTC ; null pour `OCCUPIED_NIGHTS`) |
+| Maintenance | `room_status_history` | room_id, from_status, to_status, at, user_id, reason — une ligne par transition housekeeping, check-out ou hors service / remise en service |
 
 Ajouts aux tables existantes :
 - `folio_payments.method` accepte aussi `LOYALTY_POINTS`.
@@ -152,7 +152,9 @@ Ajouts aux tables existantes :
 | Devises | `exchange_rates` | tenant_id, base, quote, rate (numeric(18,8)), valid_on ; `folio_payments` reçoit en plus `tendered_currency`, `tendered_amount`, `rate` |
 | Import | `import_jobs`, `import_rows` | entity, file_id, mapping (JSONB), status, totals ; ligne : payload, errors, created_entity_id |
 | Comptabilité | `ledger_accounts`, `account_mappings`, `accounting_exports`, `period_closings` | plan SYSCOHADA ; mapping (département, mode de paiement, taxe) → compte ; période, fichier ; période verrouillée |
-| Opérations | `minibar_templates`, `minibar_counts`, `lost_found_items` | — |
+| Opérations | `minibar_templates`, `minibar_counts` | — |
+| Opérations | `lost_found_items` | property_id, room_id, guest_id (propriétaire / restitution), description, found_at, location, storage_location, status (`FOUND`/`CLAIMED`/`RETURNED`/`DISPOSED`), returned_at, returned_to, disposal_due_at (délai `lost_found.disposal_days`), disposal_kind (`DESTROYED`/`DONATED`), disposed_at, photo_file_ids[] |
+| Opérations | `lost_found_events` | item_id, action (`DECLARED`/`UPDATED`/`CLAIMED`/`RETURNED`/`DESTROYED`/`DONATED`), note, user_id, at — **journal append-only** (trigger `hm_reject_mutation`) |
 | Intégrations | `api_keys`, `webhook_subscriptions`, `webhook_deliveries` | scopes, hash, last_used_at ; url, events[], secret_enc ; status, attempts, response_code |
 | Analytique | `daily_stats_property`, `daily_stats_department` | business_date, occupied, available, revenue_room, revenue_by_dept (JSONB), adr, revpar, covers, appointments |
 
@@ -160,6 +162,7 @@ Ajouts aux tables existantes :
 - `UNIQUE (tenant_id, property_id, number)` sur les chambres, réservations, factures et folios.
 - `UNIQUE (unit_id, night)` sur `unit_nights` (anti-surbooking).
 - Contraintes d'exclusion GiST (`btree_gist`) sur `appointments` (praticien, cabine) et `table_reservations` (table).
+- Hors service d'une chambre : `room_blocks` (période `[from, to)`, lien `maintenance_request_id`) ; l'inventaire (`availability/inventory.ts`) retire l'unité sur ces nuits. Le refus d'une mise hors service avec réservation affectée se fait sous le verrou consultatif d'inventaire.
 - Index `(tenant_id, guest_id)` sur toutes les tables d'historique client ; `(tenant_id, status, priority)` sur `maintenance_requests` ; `(item_id, warehouse_id)` sur `stock_levels`.
 - Les tables de correspondance avec le prompt : `users`, `clients` → `guests` (+ `guest_accounts`), `rooms`, `reservations`, `services` → `spa_services` / `activities` / `products`, `appointments`, `orders`, `inventory_items`, `maintenance_requests`, `invoices`, `staff_schedules` : toutes présentes.
 - Index `(tenant_id, property_id, arrival)` et `(tenant_id, property_id, departure)` sur `reservation_rooms`.

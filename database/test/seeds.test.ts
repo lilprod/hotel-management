@@ -70,6 +70,12 @@ async function snapshot(db: AdminClient) {
     treatmentRooms: await db.treatmentRoom.count({ where: inTenants }),
     activities: await db.activity.count({ where: inTenants }),
     activitySlots: await db.activitySlot.count({ where: inTenants }),
+    assets: await db.asset.count({ where: inTenants }),
+    maintenanceRequests: await db.maintenanceRequest.count({ where: inTenants }),
+    workOrders: await db.workOrder.count({ where: inTenants }),
+    preventivePlans: await db.preventivePlan.count({ where: inTenants }),
+    lostFoundItems: await db.lostFoundItem.count({ where: inTenants }),
+    lostFoundEvents: await db.lostFoundEvent.count({ where: inTenants }),
   };
 }
 
@@ -132,6 +138,26 @@ describe('seeds', () => {
         `${LOME_SLUG}.${SEED_BASE_DOMAIN}`,
         `${JESS_SLUG}.${SEED_BASE_DOMAIN}`,
       ].sort(),
+    );
+  });
+
+  it('seeds maintenance, preventive plans and found items for each tenant (L14)', async () => {
+    expect(first.assets).toBe(9); // 3 per tenant
+    expect(first.maintenanceRequests).toBe(9);
+    expect(first.workOrders).toBe(6); // in progress + done per tenant
+    expect(first.preventivePlans).toBe(9); // 3 per tenant
+    expect(first.lostFoundItems).toBe(6); // 2 per tenant
+    expect(first.lostFoundEvents).toBe(6); // one DECLARED entry per item
+    const parts = await admin.workOrder.findMany({
+      where: { tenantId: { in: SEEDED_TENANTS }, status: 'DONE' },
+    });
+    expect(parts).toHaveLength(3);
+    for (const w of parts) expect(w.partsCost).toBe(18_500n); // whole XOF
+    const plans = await admin.preventivePlan.findMany({
+      where: { tenantId: { in: SEEDED_TENANTS } },
+    });
+    expect(new Set(plans.map((p) => p.frequencyType))).toEqual(
+      new Set(['MONTHS', 'DAYS', 'WEEKS']),
     );
   });
 

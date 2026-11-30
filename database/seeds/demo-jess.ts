@@ -76,10 +76,38 @@ export const JESS_SPEC: DemoTenantSpec = {
 };
 
 const MENU_ITEMS = [
-  { key: 'akoume', fr: 'Akoumé sauce gombo', en: 'Akoume with okra sauce', price: 3_500, dietaryTags: [], allergens: [] },
-  { key: 'poulet', fr: 'Poulet braisé, alloco', en: 'Grilled chicken with fried plantain', price: 5_000, dietaryTags: ['HALAL'], allergens: [] },
-  { key: 'poisson', fr: 'Poisson grillé, attiéké', en: 'Grilled fish with attieke', price: 6_000, dietaryTags: ['GLUTEN_FREE'], allergens: ['FISH'] },
-  { key: 'salade', fr: 'Salade de légumes frais', en: 'Fresh vegetable salad', price: 2_500, dietaryTags: ['VEGAN', 'VEGETARIAN'], allergens: [] },
+  {
+    key: 'akoume',
+    fr: 'Akoumé sauce gombo',
+    en: 'Akoume with okra sauce',
+    price: 3_500,
+    dietaryTags: [],
+    allergens: [],
+  },
+  {
+    key: 'poulet',
+    fr: 'Poulet braisé, alloco',
+    en: 'Grilled chicken with fried plantain',
+    price: 5_000,
+    dietaryTags: ['HALAL'],
+    allergens: [],
+  },
+  {
+    key: 'poisson',
+    fr: 'Poisson grillé, attiéké',
+    en: 'Grilled fish with attieke',
+    price: 6_000,
+    dietaryTags: ['GLUTEN_FREE'],
+    allergens: ['FISH'],
+  },
+  {
+    key: 'salade',
+    fr: 'Salade de légumes frais',
+    en: 'Fresh vegetable salad',
+    price: 2_500,
+    dietaryTags: ['VEGAN', 'VEGETARIAN'],
+    allergens: [],
+  },
 ] as const;
 
 export async function seedDemoJess(
