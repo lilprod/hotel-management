@@ -79,3 +79,30 @@ export function usePlanningRealtime(
     };
   }, [propertyId]);
 }
+
+/**
+ * Calls `onEvent(type, payload)` for every relayed domain event whose type is in `types`
+ * (housekeeping, maintenance... the server joins the reception and department rooms itself).
+ */
+export function useRealtimeEvents(
+  types: readonly string[],
+  onEvent: (type: string, payload: Record<string, unknown>) => void,
+): void {
+  const cb = useRef(onEvent);
+  useEffect(() => {
+    cb.current = onEvent;
+  });
+  const key = types.join('|');
+  useEffect(() => {
+    const wanted = new Set(key.split('|'));
+    const s = acquire();
+    const onEnvelope = (msg: { type?: string; payload?: Record<string, unknown> }) => {
+      if (msg?.type && wanted.has(msg.type)) cb.current(msg.type, msg.payload ?? {});
+    };
+    s.on(ENVELOPE, onEnvelope);
+    return () => {
+      s.off(ENVELOPE, onEnvelope);
+      release();
+    };
+  }, [key]);
+}

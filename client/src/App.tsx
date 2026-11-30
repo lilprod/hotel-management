@@ -24,6 +24,9 @@ import { DashboardPage } from './onboarding/DashboardPage';
 import { OnboardingPage } from './onboarding/OnboardingPage';
 import { ModulePage } from './pages/ModulePage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { HousekeepingPage } from './operations/HousekeepingPage';
+import { LostFoundPage } from './operations/LostFoundPage';
+import { MaintenancePage } from './operations/MaintenancePage';
 import { GroupsPage } from './reservations/GroupsPage';
 import { PlanningPage } from './reservations/PlanningPage';
 import { NewReservationPage, ReservationsPage } from './reservations/ReservationsPage';
@@ -82,6 +85,24 @@ function moduleElement(m: (typeof modules)[number]) {
     return (
       <Guard {...guard}>
         <GroupsPage />
+      </Guard>
+    );
+  if (m.key === 'housekeeping')
+    return (
+      <Guard {...guard}>
+        <HousekeepingPage />
+      </Guard>
+    );
+  if (m.key === 'maintenance')
+    return (
+      <Guard {...guard}>
+        <MaintenancePage />
+      </Guard>
+    );
+  if (m.key === 'lost-found')
+    return (
+      <Guard {...guard}>
+        <LostFoundPage />
       </Guard>
     );
   if (m.key === 'subscription')

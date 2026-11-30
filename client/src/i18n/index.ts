@@ -9,6 +9,7 @@ import enCommon from './locales/en/common.json';
 import enNav from './locales/en/nav.json';
 import enReservations from './locales/en/reservations.json';
 import enOnboarding from './locales/en/onboarding.json';
+import enOperations from './locales/en/operations.json';
 import enSecurity from './locales/en/security.json';
 import enSignup from './locales/en/signup.json';
 import enSettings from './locales/en/settings.json';
@@ -19,6 +20,7 @@ import frCommon from './locales/fr/common.json';
 import frNav from './locales/fr/nav.json';
 import frReservations from './locales/fr/reservations.json';
 import frOnboarding from './locales/fr/onboarding.json';
+import frOperations from './locales/fr/operations.json';
 import frSecurity from './locales/fr/security.json';
 import frSignup from './locales/fr/signup.json';
 import frSettings from './locales/fr/settings.json';
@@ -33,6 +35,7 @@ void i18n.use(initReactI18next).init({
       errors: errorMessages.fr,
       nav: frNav,
       onboarding: frOnboarding,
+      operations: frOperations,
       reservations: frReservations,
       security: frSecurity,
       signup: frSignup,
@@ -46,6 +49,7 @@ void i18n.use(initReactI18next).init({
       errors: errorMessages.en,
       nav: enNav,
       onboarding: enOnboarding,
+      operations: enOperations,
       reservations: enReservations,
       security: enSecurity,
       signup: enSignup,
@@ -62,6 +66,7 @@ void i18n.use(initReactI18next).init({
     'common',
     'errors',
     'nav',
+    'operations',
     'reservations',
     'security',
     'settings',

@@ -259,7 +259,7 @@ export async function returnToService(
   const prop = await loadPropertyDay(ctx, block.room.propertyId);
   const today = prop.today;
   const oldTo = formatDay(block.toDate);
-  if (oldTo <= today) throw conflict('The outage is already over', { reason: 'ALREADY_ENDED' });
+  if (oldTo <= today) throw conflict('The outage is already over', { reason: 'OUTAGE_ALREADY_OVER' });
   const from = formatDay(block.fromDate);
   await ctx.db.$transaction(async (tx) => {
     if (from >= today) await tx.roomBlock.delete({ where: { id: blockId } });

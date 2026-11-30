@@ -37,6 +37,7 @@ import {
   updateAssetBody,
   updatePlanBody,
   updateRequestBody,
+  technicianQuery,
   updateWorkOrderBody,
   workOrderPage,
   workOrderSchema,
@@ -139,6 +140,21 @@ export const maintenanceRouter = createModuleRouter()
     responses: { 201: { description: 'Created', schema: workOrderSchema } },
     handler: (req) =>
       withRCtx(req, (ctx) => service.createWorkOrder(ctx, req.valid.params.id, req.valid.body)),
+  })
+  .route({
+    method: 'get',
+    path: '/technicians',
+    summary: 'Technicians of the property (assignment pick list)',
+    middleware: [can('maintenance.assign', { property: propertyFromRequest }), feature],
+    request: { query: technicianQuery },
+    responses: {
+      200: {
+        description: 'Technicians',
+        schema: z.object({ items: z.array(z.object({ id: z.string().uuid(), name: z.string() })) }),
+      },
+    },
+    handler: (req) =>
+      withRCtx(req, (ctx) => service.listTechnicians(ctx, req.valid.query.propertyId)),
   })
   // ── work orders ──
   .route({

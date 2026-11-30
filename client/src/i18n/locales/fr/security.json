@@ -122,6 +122,7 @@
     "assets": "Équipements",
     "maintenance": "Maintenance",
     "housekeeping": "Ménage",
+    "lost_found": "Objets trouvés",
     "reports": "Rapports",
     "exports": "Exports",
     "branding": "Image de marque",
@@ -246,6 +247,7 @@
     "consume": "Consommer",
     "purchase_orders_manage": "Gérer les commandes fournisseur",
     "preventive_manage": "Gérer le préventif",
+    "declare": "Déclarer",
     "inspect": "Inspecter",
     "schedule": "Planifier"
   }

@@ -14,6 +14,7 @@ import {
   FileTextOutlined,
   IdcardOutlined,
   KeyOutlined,
+  SearchOutlined,
   MessageOutlined,
   SafetyOutlined,
   SettingOutlined,
@@ -128,6 +129,13 @@ export const modules: readonly ModuleDef[] = [
     path: '/housekeeping',
     requiredFeature: 'housekeeping',
     requiredPermission: 'housekeeping.read',
+  },
+  {
+    key: 'lost-found',
+    labelKey: 'nav:lostFound',
+    icon: <SearchOutlined />,
+    path: '/lost-found',
+    requiredPermission: 'lost_found.read',
   },
   {
     key: 'staff',

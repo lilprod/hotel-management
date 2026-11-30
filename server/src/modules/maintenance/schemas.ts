@@ -309,3 +309,5 @@ export const generationResultSchema = z.object({
 });
 
 export const guestRequestParams = z.object({ id: uuid });
+
+export const technicianQuery = z.object({ propertyId: uuid });

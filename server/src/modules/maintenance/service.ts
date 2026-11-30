@@ -699,6 +699,12 @@ export async function cancelWorkOrder(ctx: RCtx, id: string) {
   return toWorkOrder(row, now());
 }
 
+/** Technicians of the property (assignment pick list). */
+export async function listTechnicians(ctx: RCtx, propertyId: string) {
+  await loadPropertyDay(ctx, propertyId);
+  return { items: await staffWith(ctx, propertyId, 'maintenance.update') };
+}
+
 // ───────────────────────────── history ─────────────────────────────
 
 /** Maintenance history of a room or an equipment (requests + work orders, newest first). */
