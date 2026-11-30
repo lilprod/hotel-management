@@ -12,7 +12,9 @@ export type RealtimeTarget =
   /** `t:{tid}:u:{payload.userId}`. */
   | 'user'
   /** `t:{tid}:p:{payload.propertyId}`. */
-  | 'property';
+  | 'property'
+  /** `t:{tid}:dept:{d}` for each `payload.departments` entry (e.g. HOUSEKEEPING, FRONT_DESK). */
+  | 'department';
 
 export interface DomainEvent {
   id: string;

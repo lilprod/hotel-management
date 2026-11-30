@@ -101,6 +101,7 @@ beforeAll(async () => {
     emitToTenant: () => undefined,
     emitToUser: (...a) => void emitted.push(a),
     emitToProperty: () => undefined,
+    emitToDepartment: () => undefined,
     emitToGuest: () => undefined,
   };
   env.services.realtime = emitter;

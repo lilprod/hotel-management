@@ -792,6 +792,7 @@ describe('isolation, permissions, realtime and planning', () => {
     const emitter: RealtimeEmitter = {
       emitToTenant: () => undefined,
       emitToUser: () => undefined,
+      emitToDepartment: () => undefined,
       emitToGuest: () => undefined,
       emitToProperty: (_t, pid, _e, data) =>
         void emitted.push({ pid, data: data as { type: string } }),

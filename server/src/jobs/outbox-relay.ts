@@ -44,6 +44,11 @@ export function emitDomainEvent(
   else if (target === 'user') {
     const uid = realtimeTargetId(e.payload, 'userId');
     if (uid) emitter.emitToUser(e.tenantId, uid, REALTIME_EVENT, message);
+  } else if (target === 'department') {
+    const list = (e.payload as { departments?: unknown } | null)?.departments;
+    if (Array.isArray(list))
+      for (const d of list)
+        if (typeof d === 'string') emitter.emitToDepartment(e.tenantId, d, REALTIME_EVENT, message);
   } else {
     const pid = realtimeTargetId(e.payload, 'propertyId');
     if (pid) emitter.emitToProperty(e.tenantId, pid, REALTIME_EVENT, message);

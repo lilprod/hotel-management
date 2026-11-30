@@ -1,5 +1,7 @@
 import type { Server as HttpServer } from 'node:http';
+import { runWithTenant } from '@hm/database';
 import { createAdapter } from '@socket.io/redis-adapter';
+import { hasPermission } from '@hm/shared';
 import { Server, type Socket } from 'socket.io';
 import type { Services } from '../core/container.js';
 import { AppError } from '../lib/errors.js';
@@ -11,6 +13,8 @@ export const rooms = {
   /** Staff of the tenant. */
   tenant: (tid: string) => `t:${tid}`,
   user: (tid: string, uid: string) => `t:${tid}:u:${uid}`,
+  /** Department of the property staff (HOUSEKEEPING, MAINTENANCE, FRONT_DESK, ...). */
+  dept: (tid: string, dept: string) => `t:${tid}:dept:${dept.toUpperCase()}`,
   property: (tid: string, pid: string) => `t:${tid}:p:${pid}`,
   /** Portal guest account (never joins the staff room). */
   guest: (tid: string, gid: string) => `t:${tid}:g:${gid}`,
@@ -20,6 +24,7 @@ export interface RealtimeEmitter {
   emitToTenant(tenantId: string, event: string, data: unknown): void;
   emitToUser(tenantId: string, userId: string, event: string, data: unknown): void;
   emitToProperty(tenantId: string, propertyId: string, event: string, data: unknown): void;
+  emitToDepartment(tenantId: string, department: string, event: string, data: unknown): void;
   emitToGuest(tenantId: string, guestAccountId: string, event: string, data: unknown): void;
 }
 
@@ -29,6 +34,8 @@ export function createIoEmitter(io: Server): RealtimeEmitter {
     emitToUser: (tid, uid, event, data) => void io.to(rooms.user(tid, uid)).emit(event, data),
     emitToProperty: (tid, pid, event, data) =>
       void io.to(rooms.property(tid, pid)).emit(event, data),
+    emitToDepartment: (tid, dept, event, data) =>
+      void io.to(rooms.dept(tid, dept)).emit(event, data),
     emitToGuest: (tid, gid, event, data) => void io.to(rooms.guest(tid, gid)).emit(event, data),
   };
 }
@@ -55,6 +62,25 @@ function handshakeToken(socket: Socket): string | undefined {
 
 function socketError(err: AppError): Error & { data?: unknown } {
   return Object.assign(new Error(err.message), { data: { code: err.code, status: err.status } });
+}
+
+/** Departments whose rooms a staff member joins: permissions first, HR department on top. */
+export function departmentsFromPermissions(permissions: readonly string[]): string[] {
+  const out = new Set<string>();
+  if (hasPermission(permissions, 'housekeeping.read')) out.add('HOUSEKEEPING');
+  if (hasPermission(permissions, 'maintenance.read')) out.add('MAINTENANCE');
+  if (hasPermission(permissions, 'front_desk.read')) out.add('FRONT_DESK');
+  return [...out];
+}
+
+async function hrDepartment(services: Services, tenantId: string, userId: string) {
+  const emp = await runWithTenant(tenantId, () =>
+    services.db.employee.findFirst({
+      where: { userId, deletedAt: null },
+      select: { department: { select: { code: true } } },
+    }),
+  );
+  return emp?.department?.code;
 }
 
 /**
@@ -106,6 +132,10 @@ export function createRealtime(services: Services, httpServer?: HttpServer): Rea
         if (!grants) throw new AppError('UNAUTHENTICATED', 'User not found or inactive');
         joined.push(rooms.tenant(tenant.id), rooms.user(tenant.id, claims.sub));
         for (const pid of grants.propertyIds) joined.push(rooms.property(tenant.id, pid));
+        const depts = new Set(departmentsFromPermissions(grants.permissions));
+        const hr = await hrDepartment(services, tenant.id, claims.sub);
+        if (hr) depts.add(hr.toUpperCase());
+        for (const d of depts) joined.push(rooms.dept(tenant.id, d));
       } else {
         joined.push(rooms.guest(tenant.id, claims.sub));
       }

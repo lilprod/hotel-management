@@ -43,6 +43,7 @@ const emitter: RealtimeEmitter = {
   emitToTenant: (...args) => void emitted.push({ fn: 'tenant', args }),
   emitToUser: (...args) => void emitted.push({ fn: 'user', args }),
   emitToProperty: (...args) => void emitted.push({ fn: 'property', args }),
+  emitToDepartment: () => undefined,
   emitToGuest: (...args) => void emitted.push({ fn: 'guest', args }),
 };
 

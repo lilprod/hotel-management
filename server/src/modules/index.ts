@@ -13,9 +13,12 @@ import { brandingModule, brandingPublicModule } from './branding/index.js';
 import { catalogModule } from './catalog/index.js';
 import { customFieldsModule } from './custom-fields/index.js';
 import { guestsModule } from './guests/index.js';
+import { housekeepingModule } from './housekeeping/index.js';
 import { iamModule } from './iam/index.js';
 import { legalModule } from './legal/index.js';
 import { lookupsModule } from './lookups/index.js';
+import { lostFoundModule } from './lost-found/index.js';
+import { maintenanceModule } from './maintenance/index.js';
 import { notificationsModule } from './notifications/index.js';
 import {
   impersonationModule,
@@ -77,4 +80,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   reservationsModule,
   waitlistModule,
   groupsModule,
+  housekeepingModule,
+  maintenanceModule,
+  lostFoundModule,
 ];
