@@ -39,14 +39,12 @@ import {
   type ReservationStatusName,
 } from './lifecycle.js';
 import {
-  joinCustomFields,
   loadReservation,
+  penaltyData,
   reservationInclude,
-  splitCustomFields,
   toReservation,
   type ReservationRoomRow,
   type ReservationRow,
-  type SysData,
 } from './repository.js';
 import type {
   CreateReservationInput,
@@ -305,7 +303,8 @@ async function auditReservation(
 
 export interface CreateOptions {
   groupId?: string;
-  sys?: SysData;
+  /** Runs in the creation transaction once the reservation exists (allotment link, waitlist). */
+  afterWrite?: (tx: Tx, reservationId: string) => Promise<void>;
   /** Reservation rooms deleted in the same transaction before the check (group pick-up). */
   releaseLineIds?: readonly string[];
   /** Reuse the caller's transaction (group pick-up of a rooming list). */
@@ -349,8 +348,8 @@ async function planCreate(
       if (g.isBlacklisted)
         warnings.push({
           code: 'GUEST_BLACKLISTED',
-          message: `${g.firstName} ${g.lastName} is on the blacklist`,
-          meta: { guestId: g.id },
+          message: `${g.firstName} ${g.lastName} is on the blacklist: ${g.blacklistReason ?? '—'}`,
+          meta: { guestId: g.id, reason: g.blacklistReason },
         });
     } else newGuest = input.guest;
   }
@@ -493,7 +492,7 @@ async function writeCreate(
       pendingExpiresAt: plan.pendingExpiresAt,
       optionExpiresAt: plan.pendingExpiresAt,
       confirmedAt: status === 'CONFIRMED' ? at : null,
-      customFields: joinCustomFields(plan.customFields, opts.sys ?? {}),
+      customFields: plan.customFields as Prisma.InputJsonValue,
       createdBy: ctx.actorId,
     },
   });
@@ -534,6 +533,7 @@ async function writeCreate(
     number,
     status,
   });
+  if (opts.afterWrite) await opts.afterWrite(tx, r.id);
   return { id: r.id, lineIds: created.map((c) => c.id) };
 }
 
@@ -700,7 +700,7 @@ export async function listReservations(ctx: RCtx, q: ListQuery) {
     });
   }
   // Allotment holders (group blocks) are the only dossiers without a booker.
-  if (!q.includeAllotments) and.push({ NOT: { groupId: { not: null }, bookerGuestId: null } });
+  if (!q.includeAllotments) and.push({ allotmentOfGroup: { is: null } });
   const rows = await ctx.db.reservation.findMany({
     where: { AND: and },
     include: reservationInclude,
@@ -735,7 +735,6 @@ export interface RebookOptions {
   action: string;
   requote?: boolean;
   header?: Prisma.ReservationUncheckedUpdateInput;
-  sys?: SysData;
   /** Only the departure may change (CHECKED_IN extension / early departure). */
   departureOnly?: boolean;
   /** Computes prices and checks availability, then stops (nothing written): see MovePreviewSignal. */
@@ -830,8 +829,8 @@ export async function rebook(
     if (spec.departure <= spec.arrival)
       throw invalid(`${path}.departure`, 'Departure must be after arrival');
     if (checkedIn) {
-      if (spec.departure <= prop.businessDate)
-        throw invalid(`${path}.departure`, 'Departure must be after the business date');
+      if (spec.departure < prop.businessDate)
+        throw invalid(`${path}.departure`, 'Departure cannot be before the business date');
     } else if ((!old || spec.arrival !== old.arrival) && spec.arrival < prop.businessDate)
       throw invalid(
         `${path}.arrival`,
@@ -854,7 +853,7 @@ export async function rebook(
     }
     changed.push(spec);
   });
-  if (!changed.length && !removed.length && !opts.header && !opts.sys) return before;
+  if (!changed.length && !removed.length && !opts.header) return before;
 
   await assertGuests(
     ctx.db as never,
@@ -905,7 +904,14 @@ export async function rebook(
         exclude: touchedIds,
         allowance,
       });
-      assertDemands(inv, changed.map(demandOf));
+      assertDemands(
+        inv,
+        changed.map((l) =>
+          checkedIn && l.arrival < prop.businessDate
+            ? { ...demandOf(l), arrival: prop.businessDate }
+            : demandOf(l),
+        ),
+      );
     }
     const newTotal = afterLines
       .filter((l) => isHolding(l.status))
@@ -934,9 +940,23 @@ export async function rebook(
         exclude: touchedIds,
         allowance,
       });
-      assertDemands(inv, changed.map(demandOf));
+      assertDemands(
+        inv,
+        changed.map((l) =>
+          checkedIn && l.arrival < prop.businessDate
+            ? { ...demandOf(l), arrival: prop.businessDate }
+            : demandOf(l),
+        ),
+      );
     }
-    if (removed.length) await tx.reservationRoom.deleteMany({ where: { id: { in: removed } } });
+    if (removed.length) {
+      // A room line with a folio (deposit taken) keeps it: folios.reservation_room_id is RESTRICT.
+      if (await tx.folio.count({ where: { reservationRoomId: { in: removed } } }))
+        throw conflict('A room line with a folio cannot be removed: cancel it instead', {
+          reason: 'HAS_FOLIO',
+        });
+      await tx.reservationRoom.deleteMany({ where: { id: { in: removed } } });
+    }
     const written: { id: string; roomId: string | null; arrival: string; departure: string }[] = [];
     for (const l of changed) {
       const data = {
@@ -952,7 +972,13 @@ export async function rebook(
       };
       let id = l.id;
       if (id) {
-        await tx.unitNight.deleteMany({ where: { reservationRoomId: id } });
+        // In-house: nights already spent stay on the unit(s) that hosted them (room changes).
+        await tx.unitNight.deleteMany({
+          where: {
+            reservationRoomId: id,
+            ...(checkedIn ? { night: { gte: parseDay(prop.businessDate) } } : {}),
+          },
+        });
         await tx.reservationRoom.update({ where: { id }, data });
         const old = oldSpecs.get(id)!;
         if (old.guestIds.join() !== l.guestIds.join()) {
@@ -972,20 +998,18 @@ export async function rebook(
         id = rr.id;
         await writeGuests(tx, ctx.tenantId, id, l.guestIds);
       }
-      written.push({ id, roomId: l.roomId, arrival: l.arrival, departure: l.departure });
+      written.push({
+        id,
+        roomId: l.roomId,
+        arrival: checkedIn && l.arrival < prop.businessDate ? prop.businessDate : l.arrival,
+        departure: l.departure,
+      });
     }
     await insertUnitNights(tx, ctx.tenantId, written);
     const header: Prisma.ReservationUncheckedUpdateInput = {
       ...(afterLines.length ? headerOf(afterLines) : {}),
       ...opts.header,
     };
-    if (opts.sys) {
-      const { user, sys } = splitCustomFields(cur.customFields);
-      header.customFields = joinCustomFields(
-        (header.customFields as Record<string, unknown> | undefined) ?? user,
-        { ...sys, ...opts.sys },
-      );
-    }
     await tx.reservation.update({ where: { id: reservationId }, data: header });
     const span = spanOf([
       ...oldTouched,
@@ -1052,9 +1076,8 @@ export async function updateReservation(ctx: RCtx, id: string, input: UpdateRese
     header.optionExpiresAt = at;
   }
   if (input.customFields !== undefined) {
-    const { user } = splitCustomFields(cur.customFields);
     const merged = await validateCustomFields(ctx.db, 'reservation', {
-      ...user,
+      ...(cur.customFields as Record<string, unknown>),
       ...input.customFields,
     });
     header.customFields = merged as Prisma.InputJsonValue;
@@ -1067,10 +1090,6 @@ export async function updateReservation(ctx: RCtx, id: string, input: UpdateRese
     cur.status !== 'CHECKED_IN'
   )
     throw conflict(`A ${cur.status} reservation cannot be modified`, { reason: 'NOT_EDITABLE' });
-  if (header.customFields) {
-    const { sys } = splitCustomFields(cur.customFields);
-    header.customFields = joinCustomFields(header.customFields as Record<string, unknown>, sys);
-  }
   if (headerOnly) {
     const before = toReservation(cur);
     await ctx.db.reservation.update({ where: { id }, data: header });
@@ -1354,12 +1373,7 @@ async function closeReservation(
         status: to,
         ...(to === 'CANCELLED' ? { cancelledAt: now(), cancelReason: opts.reason } : {}),
         pendingExpiresAt: null,
-        ...(opts.penalty
-          ? (() => {
-              const { user, sys } = splitCustomFields(cur.customFields);
-              return { customFields: joinCustomFields(user, { ...sys, penalty: opts.penalty }) };
-            })()
-          : {}),
+        ...(opts.penalty ? penaltyData(opts.penalty) : {}),
       },
     });
     if (n.count !== 1) throw conflict('The reservation changed meanwhile, retry');

@@ -173,7 +173,7 @@ describe('route guards', () => {
   });
 
   it('filters the sidebar with real permissions (wildcards included)', async () => {
-    signIn({ permissions: ['guests.*', 'settings.read'], features: ['spa'] });
+    signIn({ permissions: ['guests.*', 'settings.read'], features: ['spa', 'crm.core'] });
     renderApp('/dashboard');
     const nav = screen.getByRole('navigation', { name: 'Navigation principale' });
     expect(within(nav).getByText('Clients')).toBeInTheDocument();

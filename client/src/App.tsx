@@ -27,11 +27,21 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { HousekeepingPage } from './operations/HousekeepingPage';
 import { LostFoundPage } from './operations/LostFoundPage';
 import { MaintenancePage } from './operations/MaintenancePage';
+import { FrontDeskPage } from './pages/front-desk/FrontDeskPage';
+import { PoliceRegisterPage } from './pages/front-desk/PoliceRegisterPage';
 import { GroupsPage } from './reservations/GroupsPage';
 import { PlanningPage } from './reservations/PlanningPage';
 import { NewReservationPage, ReservationsPage } from './reservations/ReservationsPage';
 import { WaitlistPage } from './reservations/WaitlistPage';
 import { SecurityPage } from './pages/security/SecurityPage';
+import { BillingPage } from './pages/billing/BillingPage';
+import { CashPage } from './pages/billing/CashPage';
+import { FolioByRoomPage, FolioPage } from './pages/billing/FolioPage';
+import { CompaniesPage } from './pages/guests/CompaniesPage';
+import { GuestPage } from './pages/guests/GuestPage';
+import { GuestsPage } from './pages/guests/GuestsPage';
+import { LoyaltyReportPage } from './pages/loyalty/LoyaltyReportPage';
+import { NightAuditPage } from './pages/night-audit/NightAuditPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
 import { CheckEmailPage } from './signup/CheckEmailPage';
 import { LandingPage } from './signup/LandingPage';
@@ -105,6 +115,48 @@ function moduleElement(m: (typeof modules)[number]) {
         <LostFoundPage />
       </Guard>
     );
+  if (m.key === 'front-desk')
+    return (
+      <Guard {...guard}>
+        <FrontDeskPage />
+      </Guard>
+    );
+  if (m.key === 'billing')
+    return (
+      <Guard {...guard}>
+        <BillingPage />
+      </Guard>
+    );
+  if (m.key === 'cash')
+    return (
+      <Guard {...guard}>
+        <CashPage />
+      </Guard>
+    );
+  if (m.key === 'guests')
+    return (
+      <Guard {...guard}>
+        <GuestsPage />
+      </Guard>
+    );
+  if (m.key === 'companies')
+    return (
+      <Guard {...guard}>
+        <CompaniesPage />
+      </Guard>
+    );
+  if (m.key === 'loyalty')
+    return (
+      <Guard {...guard}>
+        <LoyaltyReportPage />
+      </Guard>
+    );
+  if (m.key === 'night-audit')
+    return (
+      <Guard {...guard}>
+        <NightAuditPage />
+      </Guard>
+    );
   if (m.key === 'subscription')
     return (
       <Guard {...guard}>
@@ -169,6 +221,38 @@ export function App() {
               element={
                 <Guard permission="reservations.create">
                   <NewReservationPage />
+                </Guard>
+              }
+            />
+            <Route
+              path="/front-desk/police-register"
+              element={
+                <Guard permission="front_desk.police_form">
+                  <PoliceRegisterPage />
+                </Guard>
+              }
+            />
+            <Route
+              path="/guests/:id"
+              element={
+                <Guard permission="guests.read" feature="crm.core">
+                  <GuestPage />
+                </Guard>
+              }
+            />
+            <Route
+              path="/folios/by-room/:rrId"
+              element={
+                <Guard permission="folio.read">
+                  <FolioByRoomPage />
+                </Guard>
+              }
+            />
+            <Route
+              path="/folios/:id"
+              element={
+                <Guard permission="folio.read">
+                  <FolioPage />
                 </Guard>
               }
             />

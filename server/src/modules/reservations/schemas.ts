@@ -1,3 +1,4 @@
+import { guestAlertsSchema } from '@hm/shared';
 import { z } from 'zod';
 import { guestInput } from '../guests/schemas.js';
 import { dayString, idParams, pageOf, uuid } from '../property/common.js';
@@ -234,6 +235,9 @@ export const reservationSchema = z.object({
       phone: z.string().nullable(),
       email: z.string().nullable(),
       isBlacklisted: z.boolean(),
+      blacklistReason: z.string().nullable(),
+      vip: z.boolean(),
+      alerts: guestAlertsSchema,
     })
     .nullable(),
   currency: z.string(),

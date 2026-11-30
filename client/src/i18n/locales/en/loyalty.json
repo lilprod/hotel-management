@@ -1,0 +1,171 @@
+{
+  "common": {
+    "cancel": "Cancel",
+    "retry": "Retry"
+  },
+  "types": {
+    "EARN": "Earned",
+    "REDEEM": "Redeemed",
+    "EXPIRE": "Expired",
+    "ADJUST": "Adjustment",
+    "REVERSAL": "Reversal"
+  },
+  "lineTypes": {
+    "ROOM": "Lodging",
+    "EXTRA": "Extra",
+    "POS": "Point of sale",
+    "DISCOUNT": "Discount",
+    "ADJUSTMENT": "Adjustment",
+    "SPA": "Spa",
+    "ACTIVITY": "Activity",
+    "PACKAGE": "Package",
+    "MINIBAR": "Minibar",
+    "PENALTY": "Penalty"
+  },
+  "bases": {
+    "ROLLING_MONTHS": "Points earned over a rolling period",
+    "LIFETIME": "Points earned since enrolment"
+  },
+  "tab": "Loyalty",
+  "guest": {
+    "noProgram": "No active loyalty program",
+    "noProgramHint": "The program is set up in Settings > Loyalty.",
+    "configure": "Set up the program",
+    "notMember": "This guest is not a member of the program",
+    "autoEnrollHint": "They will be enrolled automatically with their first invoice.",
+    "manualEnrollHint": "Enrolment is manual for this program.",
+    "balance": "Balance",
+    "value": "Balance value",
+    "lifetime": "Lifetime points",
+    "qualifying": "Tier points",
+    "pts": "pts",
+    "tier": "Tier",
+    "noTier": "No tier",
+    "discount": "{{percent}} % discount",
+    "progress": "Progress to the next tier",
+    "next": "{{missing}} more points to reach {{tier}}",
+    "expiring": "Upcoming expiries",
+    "expiringLine": "{{points}} points expire on {{date}}"
+  },
+  "enroll": {
+    "submit": "Enrol in the program",
+    "done": "Guest enrolled"
+  },
+  "history": {
+    "title": "Points history",
+    "empty": "No points movement",
+    "date": "Date",
+    "type": "Type",
+    "points": "Points",
+    "note": "Label",
+    "expires": "Expires on",
+    "reversed": "Reversed"
+  },
+  "adjust": {
+    "open": "Adjust",
+    "title": "Manual points adjustment",
+    "points": "Points (negative to remove)",
+    "pointsHint": "Current balance: {{balance}} points. The balance cannot go negative.",
+    "reason": "Reason",
+    "submit": "Save the adjustment",
+    "done": "Adjustment saved"
+  },
+  "reverse": {
+    "title": "Reverse this movement ({{points}} points)",
+    "hint": "The original movement is kept; an opposite entry is added. A reason is mandatory.",
+    "submit": "Reverse",
+    "done": "Movement reversed"
+  },
+  "settings": {
+    "tab": "Loyalty",
+    "program": "Program",
+    "name": "Program name",
+    "isActive": "Program active",
+    "autoEnroll": "Automatic enrolment",
+    "pointsPerUnit": "Points earned",
+    "unitAmount": "Per amount of (XOF)",
+    "pointValue": "Value of one point (XOF)",
+    "expiryMonths": "Expiry (months)",
+    "expiryHint": "Leave empty: points never expire.",
+    "summary": "{{points}} point(s) per {{amount}} spent; 1 point is worth {{value}} as a payment.",
+    "rules": "Earning rules",
+    "rulesHint": "Multiplier applied to the amount excluding taxes of each line: the department first, then the line type, otherwise the default multiplier.",
+    "defaultMultiplier": "Default multiplier",
+    "byDepartment": "By department",
+    "byLineType": "By line type",
+    "department": "Department code",
+    "lineType": "Line type",
+    "multiplier": "Multiplier",
+    "remove": "Remove",
+    "addDepartment": "Add a department",
+    "addLineType": "Add a line type",
+    "taxesExcluded": "Taxes (VAT, tourist tax) never earn points; neither does the part paid with points.",
+    "tierPolicy": "Tier calculation",
+    "basis": "Basis",
+    "months": "Rolling period (months)",
+    "downgrade": "Downgrade automatically",
+    "tierPolicyHint": "Upgrades are immediate; downgrades are recalculated every night with the points expiry.",
+    "save": "Save",
+    "saved": "Program saved",
+    "none": "No program yet: fill in the parameters and save to create it.",
+    "inactive": "The program is inactive: no points are earned or usable."
+  },
+  "tiers": {
+    "title": "Tiers",
+    "empty": "No tier",
+    "add": "Add a tier",
+    "edit": "Edit the tier",
+    "code": "Code",
+    "name": "Name",
+    "minPoints": "Threshold (points)",
+    "discount": "Discount (%)",
+    "sort": "Order",
+    "vip": "VIP status",
+    "perks": "Perks",
+    "perksHint": "One perk per line.",
+    "members": "Members",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this tier?",
+    "saved": "Tier saved"
+  },
+  "pay": {
+    "points": "Points to use",
+    "equivalent": "That is {{amount}}",
+    "member": "Member balance: {{points}} points",
+    "errors": {
+      "INSUFFICIENT_POINTS": "Not enough loyalty points",
+      "LOYALTY_PROGRAM_INACTIVE": "The loyalty program is inactive",
+      "NO_LOYALTY_ACCOUNT": "This guest is not a loyalty member"
+    }
+  },
+  "report": {
+    "title": "Loyalty — report",
+    "subtitle": "Points in circulation, liability and movements of the period",
+    "from": "From",
+    "to": "To",
+    "byMonth": "By month",
+    "byDay": "By day",
+    "outstanding": "Points in circulation",
+    "liability": "Liability (points value)",
+    "redeemedAmount": "Paid with points in the period",
+    "flows": "Movements of the period",
+    "count": "Count",
+    "value": "Value",
+    "series": "Trend",
+    "periodCol": "Period",
+    "empty": "No movement in the period",
+    "byTier": "Breakdown by tier",
+    "cols": {
+      "earned": "Earned",
+      "redeemed": "Redeemed",
+      "expired": "Expired",
+      "adjusted": "Adjusted",
+      "reversed": "Reversed"
+    }
+  },
+  "errors": {
+    "required": "Required field",
+    "code": "Code in capitals (A-Z, 0-9, _)",
+    "rules": "Check the rules: codes in capitals, multipliers between 0 and 10 (2 decimals)."
+  }
+}

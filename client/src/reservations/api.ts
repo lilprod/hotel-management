@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { GuestAlerts } from '@hm/shared';
 import { ApiError } from '@hm/ui';
 
 import { apiClient } from '../auth/session';
@@ -69,6 +70,10 @@ export interface Booker {
   phone: string | null;
   email: string | null;
   isBlacklisted: boolean;
+  blacklistReason?: string | null;
+  vip?: boolean;
+  /** Allergies, blacklist and VIP (EX-44, EX-45). */
+  alerts?: GuestAlerts;
 }
 
 export interface Reservation {
@@ -151,6 +156,7 @@ export interface PlanningData {
     id: string;
     code: string;
     name: string;
+    nameI18n?: Record<string, string>;
     rooms: PlanningRoom[];
     freeByNight: { date: string; free: number }[];
   }[];
@@ -173,6 +179,7 @@ export interface AvailabilityRoomType {
   roomTypeId: string;
   code: string;
   name: string;
+  nameI18n?: Record<string, string>;
   maxAdults: number;
   maxChildren: number;
   totalUnits: number;
@@ -227,7 +234,7 @@ export interface Group {
   releaseDate: string | null;
   arrival: string | null;
   departure: string | null;
-  block: { roomTypeId: string; held: number; pickedUp: number }[];
+  block: { roomTypeId: string; rooms: number; held: number; pickedUp: number }[];
   roomingList: {
     reservationId: string;
     reservationRoomId: string;

@@ -24,6 +24,7 @@ export interface PricingData {
       id: string;
       code: string;
       name: string;
+      nameI18n: unknown;
       baseOccupancy: number;
       maxAdults: number;
       maxChildren: number;
@@ -89,6 +90,9 @@ export async function loadPricing(
       extraAdult: num(r.extraAdult),
       extraChild: num(r.extraChild),
       minStay: r.minStay,
+      maxStay: r.maxStay,
+      closedToArrival: r.closedToArrival,
+      closedToDeparture: r.closedToDeparture,
     });
     ratesByKey.set(k, list);
   }

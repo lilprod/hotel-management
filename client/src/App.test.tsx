@@ -35,7 +35,11 @@ describe('client shell', () => {
       'groups',
       'front-desk',
       'guests',
+      'companies',
+      'loyalty',
       'billing',
+      'cash',
+      'night-audit',
       'restaurant',
       'spa',
       'activities',
@@ -70,8 +74,11 @@ describe('client shell', () => {
     expect(within(nav).getByText('Spa')).toBeInTheDocument();
     expect(within(nav).queryByText('Facturation')).not.toBeInTheDocument();
     expect(within(nav).queryByText('Restaurant')).not.toBeInTheDocument();
+    // the CRM (Clients, Sociétés) needs the crm.core feature
+    expect(within(nav).queryByText('Clients')).not.toBeInTheDocument();
+    expect(within(nav).queryByText('Sociétés')).not.toBeInTheDocument();
     // modules without a required feature stay visible
-    expect(within(nav).getByText('Clients')).toBeInTheDocument();
+    expect(within(nav).getByText('Réservations')).toBeInTheDocument();
   });
 
   it('filters sidebar items by permissions', () => {

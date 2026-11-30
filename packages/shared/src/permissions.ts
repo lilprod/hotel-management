@@ -5,7 +5,15 @@
 export const PERMISSION_CATALOG = {
   lodging: ['read', 'manage', 'rates.manage', 'blocks.manage'],
   reservations: ['read', 'create', 'update', 'cancel', 'assign', 'export'],
-  front_desk: ['read', 'check_in', 'check_out', 'move', 'police_form'],
+  front_desk: [
+    'read',
+    'check_in',
+    'check_out',
+    'move',
+    'police_form',
+    'override_dirty',
+    'checkout_with_balance',
+  ],
   waitlist: ['read', 'manage'],
   folio: ['read', 'post', 'pay', 'charge_room', 'discount', 'reverse'],
   pos: ['pay', 'void'],
@@ -49,6 +57,8 @@ export const PERMISSION_CATALOG = {
   roles: ['read', 'manage'],
   billing: ['read', 'manage'],
   settings: ['read', 'manage'],
+  // Read-only product catalogue (product picker when posting a charge).
+  catalog: ['read'],
   imports: ['read', 'run'],
   accounting: ['read', 'manage', 'export'],
   audit: ['read', 'export'],
@@ -74,6 +84,8 @@ export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
   'folio.reverse',
   'invoices.credit_note',
   'cash.close_with_variance',
+  'front_desk.override_dirty',
+  'front_desk.checkout_with_balance',
   'pos.void',
   'night_audit.run',
   'loyalty.adjust',
@@ -151,6 +163,7 @@ const OPERATIONAL_MODULES: readonly PermissionModule[] = [
   'maintenance',
   'housekeeping',
   'lost_found',
+  'catalog',
 ];
 
 const ADMIN_MODULES: readonly PermissionModule[] = [
@@ -182,14 +195,23 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
   ],
   FRONT_DESK: [
     'reservations.*',
-    'front_desk.*',
-    'guests.*',
+    'front_desk.read',
+    'front_desk.check_in',
+    'front_desk.check_out',
+    'front_desk.move',
+    'front_desk.police_form',
+    'guests.read',
+    'guests.create',
+    'guests.update',
     'folio.post',
     'folio.pay',
+    'catalog.read',
     'cash.session',
     'waitlist.*',
     'housekeeping.read',
     'lost_found.*',
+    // L9b: the loyalty tab of the guest file (balance, tier, history).
+    'loyalty.read',
   ],
   HOUSEKEEPING: [
     'housekeeping.*',
@@ -205,9 +227,17 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'restaurant.reservations.*',
     'folio.charge_room',
     'pos.pay',
+    'catalog.read',
   ],
-  SPA_STAFF: ['spa.appointments.*', 'spa.records.read', 'spa.records.write', 'folio.charge_room'],
+  SPA_STAFF: [
+    'spa.appointments.*',
+    'spa.records.read',
+    'spa.records.write',
+    'folio.charge_room',
+    'catalog.read',
+  ],
   MAINTENANCE: ['maintenance.*', 'assets.read', 'inventory.consume'],
-  CASHIER: ['folio.pay', 'cash.*'],
-  ACCOUNTANT: ['reports.*', 'invoices.read', 'city_ledger.*', 'exports.*'],
+  CASHIER: ['folio.pay', 'cash.*', 'catalog.read'],
+  // L9b: loyalty.read for the outstanding points / liability report.
+  ACCOUNTANT: ['reports.*', 'invoices.read', 'city_ledger.*', 'exports.*', 'loyalty.read'],
 };

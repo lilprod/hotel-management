@@ -12,7 +12,7 @@ import { clearMfa } from '../auth/mfa.js';
 import { INVITE_TTL_S, inviteKey, inviteUserKey, revokeStaffSessions } from '../auth/service.js';
 import { randomToken, sha256 } from '../auth/tokens.js';
 
-type UserStatus = 'INVITED' | 'ACTIVE' | 'DISABLED';
+type UserStatus = 'INVITED' | 'PENDING_VERIFICATION' | 'ACTIVE' | 'DISABLED';
 
 const tenantId = (req: Request) => req.tenant!.id;
 const db = (req: Request) => req.services.db;
@@ -156,7 +156,9 @@ export async function getUser(req: Request, id: string) {
 /** Users counted against the `users` quota (active + pending invitations). */
 export function countSeats(req: Request) {
   return inTenant(req, () =>
-    db(req).user.count({ where: { deletedAt: null, status: { in: ['ACTIVE', 'INVITED'] } } }),
+    db(req).user.count({
+      where: { deletedAt: null, status: { in: ['ACTIVE', 'INVITED', 'PENDING_VERIFICATION'] } },
+    }),
   );
 }
 
@@ -402,11 +404,24 @@ export async function setUserStatus(req: Request, id: string, active: boolean) {
     );
     await assertNotLastOwner(req, user);
   }
-  const status: UserStatus = active ? (user.passwordHash ? 'ACTIVE' : 'INVITED') : 'DISABLED';
+  // Re-activation restores the status held when disabled (`disabled_from_status`): a self-signup
+  // owner who never verified the e-mail goes back to PENDING_VERIFICATION, never straight ACTIVE.
+  const held = user.status === 'DISABLED' ? user.disabledFromStatus : user.status;
+  const status: UserStatus = !active
+    ? 'DISABLED'
+    : held === 'PENDING_VERIFICATION'
+      ? 'PENDING_VERIFICATION'
+      : held !== 'INVITED' && user.passwordHash
+        ? 'ACTIVE'
+        : 'INVITED';
   await inTenant(req, () =>
     db(req).user.update({
       where: { id },
-      data: { status, ...(active ? { failedAttempts: 0, lockedUntil: null } : {}) },
+      data: {
+        status,
+        disabledFromStatus: active ? null : held && held !== 'DISABLED' ? held : null,
+        ...(active ? { failedAttempts: 0, lockedUntil: null } : {}),
+      },
     }),
   );
   if (!active) await revokeStaffSessions(req.services, tid, { userId: id });

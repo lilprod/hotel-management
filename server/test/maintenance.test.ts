@@ -2,7 +2,7 @@ import type { Express } from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { QueueFactory, processDomainEvent, relayOutbox, runJob } from '../src/jobs/index.js';
+import { QueueFactory, relayOutbox, runJob } from '../src/jobs/index.js';
 import { balanceAssignments, roomPriority } from '../src/modules/housekeeping/plan.js';
 import {
   advanceDue,
@@ -212,28 +212,95 @@ describe('housekeeping transitions', () => {
     expect(await outbox('housekeeping.room_status_changed')).not.toHaveLength(0);
   });
 
-  it('the check-out puts the room back to DIRTY (event handler), idempotently, never over a block', async () => {
+  it('front desk: check-in honours require_inspection, check-out puts the room DIRTY with a realtime event', async () => {
+    const { admin } = env.services;
     const room = S.rooms['102']!;
-    const blocked = S.rooms['103']!;
-    await env.services.admin.room.update({ where: { id: room }, data: { hkStatus: 'INSPECTED' } });
-    await env.services.admin.room.update({
-      where: { id: blocked },
-      data: { hkStatus: 'OUT_OF_SERVICE' },
-    });
-    const evt = {
-      id: crypto.randomUUID(),
-      tenantId: A.tenantId,
-      type: 'front_desk.checked_out',
-      payload: { propertyId: A.propertyId, roomIds: [room, blocked] },
-      createdAt: new Date().toISOString(),
+    await admin.room.update({ where: { id: room }, data: { hkStatus: 'CLEAN' } });
+    const b = await book(TODAY, '2026-11-13', room, S.std);
+    expect(b.status, JSON.stringify(b.body)).toBe(201);
+    const rrId = b.body.reservation.rooms[0].id as string;
+    const body = {
+      reservationRoomId: rrId,
+      guests: [
+        {
+          birthDate: '1985-03-02',
+          birthPlace: 'Lomé',
+          nationality: 'TG',
+          profession: 'Ingénieur',
+          address: 'Rue des Fleurs, Lomé',
+          idDocType: 'PASSPORT',
+          idDocNumber: 'TG1234567',
+          idIssuedOn: '2020-01-01',
+          idIssuedPlace: 'Lomé',
+        },
+      ],
+      police: { provenance: 'Accra', destination: 'Cotonou', purpose: 'Affaires' },
+      notifyGuest: false,
     };
-    for (let i = 0; i < 2; i++)
-      await processDomainEvent(env.services, { id: 'evt', data: evt } as never);
+    // Inspection required: a CLEAN room is refused, an INSPECTED one is accepted.
+    await admin.setting.create({
+      data: {
+        tenantId: A.tenantId,
+        scope: 'TENANT',
+        scopeId: A.tenantId,
+        key: 'housekeeping.require_inspection',
+        value: true,
+      },
+    });
+    const refused = await asA('post', '/front-desk/stays').send(body);
+    expect(refused.status).toBe(409);
+    expect(refused.body.meta.reason).toBe('ROOM_NOT_CLEAN');
+    await admin.room.update({ where: { id: room }, data: { hkStatus: 'INSPECTED' } });
+    const ci = await asA('post', '/front-desk/stays').send(body);
+    expect(ci.status, JSON.stringify(ci.body)).toBe(201);
+    await admin.setting.deleteMany({
+      where: { tenantId: A.tenantId, key: 'housekeeping.require_inspection' },
+    });
+
+    const co = await asA('post', `/front-desk/stays/${ci.body.stayId}/checkout`).send({
+      overrideReason: 'Test',
+    });
+    expect(co.status, JSON.stringify(co.body)).toBe(200);
     expect((await hk(room)).hkStatus).toBe('DIRTY');
-    expect((await hk(blocked)).hkStatus).toBe('OUT_OF_SERVICE');
-    const hist = await env.services.admin.roomStatusHistory.findMany({ where: { roomId: room } });
-    expect(hist.filter((h) => h.reason === 'CHECK_OUT')).toHaveLength(1);
-    await env.services.admin.room.update({ where: { id: blocked }, data: { hkStatus: 'CLEAN' } });
+    const evt = (await outbox('housekeeping.room_status_changed')).filter(
+      (e) => (e.payload as { roomId?: string; to?: string }).roomId === room,
+    );
+    expect(evt.at(-1)!.payload).toMatchObject({
+      to: 'DIRTY',
+      departments: ['HOUSEKEEPING', 'FRONT_DESK'],
+    });
+    // Re-applying the service on a DIRTY room is a no-op; a room under an outage keeps its status.
+    const { runWithTenant } = await import('@hm/database');
+    const { markRoomsDirty } = await import('../src/modules/housekeeping/index.js');
+    const blocked = S.rooms['103']!;
+    await admin.room.update({ where: { id: blocked }, data: { hkStatus: 'OUT_OF_SERVICE' } });
+    const changed = await runWithTenant(A.tenantId, () =>
+      markRoomsDirty(systemCtx(env.services, A.tenantId), A.propertyId, [room, blocked]),
+    );
+    expect(changed).toEqual([]);
+    await admin.room.update({ where: { id: blocked }, data: { hkStatus: 'CLEAN' } });
+  });
+
+  it('a direct /lodging room block is refused when a reservation is assigned (same 409)', async () => {
+    const room = S.rooms['301']!;
+    const r = await book('2026-12-15', '2026-12-17', room, S.sgl, 1);
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    const res = await asA('post', '/lodging/room-blocks').send({
+      roomId: room,
+      fromDate: '2026-12-16',
+      toDate: '2026-12-18',
+      reason: 'MAINTENANCE',
+    });
+    expect(res.status).toBe(409);
+    expect(res.body.meta.reason).toBe('ROOM_HAS_RESERVATIONS');
+    expect(res.body.meta.reservations[0].number).toBe(r.body.reservation.number);
+    const ok = await asA('post', '/lodging/room-blocks').send({
+      roomId: room,
+      fromDate: '2026-12-17',
+      toDate: '2026-12-18',
+      reason: 'MAINTENANCE',
+    });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
   });
 
   it('a room is ready for an arrival once CLEAN, or INSPECTED when the setting requires it', async () => {

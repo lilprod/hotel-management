@@ -1,5 +1,6 @@
 import {
   AppstoreOutlined,
+  AuditOutlined,
   BankOutlined,
   BarChartOutlined,
   CalendarOutlined,
@@ -11,7 +12,9 @@ import {
   ExperimentOutlined,
   ClockCircleOutlined,
   ApartmentOutlined,
+  ShopOutlined,
   FileTextOutlined,
+  GiftOutlined,
   IdcardOutlined,
   KeyOutlined,
   SearchOutlined,
@@ -21,6 +24,7 @@ import {
   SkinOutlined,
   TeamOutlined,
   ToolOutlined,
+  WalletOutlined,
 } from '@ant-design/icons';
 import type { NavModule } from '@hm/ui';
 import type { ReactElement } from 'react';
@@ -73,7 +77,24 @@ export const modules: readonly ModuleDef[] = [
     labelKey: 'nav:guests',
     icon: <IdcardOutlined />,
     path: '/guests',
+    requiredFeature: 'crm.core',
     requiredPermission: 'guests.read',
+  },
+  {
+    key: 'companies',
+    labelKey: 'nav:companies',
+    icon: <ShopOutlined />,
+    path: '/companies',
+    requiredFeature: 'crm.core',
+    requiredPermission: 'guests.read',
+  },
+  {
+    key: 'loyalty',
+    labelKey: 'nav:loyalty',
+    icon: <GiftOutlined />,
+    path: '/loyalty',
+    requiredFeature: 'loyalty',
+    requiredPermission: 'loyalty.read',
   },
   {
     key: 'billing',
@@ -82,6 +103,22 @@ export const modules: readonly ModuleDef[] = [
     path: '/billing',
     requiredFeature: 'billing.core',
     requiredPermission: 'invoices.read',
+  },
+  {
+    key: 'cash',
+    labelKey: 'nav:cash',
+    icon: <WalletOutlined />,
+    path: '/cash',
+    requiredFeature: 'billing.core',
+    requiredPermission: 'cash.session',
+  },
+  {
+    key: 'night-audit',
+    labelKey: 'nav:nightAudit',
+    icon: <AuditOutlined />,
+    path: '/night-audit',
+    requiredFeature: 'billing.core',
+    requiredPermission: 'night_audit.read',
   },
   {
     key: 'restaurant',

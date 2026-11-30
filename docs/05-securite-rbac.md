@@ -16,7 +16,7 @@
 | Propriétaire | `*` (y compris l'abonnement, la sécurité et le branding) |
 | Admin (prompt) | Tout sauf l'abonnement ; utilisateurs, rôles, sécurité, paramétrage |
 | Manager (prompt) | Tout l'opérationnel de ses établissements et départements + rapports + plannings |
-| Front Desk (prompt) | `reservations.*`, `front_desk.*`, `guests.*`, `folio.post`, `folio.pay`, `cash.session`, `waitlist.*` |
+| Front Desk (prompt) | `reservations.*`, `front_desk.*`, `guests.read`, `guests.create`, `guests.update` (fusion, export et anonymisation réservés au Manager et au-dessus), `folio.post`, `folio.pay`, `cash.session`, `waitlist.*` |
 | Housekeeping (prompt) | `housekeeping.*`, `maintenance.create`, `tasks.update_own`, `inventory.consume` (linge, produits) |
 | Restaurant Staff (prompt) | `restaurant.orders.*`, `restaurant.tables.*`, `restaurant.reservations.*`, `folio.charge_room`, `pos.pay` |
 | Spa Staff (prompt) | `spa.appointments.*`, `spa.records.read/write` (soins attribués), `folio.charge_room` |

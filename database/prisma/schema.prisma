@@ -22,36 +22,66 @@ datasource db {
 // ======================================================================
 
 model PlatformUser {
-  id            String       @id @default(uuid(7)) @db.Uuid
-  email         String       @unique
-  passwordHash  String       @map("password_hash")
-  name          String
-  role          PlatformRole
-  totpSecretEnc String?      @map("totp_secret_enc")
-  isActive      Boolean      @default(true) @map("is_active")
-  lastLoginAt   DateTime?    @map("last_login_at") @db.Timestamptz(6)
-  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id              String                    @id @default(uuid(7)) @db.Uuid
+  email           String                    @unique
+  passwordHash    String                    @map("password_hash")
+  name            String
+  role            PlatformRole
+  totpSecretEnc   String?                   @map("totp_secret_enc")
+  isActive        Boolean                   @default(true) @map("is_active")
+  failedAttempts  Int                       @default(0) @map("failed_attempts")
+  lockedUntil     DateTime?                 @map("locked_until") @db.Timestamptz(6)
+  lastLoginAt     DateTime?                 @map("last_login_at") @db.Timestamptz(6)
+  createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  passwordHistory PlatformPasswordHistory[]
+  mfaBackupCodes  PlatformMfaBackupCode[]
 
   @@map("platform_users")
 }
 
+/// Previous password hashes of a platform user (reuse check), newest first by created_at.
+model PlatformPasswordHistory {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  platformUserId String       @map("platform_user_id") @db.Uuid
+  platformUser   PlatformUser @relation(fields: [platformUserId], references: [id], onDelete: Cascade)
+  hash           String
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([platformUserId, createdAt])
+  @@map("platform_password_history")
+}
+
+/// Hashed single-use MFA backup codes of a platform user.
+model PlatformMfaBackupCode {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  platformUserId String       @map("platform_user_id") @db.Uuid
+  platformUser   PlatformUser @relation(fields: [platformUserId], references: [id], onDelete: Cascade)
+  codeHash       String       @map("code_hash")
+  usedAt         DateTime?    @map("used_at") @db.Timestamptz(6)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([platformUserId, codeHash])
+  @@map("platform_mfa_backup_codes")
+}
+
 model Plan {
-  id            String         @id @default(uuid(7)) @db.Uuid
-  code          String         @unique
-  name          String
-  description   String?
-  trialDays     Int            @default(0) @map("trial_days")
-  sort          Int            @default(0)
-  isPublic      Boolean        @default(true) @map("is_public")
-  isActive      Boolean        @default(true) @map("is_active")
-  deletedAt     DateTime?      @map("deleted_at") @db.Timestamptz(6)
-  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
-  planPrices    PlanPrice[]
-  planFeatures  PlanFeature[]
-  planQuotas    PlanQuota[]
-  subscriptions Subscription[]
+  id                   String         @id @default(uuid(7)) @db.Uuid
+  code                 String         @unique
+  name                 String
+  description          String?
+  trialDays            Int            @default(0) @map("trial_days")
+  sort                 Int            @default(0)
+  isPublic             Boolean        @default(true) @map("is_public")
+  isActive             Boolean        @default(true) @map("is_active")
+  deletedAt            DateTime?      @map("deleted_at") @db.Timestamptz(6)
+  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  planPrices           PlanPrice[]
+  planFeatures         PlanFeature[]
+  planQuotas           PlanQuota[]
+  subscriptions        Subscription[] @relation("SubscriptionPlan")
+  pendingSubscriptions Subscription[] @relation("SubscriptionPendingPlan")
 
   @@map("plans")
 }
@@ -111,6 +141,8 @@ model Tenant {
   defaultCurrency         String                   @default("XOF") @map("default_currency") @db.Char(3)
   timezone                String
   allowImpersonation      Boolean                  @default(false) @map("allow_impersonation")
+  /// Permission version (doc 05 §2): bumped on every role / assignment change.
+  permVer                 Int                      @default(0) @map("perm_ver")
   notes                   String?
   tags                    String[]
   deletedAt               DateTime?                @map("deleted_at") @db.Timestamptz(6)
@@ -128,6 +160,8 @@ model Tenant {
   tenantAddons            TenantAddon[]
   couponRedemptions       CouponRedemption[]
   users                   User[]
+  passwordHistory         PasswordHistory[]
+  mfaBackupCodes          MfaBackupCode[]
   userProperties          UserProperty[]
   roles                   Role[]
   rolePermissions         RolePermission[]
@@ -156,6 +190,7 @@ model Tenant {
   reservationGuests       ReservationGuest[]
   groups                  Group[]
   stays                   Stay[]
+  stayEvents              StayEvent[]
   policeRecords           PoliceRecord[]
   folios                  Folio[]
   folioLines              FolioLine[]
@@ -248,6 +283,8 @@ model Tenant {
   webhookDeliveries       WebhookDelivery[]
   dailyStatsProperties    DailyStatsProperty[]
   dailyStatsDepartments   DailyStatsDepartment[]
+  groupBlocks             GroupBlock[]
+  ledgerAllocations       LedgerAllocation[]
 
   @@map("tenants")
 }
@@ -288,7 +325,7 @@ model Subscription {
   tenantId           String              @map("tenant_id") @db.Uuid
   tenant             Tenant              @relation(fields: [tenantId], references: [id])
   planId             String              @map("plan_id") @db.Uuid
-  plan               Plan                @relation(fields: [planId], references: [id])
+  plan               Plan                @relation("SubscriptionPlan", fields: [planId], references: [id])
   billingCycle       BillingCycle        @map("billing_cycle")
   status             SubscriptionStatus  @default(TRIALING)
   trialEndsAt        DateTime?           @map("trial_ends_at") @db.Timestamptz(6)
@@ -296,6 +333,14 @@ model Subscription {
   currentPeriodEnd   DateTime?           @map("current_period_end") @db.Timestamptz(6)
   graceEndsAt        DateTime?           @map("grace_ends_at") @db.Timestamptz(6)
   cancelAt           DateTime?           @map("cancel_at") @db.Timestamptz(6)
+  // Plan change scheduled at the period end (downgrade / cycle change): all three set or none.
+  pendingPlanId      String?             @map("pending_plan_id") @db.Uuid
+  pendingPlan        Plan?               @relation("SubscriptionPendingPlan", fields: [pendingPlanId], references: [id])
+  pendingCycle       BillingCycle?       @map("pending_cycle")
+  pendingEffectiveAt DateTime?           @map("pending_effective_at") @db.Date
+  // Start of the current suspension / date of the cancellation (cleared on reactivation).
+  suspendedAt        DateTime?           @map("suspended_at") @db.Timestamptz(6)
+  cancelledAt        DateTime?           @map("cancelled_at") @db.Timestamptz(6)
   priceSnapshot      Json?               @map("price_snapshot")
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -305,6 +350,7 @@ model Subscription {
 
   @@index([tenantId, status])
   @@index([planId])
+  @@index([pendingPlanId])
   @@map("subscriptions")
 }
 
@@ -339,6 +385,9 @@ model PlatformInvoice {
   total                BigInt
   amountPaid           BigInt                @default(0) @map("amount_paid")
   status               PlatformInvoiceStatus @default(ISSUED)
+  kind                 PlatformInvoiceKind   @default(SUBSCRIPTION)
+  voidReason           String?               @map("void_reason")
+  voidedAt             DateTime?             @map("voided_at") @db.Timestamptz(6)
   pdfFileId            String?               @map("pdf_file_id") @db.Uuid
   createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -385,6 +434,7 @@ model Payment {
   reversedAt         DateTime?           @map("reversed_at") @db.Timestamptz(6)
   reversalReason     String?             @map("reversal_reason")
   receiptNumber      String?             @unique @map("receipt_number")
+  receiptFileId      String?             @map("receipt_file_id") @db.Uuid
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
   paymentAllocations PaymentAllocation[]
@@ -692,6 +742,8 @@ model User {
   name                    String
   passwordHash            String?                  @map("password_hash")
   status                  UserStatus               @default(ACTIVE)
+  /// Status held when the user was disabled (restored on re-activation, e.g. PENDING_VERIFICATION).
+  disabledFromStatus      UserStatus?              @map("disabled_from_status")
   totpSecretEnc           String?                  @map("totp_secret_enc")
   mustChangePassword      Boolean                  @default(false) @map("must_change_password")
   failedAttempts          Int                      @default(0) @map("failed_attempts")
@@ -704,6 +756,8 @@ model User {
   userProperties          UserProperty[]
   userRoles               UserRole[]
   sessions                Session[]
+  passwordHistory         PasswordHistory[]
+  mfaBackupCodes          MfaBackupCode[]
   legalAcceptances        LegalAcceptance[]
   cashSessions            CashSession[]
   hkTasks                 HkTask[]
@@ -806,23 +860,57 @@ model SecurityPolicy {
 }
 
 model Session {
-  id          String    @id @default(uuid(7)) @db.Uuid
-  tenantId    String    @map("tenant_id") @db.Uuid
-  tenant      Tenant    @relation(fields: [tenantId], references: [id])
-  userId      String    @map("user_id") @db.Uuid
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  refreshHash String    @unique @map("refresh_hash")
-  ip          String?   @db.Inet
-  userAgent   String?   @map("user_agent")
-  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
-  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
-  lastSeenAt  DateTime? @map("last_seen_at") @db.Timestamptz(6)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id             String      @id @default(uuid(7)) @db.Uuid
+  tenantId       String      @map("tenant_id") @db.Uuid
+  tenant         Tenant      @relation(fields: [tenantId], references: [id])
+  userId         String      @map("user_id") @db.Uuid
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshHash    String      @unique @map("refresh_hash")
+  kind           SessionKind @default(STANDARD)
+  /// Platform user acting through a support impersonation (kind = IMPERSONATION).
+  impersonatedBy String?     @map("impersonated_by") @db.Uuid
+  ip             String?     @db.Inet
+  userAgent      String?     @map("user_agent")
+  expiresAt      DateTime    @map("expires_at") @db.Timestamptz(6)
+  revokedAt      DateTime?   @map("revoked_at") @db.Timestamptz(6)
+  lastSeenAt     DateTime?   @map("last_seen_at") @db.Timestamptz(6)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([tenantId])
   @@index([userId])
   @@map("sessions")
+}
+
+/// Previous password hashes of a tenant user (policy `pwd_history`), newest first by created_at.
+model PasswordHistory {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hash      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([tenantId])
+  @@index([userId, createdAt])
+  @@map("password_history")
+}
+
+/// Hashed single-use MFA backup codes of a tenant user (used_at set when consumed).
+model MfaBackupCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([userId, codeHash])
+  @@index([tenantId])
+  @@map("mfa_backup_codes")
 }
 
 model AuditLog {
@@ -861,6 +949,16 @@ model Branding {
   legalMentions   String?  @map("legal_mentions")
   signatureFileId String?  @map("signature_file_id") @db.Uuid
   emailSenderName String?  @map("email_sender_name")
+  // Legal identity printed on financial documents (the raison sociale is tenants.legal_name;
+  // a property's own tax_id / rccm take precedence).
+  legalForm       String?  @map("legal_form") @db.VarChar(100)
+  taxId           String?  @map("tax_id") @db.VarChar(50) // NIF
+  rccm            String?  @db.VarChar(50)
+  taxRegime       String?  @map("tax_regime") @db.VarChar(100)
+  legalAddress    String?  @map("legal_address") @db.VarChar(300)
+  // Public portal profile: languages offered and contact {phone, email, address, website}.
+  publicLanguages String[] @default(["fr"]) @map("public_languages")
+  publicContact   Json?    @map("public_contact")
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -923,6 +1021,8 @@ model Property {
   checkinTime           String                 @default("14:00") @map("checkin_time") @db.VarChar(5)
   checkoutTime          String                 @default("12:00") @map("checkout_time") @db.VarChar(5)
   businessDate          DateTime               @map("business_date") @db.Date
+  /// Last business date closed by the night audit: postings dated on or before it are refused.
+  closedThroughDate     DateTime?              @map("closed_through_date") @db.Date
   deletedAt             DateTime?              @map("deleted_at") @db.Timestamptz(6)
   createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -938,6 +1038,7 @@ model Property {
   waitlistEntries       WaitlistEntry[]
   groups                Group[]
   stays                 Stay[]
+  policeRecords         PoliceRecord[]
   folios                Folio[]
   folioLines            FolioLine[]
   invoices              Invoice[]
@@ -981,8 +1082,12 @@ model RoomType {
   propertyId       String            @map("property_id") @db.Uuid
   property         Property          @relation(fields: [propertyId], references: [id])
   code             String
+  /// Label in the tenant default locale (fallback of name_i18n).
   name             String
   description      String?
+  /// Translations {locale: label} (e.g. {"fr": "Double", "en": "Double room"}).
+  nameI18n         Json              @default("{}") @map("name_i18n")
+  descriptionI18n  Json?             @map("description_i18n")
   maxAdults        Int               @map("max_adults")
   maxChildren      Int               @default(0) @map("max_children")
   baseOccupancy    Int               @map("base_occupancy")
@@ -1000,6 +1105,7 @@ model RoomType {
   reservationRooms ReservationRoom[]
   waitlistEntries  WaitlistEntry[]
   minibarTemplates MinibarTemplate[]
+  groupBlocks      GroupBlock[]
 
   @@unique([tenantId, propertyId, code])
   @@index([propertyId])
@@ -1036,7 +1142,8 @@ model Room {
   minibarCounts       MinibarCount[]
   lostFoundItems      LostFoundItem[]
 
-  @@unique([tenantId, propertyId, number])
+  // UNIQUE (tenant_id, property_id, number) WHERE deleted_at IS NULL: partial index in the
+  // hand-written migration *_sch1_lodging (a deleted room frees its number).
   @@index([propertyId])
   @@index([roomTypeId])
   @@map("rooms")
@@ -1141,23 +1248,29 @@ model Season {
 }
 
 model Rate {
-  id         String   @id @default(uuid(7)) @db.Uuid
-  tenantId   String   @map("tenant_id") @db.Uuid
-  tenant     Tenant   @relation(fields: [tenantId], references: [id])
-  ratePlanId String   @map("rate_plan_id") @db.Uuid
-  ratePlan   RatePlan @relation(fields: [ratePlanId], references: [id], onDelete: Cascade)
-  roomTypeId String   @map("room_type_id") @db.Uuid
-  roomType   RoomType @relation(fields: [roomTypeId], references: [id])
-  seasonId   String?  @map("season_id") @db.Uuid
-  season     Season?  @relation(fields: [seasonId], references: [id])
-  dowMask    Int      @default(127) @map("dow_mask")
-  currency   String   @default("XOF") @db.Char(3)
-  price      BigInt
-  extraAdult BigInt   @default(0) @map("extra_adult")
-  extraChild BigInt   @default(0) @map("extra_child")
-  minStay    Int      @default(1) @map("min_stay")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                String   @id @default(uuid(7)) @db.Uuid
+  tenantId          String   @map("tenant_id") @db.Uuid
+  tenant            Tenant   @relation(fields: [tenantId], references: [id])
+  ratePlanId        String   @map("rate_plan_id") @db.Uuid
+  ratePlan          RatePlan @relation(fields: [ratePlanId], references: [id], onDelete: Cascade)
+  roomTypeId        String   @map("room_type_id") @db.Uuid
+  roomType          RoomType @relation(fields: [roomTypeId], references: [id])
+  seasonId          String?  @map("season_id") @db.Uuid
+  season            Season?  @relation(fields: [seasonId], references: [id])
+  dowMask           Int      @default(127) @map("dow_mask")
+  currency          String   @default("XOF") @db.Char(3)
+  price             BigInt
+  extraAdult        BigInt   @default(0) @map("extra_adult")
+  extraChild        BigInt   @default(0) @map("extra_child")
+  minStay           Int      @default(1) @map("min_stay")
+  /// Maximum stay (nights) when this rate applies on the arrival night; NULL = no maximum.
+  maxStay           Int?     @map("max_stay")
+  /// No arrival on the nights this rate applies to.
+  closedToArrival   Boolean  @default(false) @map("closed_to_arrival")
+  /// No departure on the days this rate applies to.
+  closedToDeparture Boolean  @default(false) @map("closed_to_departure")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([ratePlanId, roomTypeId])
   @@index([tenantId])
@@ -1203,8 +1316,20 @@ model Guest {
   idDocFileId       String?            @map("id_doc_file_id") @db.Uuid
   tags              String[]
   isBlacklisted     Boolean            @default(false) @map("is_blacklisted")
+  /// Mandatory when is_blacklisted (CHECK). Never shared across tenants (RLS).
+  blacklistReason   String?            @map("blacklist_reason")
+  blacklistedAt     DateTime?          @map("blacklisted_at") @db.Timestamptz(6)
+  blacklistedBy     String?            @map("blacklisted_by") @db.Uuid
+  vip               Boolean            @default(false)
   notes             String?
   customFields      Json               @default("{}") @map("custom_fields")
+  /// Duplicate merged into another guest (soft delete: deleted_at is set with it).
+  mergedIntoId      String?            @map("merged_into_id") @db.Uuid
+  mergedInto        Guest?             @relation("GuestMerge", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  mergedFrom        Guest[]            @relation("GuestMerge")
+  mergedAt          DateTime?          @map("merged_at") @db.Timestamptz(6)
+  /// Irreversible anonymization (identity, contacts and document wiped; legal records kept).
+  anonymizedAt      DateTime?          @map("anonymized_at") @db.Timestamptz(6)
   deletedAt         DateTime?          @map("deleted_at") @db.Timestamptz(6)
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1228,31 +1353,35 @@ model Guest {
   @@index([tenantId, lastName, firstName])
   @@index([tenantId, phone])
   @@index([tenantId, email])
+  @@index([mergedIntoId])
   @@index([lastName(ops: raw("gin_trgm_ops"))], type: Gin, map: "guests_last_name_trgm_idx")
   @@index([customFields(ops: JsonbPathOps)], type: Gin)
   @@map("guests")
 }
 
 model Company {
-  id           String        @id @default(uuid(7)) @db.Uuid
-  tenantId     String        @map("tenant_id") @db.Uuid
-  tenant       Tenant        @relation(fields: [tenantId], references: [id])
-  ratePlanId   String?       @map("rate_plan_id") @db.Uuid
-  ratePlan     RatePlan?     @relation("CompanyRatePlan", fields: [ratePlanId], references: [id])
-  name         String
-  taxId        String?       @map("tax_id")
-  address      String?
-  contact      Json?
-  creditLimit  BigInt?       @map("credit_limit")
-  currency     String        @default("XOF") @db.Char(3)
-  customFields Json          @default("{}") @map("custom_fields")
-  deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz(6)
-  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
-  ratePlans    RatePlan[]    @relation("RatePlanCompany")
-  reservations Reservation[]
-  groups       Group[]
-  folios       Folio[]
+  id               String        @id @default(uuid(7)) @db.Uuid
+  tenantId         String        @map("tenant_id") @db.Uuid
+  tenant           Tenant        @relation(fields: [tenantId], references: [id])
+  ratePlanId       String?       @map("rate_plan_id") @db.Uuid
+  ratePlan         RatePlan?     @relation("CompanyRatePlan", fields: [ratePlanId], references: [id])
+  name             String
+  taxId            String?       @map("tax_id")
+  address          String?
+  contact          Json?
+  creditLimit      BigInt?       @map("credit_limit")
+  currency         String        @default("XOF") @db.Char(3)
+  /// Negotiated conditions (free text) and payment term of the city-ledger account.
+  conditions       String?
+  paymentTermsDays Int?          @map("payment_terms_days")
+  customFields     Json          @default("{}") @map("custom_fields")
+  deletedAt        DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  ratePlans        RatePlan[]    @relation("RatePlanCompany")
+  reservations     Reservation[]
+  groups           Group[]
+  folios           Folio[]
 
   @@index([tenantId])
   @@index([ratePlanId])
@@ -1260,41 +1389,54 @@ model Company {
 }
 
 model Reservation {
-  id                  String               @id @default(uuid(7)) @db.Uuid
-  tenantId            String               @map("tenant_id") @db.Uuid
-  tenant              Tenant               @relation(fields: [tenantId], references: [id])
-  propertyId          String               @map("property_id") @db.Uuid
-  property            Property             @relation(fields: [propertyId], references: [id])
-  bookerGuestId       String?              @map("booker_guest_id") @db.Uuid
-  bookerGuest         Guest?               @relation(fields: [bookerGuestId], references: [id])
-  companyId           String?              @map("company_id") @db.Uuid
-  company             Company?             @relation(fields: [companyId], references: [id])
-  groupId             String?              @map("group_id") @db.Uuid
-  group               Group?               @relation(fields: [groupId], references: [id])
-  number              String
-  status              ReservationStatus    @default(PENDING)
-  channel             ReservationChannel   @default(FRONT_DESK)
-  source              String?
-  segment             String?
-  arrival             DateTime             @db.Date
-  departure           DateTime             @db.Date
-  adults              Int                  @default(1)
-  children            Int                  @default(0)
-  notes               String?
-  pendingExpiresAt    DateTime?            @map("pending_expires_at") @db.Timestamptz(6)
-  optionExpiresAt     DateTime?            @map("option_expires_at") @db.Timestamptz(6)
-  confirmedAt         DateTime?            @map("confirmed_at") @db.Timestamptz(6)
-  cancelledAt         DateTime?            @map("cancelled_at") @db.Timestamptz(6)
-  cancelReason        String?              @map("cancel_reason")
-  customFields        Json                 @default("{}") @map("custom_fields")
-  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy           String?              @map("created_by") @db.Uuid
-  reservationRooms    ReservationRoom[]
-  depositDeclarations DepositDeclaration[]
-  tableReservations   TableReservation[]
-  appointments        Appointment[]
-  activityBookings    ActivityBooking[]
+  id                    String               @id @default(uuid(7)) @db.Uuid
+  tenantId              String               @map("tenant_id") @db.Uuid
+  tenant                Tenant               @relation(fields: [tenantId], references: [id])
+  propertyId            String               @map("property_id") @db.Uuid
+  property              Property             @relation(fields: [propertyId], references: [id])
+  bookerGuestId         String?              @map("booker_guest_id") @db.Uuid
+  bookerGuest           Guest?               @relation(fields: [bookerGuestId], references: [id])
+  companyId             String?              @map("company_id") @db.Uuid
+  company               Company?             @relation(fields: [companyId], references: [id])
+  groupId               String?              @map("group_id") @db.Uuid
+  group                 Group?               @relation("GroupReservations", fields: [groupId], references: [id])
+  number                String
+  status                ReservationStatus    @default(PENDING)
+  channel               ReservationChannel   @default(FRONT_DESK)
+  source                String?
+  segment               String?
+  arrival               DateTime             @db.Date
+  departure             DateTime             @db.Date
+  adults                Int                  @default(1)
+  children              Int                  @default(0)
+  notes                 String?
+  pendingExpiresAt      DateTime?            @map("pending_expires_at") @db.Timestamptz(6)
+  optionExpiresAt       DateTime?            @map("option_expires_at") @db.Timestamptz(6)
+  confirmedAt           DateTime?            @map("confirmed_at") @db.Timestamptz(6)
+  cancelledAt           DateTime?            @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason          String?              @map("cancel_reason")
+  /// Cancellation / no-show penalty (all NULL, or all set — CHECK reservations_penalty_check).
+  penaltyKind           PenaltyKind?         @map("penalty_kind")
+  /// Amount actually charged (0 when waived).
+  penaltyAmount         BigInt?              @map("penalty_amount")
+  penaltyComputedAmount BigInt?              @map("penalty_computed_amount")
+  penaltyCurrency       String?              @map("penalty_currency") @db.Char(3)
+  penaltyWaived         Boolean              @default(false) @map("penalty_waived")
+  penaltyBusinessDate   DateTime?            @map("penalty_business_date") @db.Date
+  /// Per room line: policy, tier, percent, amount (detail of the computation).
+  penaltyLines          Json?                @map("penalty_lines")
+  customFields          Json                 @default("{}") @map("custom_fields")
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy             String?              @map("created_by") @db.Uuid
+  allotmentOfGroup      Group?               @relation("GroupAllotment")
+  folios                Folio[]
+  waitlistEntry         WaitlistEntry?
+  reservationRooms      ReservationRoom[]
+  depositDeclarations   DepositDeclaration[]
+  tableReservations     TableReservation[]
+  appointments          Appointment[]
+  activityBookings      ActivityBooking[]
 
   @@unique([tenantId, propertyId, number])
   @@index([tenantId, bookerGuestId])
@@ -1334,6 +1476,7 @@ model ReservationRoom {
   unitNights        UnitNight[]
   reservationGuests ReservationGuest[]
   stay              Stay?
+  folios            Folio[]
 
   @@index([tenantId, propertyId, arrival])
   @@index([tenantId, propertyId, departure])
@@ -1381,6 +1524,9 @@ model WaitlistEntry {
   offerExpiresAt DateTime?      @map("offer_expires_at") @db.Timestamptz(6)
   priority       Int            @default(0)
   notes          String?
+  /// Reservation created when the offer was accepted.
+  reservationId  String?        @unique @map("reservation_id") @db.Uuid
+  reservation    Reservation?   @relation(fields: [reservationId], references: [id], onDelete: SetNull)
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1410,25 +1556,50 @@ model ReservationGuest {
 }
 
 model Group {
-  id            String        @id @default(uuid(7)) @db.Uuid
-  tenantId      String        @map("tenant_id") @db.Uuid
-  tenant        Tenant        @relation(fields: [tenantId], references: [id])
-  propertyId    String        @map("property_id") @db.Uuid
-  property      Property      @relation(fields: [propertyId], references: [id])
-  companyId     String?       @map("company_id") @db.Uuid
-  company       Company?      @relation(fields: [companyId], references: [id])
-  masterFolioId String?       @unique @map("master_folio_id") @db.Uuid
-  masterFolio   Folio?        @relation("GroupMasterFolio", fields: [masterFolioId], references: [id])
-  name          String
-  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
-  reservations  Reservation[]
-  folios        Folio[]       @relation("FolioGroup")
+  id                     String        @id @default(uuid(7)) @db.Uuid
+  tenantId               String        @map("tenant_id") @db.Uuid
+  tenant                 Tenant        @relation(fields: [tenantId], references: [id])
+  propertyId             String        @map("property_id") @db.Uuid
+  property               Property      @relation(fields: [propertyId], references: [id])
+  companyId              String?       @map("company_id") @db.Uuid
+  company                Company?      @relation(fields: [companyId], references: [id])
+  masterFolioId          String?       @unique @map("master_folio_id") @db.Uuid
+  masterFolio            Folio?        @relation("GroupMasterFolio", fields: [masterFolioId], references: [id])
+  name                   String
+  /// Allotment holder: reservation without booker whose unassigned lines hold the block.
+  allotmentReservationId String?       @unique @map("allotment_reservation_id") @db.Uuid
+  allotmentReservation   Reservation?  @relation("GroupAllotment", fields: [allotmentReservationId], references: [id], onDelete: SetNull)
+  /// Held rooms not picked up by then go back to the inventory.
+  releaseDate            DateTime?     @map("release_date") @db.Date
+  createdAt              DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  reservations           Reservation[] @relation("GroupReservations")
+  folios                 Folio[]       @relation("FolioGroup")
+  blocks                 GroupBlock[]
 
   @@index([tenantId])
   @@index([propertyId])
   @@index([companyId])
+  @@index([releaseDate])
   @@map("groups")
+}
+
+/// Contracted block of a group per room type (the held lines live on the allotment reservation).
+model GroupBlock {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  groupId    String   @map("group_id") @db.Uuid
+  group      Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  roomTypeId String   @map("room_type_id") @db.Uuid
+  roomType   RoomType @relation(fields: [roomTypeId], references: [id])
+  rooms      Int
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([groupId, roomTypeId])
+  @@index([tenantId])
+  @@index([roomTypeId])
+  @@map("group_blocks")
 }
 
 model Stay {
@@ -1446,6 +1617,7 @@ model Stay {
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
   policeRecords     PoliceRecord[]
+  stayEvents        StayEvent[]
   folios            Folio[]
   guestRequests     GuestRequest[]
   orders            Order[]
@@ -1460,19 +1632,48 @@ model PoliceRecord {
   id              String   @id @default(uuid(7)) @db.Uuid
   tenantId        String   @map("tenant_id") @db.Uuid
   tenant          Tenant   @relation(fields: [tenantId], references: [id])
+  propertyId      String   @map("property_id") @db.Uuid
+  property        Property @relation(fields: [propertyId], references: [id])
   stayId          String   @map("stay_id") @db.Uuid
   stay            Stay     @relation(fields: [stayId], references: [id])
   guestId         String   @map("guest_id") @db.Uuid
   guest           Guest    @relation(fields: [guestId], references: [id])
+  /// Business date of the check-in (register period).
+  businessDate    DateTime @map("business_date") @db.Date
+  provenance      String?
+  destination     String?
+  purpose         String?
+  /// Full legal copy at check-in (identity, document, stay); never rewritten.
   snapshot        Json
   signatureFileId String?  @map("signature_file_id") @db.Uuid
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([tenantId, guestId])
+  @@index([propertyId, businessDate])
   @@index([stayId])
   @@index([guestId])
   @@map("police_records")
+}
+
+/// Stay operations with their reason (append-only): room change, extension, shortening, early
+/// departure, forced check-out.
+model StayEvent {
+  id       String        @id @default(uuid(7)) @db.Uuid
+  tenantId String        @map("tenant_id") @db.Uuid
+  tenant   Tenant        @relation(fields: [tenantId], references: [id])
+  stayId   String        @map("stay_id") @db.Uuid
+  stay     Stay          @relation(fields: [stayId], references: [id])
+  type     StayEventType
+  reason   String?
+  /// Staff user who performed it (null = system / job).
+  actorId  String?       @map("actor_id") @db.Uuid
+  payload  Json          @default("{}")
+  at       DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([tenantId])
+  @@index([stayId, at])
+  @@map("stay_events")
 }
 
 model Folio {
@@ -1487,6 +1688,12 @@ model Folio {
   group              Group?            @relation("FolioGroup", fields: [groupId], references: [id])
   companyId          String?           @map("company_id") @db.Uuid
   company            Company?          @relation(fields: [companyId], references: [id])
+  /// STAY (reservation room, before and after check-in), GROUP (master/split), COMPANY (city ledger).
+  kind               FolioKind         @default(OTHER)
+  reservationId      String?           @map("reservation_id") @db.Uuid
+  reservation        Reservation?      @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  reservationRoomId  String?           @map("reservation_room_id") @db.Uuid
+  reservationRoom    ReservationRoom?  @relation(fields: [reservationRoomId], references: [id], onDelete: Restrict)
   number             String
   status             FolioStatus       @default(OPEN)
   currency           String            @default("XOF") @db.Char(3)
@@ -1508,6 +1715,8 @@ model Folio {
   @@index([stayId])
   @@index([groupId])
   @@index([companyId])
+  @@index([reservationId])
+  @@index([reservationRoomId])
   @@map("folios")
 }
 
@@ -1536,6 +1745,8 @@ model FolioLine {
   taxAmount      BigInt        @default(0) @map("tax_amount")
   sourceType     String?       @map("source_type")
   sourceId       String?       @map("source_id") @db.Uuid
+  /// Reason of a correction (reversal, discount, transfer, credit note).
+  reason         String?       @db.VarChar(200)
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   createdBy      String?       @map("created_by") @db.Uuid
   reversal       FolioLine?    @relation("FolioLineReversalOf")
@@ -1549,30 +1760,35 @@ model FolioLine {
 }
 
 model Invoice {
-  id               String           @id @default(uuid(7)) @db.Uuid
-  tenantId         String           @map("tenant_id") @db.Uuid
-  tenant           Tenant           @relation(fields: [tenantId], references: [id])
-  propertyId       String           @map("property_id") @db.Uuid
-  property         Property         @relation(fields: [propertyId], references: [id])
-  folioId          String           @map("folio_id") @db.Uuid
-  folio            Folio            @relation(fields: [folioId], references: [id])
-  creditNoteOfId   String?          @map("credit_note_of_id") @db.Uuid
-  creditNoteOf     Invoice?         @relation("InvoiceCreditNoteOf", fields: [creditNoteOfId], references: [id])
-  number           String
-  issueDate        DateTime         @map("issue_date") @db.Date
-  customerSnapshot Json             @map("customer_snapshot")
-  currency         String           @default("XOF") @db.Char(3)
-  subtotal         BigInt
-  taxTotal         BigInt           @map("tax_total")
-  total            BigInt
-  totals           Json
-  status           InvoiceStatus    @default(ISSUED)
-  pdfFileId        String?          @map("pdf_file_id") @db.Uuid
-  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy        String?          @map("created_by") @db.Uuid
-  creditNotes      Invoice[]        @relation("InvoiceCreditNoteOf")
-  fiscalDocuments  FiscalDocument[]
+  id                String             @id @default(uuid(7)) @db.Uuid
+  tenantId          String             @map("tenant_id") @db.Uuid
+  tenant            Tenant             @relation(fields: [tenantId], references: [id])
+  propertyId        String             @map("property_id") @db.Uuid
+  property          Property           @relation(fields: [propertyId], references: [id])
+  folioId           String             @map("folio_id") @db.Uuid
+  folio             Folio              @relation(fields: [folioId], references: [id])
+  creditNoteOfId    String?            @map("credit_note_of_id") @db.Uuid
+  creditNoteOf      Invoice?           @relation("InvoiceCreditNoteOf", fields: [creditNoteOfId], references: [id])
+  number            String
+  /// INTERIM (in-house stay, folio stays open), FINAL, COMPANY (city-ledger account), CREDIT_NOTE.
+  kind              InvoiceKind        @default(FINAL)
+  issueDate         DateTime           @map("issue_date") @db.Date
+  customerSnapshot  Json               @map("customer_snapshot")
+  currency          String             @default("XOF") @db.Char(3)
+  subtotal          BigInt
+  taxTotal          BigInt             @map("tax_total")
+  total             BigInt
+  totals            Json
+  status            InvoiceStatus      @default(ISSUED)
+  /// Part of the total payable through the city ledger (settled by ledger_allocations).
+  ledgerAmount      BigInt             @default(0) @map("ledger_amount")
+  pdfFileId         String?            @map("pdf_file_id") @db.Uuid
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy         String?            @map("created_by") @db.Uuid
+  creditNotes       Invoice[]          @relation("InvoiceCreditNoteOf")
+  fiscalDocuments   FiscalDocument[]
+  ledgerAllocations LedgerAllocation[]
 
   @@unique([tenantId, propertyId, number])
   @@index([propertyId])
@@ -1600,6 +1816,10 @@ model FolioPayment {
   isDeposit          Boolean             @default(false) @map("is_deposit")
   status             PaymentStatus       @default(CONFIRMED)
   paidAt             DateTime            @default(now()) @map("paid_at") @db.Timestamptz(6)
+  /// Business day of the property when the payment was recorded (night audit, reports).
+  businessDate       DateTime            @map("business_date") @db.Date
+  /// Gap-free receipt number per property and year (sequence `receipt`), set at creation.
+  receiptNumber      String              @map("receipt_number") @db.VarChar(40)
   tenderedCurrency   String?             @map("tendered_currency") @db.Char(3)
   tenderedAmount     BigInt?             @map("tendered_amount")
   rate               Decimal?            @db.Decimal(18, 8)
@@ -1610,12 +1830,39 @@ model FolioPayment {
   createdBy          String?             @map("created_by") @db.Uuid
   reversalOf         FolioPayment?       @relation("FolioPaymentReversedBy")
   depositDeclaration DepositDeclaration?
+  ledgerAllocations  LedgerAllocation[]
 
+  @@unique([tenantId, propertyId, receiptNumber])
   @@index([tenantId])
   @@index([propertyId])
   @@index([folioId])
   @@index([cashSessionId])
+  @@index([propertyId, businessDate])
   @@map("folio_payments")
+}
+
+/// City-ledger settlement (payment on a company account) allocated to an invoice payable through
+/// the city ledger. Append-only: a reversed settlement writes counter-allocations (negative).
+model LedgerAllocation {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  tenantId     String            @map("tenant_id") @db.Uuid
+  tenant       Tenant            @relation(fields: [tenantId], references: [id])
+  settlementId String            @map("settlement_id") @db.Uuid
+  settlement   FolioPayment      @relation(fields: [settlementId], references: [id])
+  invoiceId    String            @map("invoice_id") @db.Uuid
+  invoice      Invoice           @relation(fields: [invoiceId], references: [id])
+  currency     String            @default("XOF") @db.Char(3)
+  amount       BigInt
+  reversalOfId String?           @unique @map("reversal_of_id") @db.Uuid
+  reversalOf   LedgerAllocation? @relation("LedgerAllocationReversal", fields: [reversalOfId], references: [id])
+  reversal     LedgerAllocation? @relation("LedgerAllocationReversal")
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy    String?           @map("created_by") @db.Uuid
+
+  @@index([tenantId])
+  @@index([settlementId])
+  @@index([invoiceId])
+  @@map("ledger_allocations")
 }
 
 model CashSession {
@@ -1633,6 +1880,10 @@ model CashSession {
   countedAmount  BigInt?        @map("counted_amount")
   expectedAmount BigInt?        @map("expected_amount")
   variance       BigInt?
+  /// At close: expected amount per tender [{method, currency, expected}].
+  expected       Json?
+  /// At close: counted amount per tender [{method, currency, expected, counted, variance}].
+  counted        Json?
   note           String?
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1674,6 +1925,8 @@ model NightAudit {
   startedBy    String?          @map("started_by") @db.Uuid
   startedAt    DateTime         @default(now()) @map("started_at") @db.Timestamptz(6)
   completedAt  DateTime?        @map("completed_at") @db.Timestamptz(6)
+  /// When the day was closed (lock step): end of the time window of the day's check-ins/outs.
+  lockedAt     DateTime?        @map("locked_at") @db.Timestamptz(6)
   summary      Json?
   createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -2057,6 +2310,8 @@ model Communication {
   guest        Guest                  @relation(fields: [guestId], references: [id])
   channel      CommunicationChannel
   direction    CommunicationDirection
+  /// MESSAGE (sent by the platform), NOTE, CALL, SPECIAL_REQUEST (logged by staff).
+  kind         CommunicationKind      @default(MESSAGE)
   subject      String?
   body         String
   templateCode String?                @map("template_code")
@@ -2065,7 +2320,7 @@ model Communication {
   createdAt    DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@index([tenantId, guestId])
+  @@index([tenantId, guestId, createdAt])
   @@index([guestId])
   @@map("communications")
 }
@@ -2082,7 +2337,7 @@ model Consent {
   source    String
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  @@index([tenantId, guestId])
+  @@index([tenantId, guestId, purpose, at])
   @@index([guestId])
   @@map("consents")
 }
@@ -2099,6 +2354,8 @@ model LoyaltyProgram {
   expiryMonths    Int?             @map("expiry_months")
   rules           Json?
   isActive        Boolean          @default(true) @map("is_active")
+  /// Guests are enrolled automatically when a first invoice earns points (L9b).
+  autoEnroll      Boolean          @default(true) @map("auto_enroll")
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
   loyaltyTiers    LoyaltyTier[]
@@ -2120,6 +2377,8 @@ model LoyaltyTier {
   discountPercent Decimal          @default(0) @map("discount_percent") @db.Decimal(5, 2)
   perks           Json?
   sort            Int              @default(0)
+  /// Reaching the tier makes the guest VIP (guests.vip); leaving it removes the flag (L9b).
+  vip             Boolean          @default(false)
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
   loyaltyAccounts LoyaltyAccount[]
@@ -2153,25 +2412,32 @@ model LoyaltyAccount {
 }
 
 model LoyaltyTransaction {
-  id           String              @id @default(uuid(7)) @db.Uuid
-  tenantId     String              @map("tenant_id") @db.Uuid
-  tenant       Tenant              @relation(fields: [tenantId], references: [id])
-  accountId    String              @map("account_id") @db.Uuid
-  account      LoyaltyAccount      @relation(fields: [accountId], references: [id])
-  reversalOfId String?             @unique @map("reversal_of_id") @db.Uuid
-  reversalOf   LoyaltyTransaction? @relation("LoyaltyTransactionReversalOf", fields: [reversalOfId], references: [id])
+  id           String               @id @default(uuid(7)) @db.Uuid
+  tenantId     String               @map("tenant_id") @db.Uuid
+  tenant       Tenant               @relation(fields: [tenantId], references: [id])
+  accountId    String               @map("account_id") @db.Uuid
+  account      LoyaltyAccount       @relation(fields: [accountId], references: [id])
+  reversalOfId String?              @unique @map("reversal_of_id") @db.Uuid
+  reversalOf   LoyaltyTransaction?  @relation("LoyaltyTransactionReversalOf", fields: [reversalOfId], references: [id])
   type         LoyaltyTxType
   points       Int
-  sourceType   String?             @map("source_type")
-  sourceId     String?             @map("source_id") @db.Uuid
-  expiresAt    DateTime?           @map("expires_at") @db.Timestamptz(6)
+  sourceType   String?              @map("source_type")
+  sourceId     String?              @map("source_id") @db.Uuid
+  expiresAt    DateTime?            @map("expires_at") @db.Timestamptz(6)
+  /// Lot (credit transaction) a targeted debit consumes first: EXPIRE, credit-note REVERSAL (L9b).
+  lotId        String?              @map("lot_id") @db.Uuid
+  lot          LoyaltyTransaction?  @relation("LoyaltyTransactionLot", fields: [lotId], references: [id], onDelete: Restrict)
+  /// Computation details (earning base per department, amounts in XOF, shortfall of a reversal).
+  meta         Json?
   note         String?
-  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdBy    String?             @map("created_by") @db.Uuid
-  reversal     LoyaltyTransaction? @relation("LoyaltyTransactionReversalOf")
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy    String?              @map("created_by") @db.Uuid
+  reversal     LoyaltyTransaction?  @relation("LoyaltyTransactionReversalOf")
+  lotDebits    LoyaltyTransaction[] @relation("LoyaltyTransactionLot")
 
-  @@index([tenantId])
-  @@index([accountId])
+  @@index([tenantId, createdAt])
+  @@index([accountId, createdAt])
+  @@index([lotId])
   @@map("loyalty_transactions")
 }
 
@@ -3592,23 +3858,38 @@ model WebhookDelivery {
 }
 
 model DailyStatsProperty {
-  id            String   @id @default(uuid(7)) @db.Uuid
-  tenantId      String   @map("tenant_id") @db.Uuid
-  tenant        Tenant   @relation(fields: [tenantId], references: [id])
-  propertyId    String   @map("property_id") @db.Uuid
-  property      Property @relation(fields: [propertyId], references: [id])
-  businessDate  DateTime @map("business_date") @db.Date
-  currency      String   @default("XOF") @db.Char(3)
-  occupied      Int      @default(0)
-  available     Int      @default(0)
-  revenueRoom   BigInt   @default(0) @map("revenue_room")
-  revenueByDept Json     @default("{}") @map("revenue_by_dept")
-  adr           BigInt   @default(0)
-  revpar        BigInt   @default(0)
-  covers        Int      @default(0)
-  appointments  Int      @default(0)
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id               String   @id @default(uuid(7)) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  tenant           Tenant   @relation(fields: [tenantId], references: [id])
+  propertyId       String   @map("property_id") @db.Uuid
+  property         Property @relation(fields: [propertyId], references: [id])
+  businessDate     DateTime @map("business_date") @db.Date
+  currency         String   @default("XOF") @db.Char(3)
+  occupied         Int      @default(0)
+  available        Int      @default(0)
+  revenueRoom      BigInt   @default(0) @map("revenue_room")
+  revenueByDept    Json     @default("{}") @map("revenue_by_dept")
+  adr              BigInt   @default(0)
+  revpar           BigInt   @default(0)
+  covers           Int      @default(0)
+  appointments     Int      @default(0)
+  /// Net revenue of the day, all departments (HT).
+  revenueTotal     BigInt   @default(0) @map("revenue_total")
+  /// Percentage taxes collected (TVA).
+  vatTotal         BigInt   @default(0) @map("vat_total")
+  /// Fixed taxes collected (taxe de séjour).
+  touristTaxTotal  BigInt   @default(0) @map("tourist_tax_total")
+  /// Taxes per code [{code, name, kind: VAT|TOURIST, amount}].
+  taxes            Json     @default("[]")
+  /// Payments of the business day per method [{method, amount}].
+  paymentsByMethod Json     @default("[]") @map("payments_by_method")
+  paymentsTotal    BigInt   @default(0) @map("payments_total")
+  arrivals         Int      @default(0)
+  departures       Int      @default(0)
+  inHouse          Int      @default(0) @map("in_house")
+  noShows          Int      @default(0) @map("no_shows")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@unique([propertyId, businessDate])
   @@index([tenantId])
@@ -3705,6 +3986,17 @@ enum PlatformInvoiceStatus {
   @@map("platform_invoice_status")
 }
 
+// ISSUED is the "open" state (issued, nothing paid yet): no separate OPEN value.
+enum PlatformInvoiceKind {
+  SUBSCRIPTION
+  RENEWAL
+  PRORATA
+  ADDON
+  MANUAL
+
+  @@map("platform_invoice_kind")
+}
+
 enum PaymentMethod {
   MIXX
   MOOV_MONEY
@@ -3781,10 +4073,19 @@ enum LegalDocType {
 
 enum UserStatus {
   INVITED
+  /// Self-signup owner whose e-mail address is not verified yet (cannot log in).
+  PENDING_VERIFICATION
   ACTIVE
   DISABLED
 
   @@map("user_status")
+}
+
+enum SessionKind {
+  STANDARD
+  IMPERSONATION
+
+  @@map("session_kind")
 }
 
 enum MfaMode {
@@ -3804,6 +4105,15 @@ enum CommunicationChannel {
   NOTE
 
   @@map("communication_channel")
+}
+
+enum CommunicationKind {
+  MESSAGE
+  NOTE
+  CALL
+  SPECIAL_REQUEST
+
+  @@map("communication_kind")
 }
 
 enum CommunicationDirection {
@@ -3886,6 +4196,32 @@ enum WaitlistStatus {
   @@map("waitlist_status")
 }
 
+enum StayEventType {
+  ROOM_CHANGE
+  EXTEND
+  SHORTEN
+  EARLY_DEPARTURE
+  CHECKOUT_OVERRIDE
+
+  @@map("stay_event_type")
+}
+
+enum PenaltyKind {
+  CANCELLATION
+  NO_SHOW
+
+  @@map("penalty_kind")
+}
+
+enum FolioKind {
+  STAY
+  GROUP
+  COMPANY
+  OTHER
+
+  @@map("folio_kind")
+}
+
 enum FolioStatus {
   OPEN
   CLOSED
@@ -3907,6 +4243,15 @@ enum FolioLineType {
   PENALTY
 
   @@map("folio_line_type")
+}
+
+enum InvoiceKind {
+  INTERIM
+  FINAL
+  COMPANY
+  CREDIT_NOTE
+
+  @@map("invoice_kind")
 }
 
 enum InvoiceStatus {
@@ -4250,6 +4595,8 @@ enum FiscalDocumentStatus {
   ACCEPTED
   REJECTED
   ERROR
+  /// No fiscalisation applies (provider NOT_APPLICABLE).
+  SKIPPED
 
   @@map("fiscal_document_status")
 }

@@ -5,19 +5,20 @@ Conventions : PK `id UUID v7`, `created_at`, `updated_at`, `created_by`. Toute t
 ## 1. Plateforme (sans RLS — accès admin uniquement)
 | Table | Colonnes principales |
 |---|---|
-| `platform_users` | email, password_hash, name, role (`SUPER_ADMIN`/`FINANCE`/`SUPPORT`/`READ_ONLY`), totp_secret_enc, is_active, last_login_at |
+| `platform_users` | email, password_hash, name, role (`SUPER_ADMIN`/`FINANCE`/`SUPPORT`/`READ_ONLY`), totp_secret_enc, is_active, failed_attempts, locked_until, last_login_at |
+| `platform_password_history`, `platform_mfa_backup_codes` | platform_user_id, hash / code_hash, used_at, created_at |
 | `plans` | code (`STANDARD`/`MEDIUM`/`PREMIUM`), name, description, trial_days, sort, is_public, is_active |
 | `plan_prices` | plan_id, billing_cycle (`MONTHLY`/`QUARTERLY`/`YEARLY`), currency, amount, valid_from, valid_to |
 | `plan_features` | plan_id, feature_key, enabled |
 | `plan_quotas` | plan_id, quota_key, limit (NULL = illimité) |
-| `tenants` | slug (unique), name, legal_name, country, phone, email, status, default_locale, default_currency, timezone, allow_impersonation, notes, tags |
+| `tenants` | slug (unique), name, legal_name, country, phone, email, status, default_locale, default_currency, timezone, allow_impersonation, perm_ver, notes, tags |
 | `tenant_domains` | tenant_id, hostname (unique), type (`SUBDOMAIN`/`CUSTOM`), verified_at, tls_status |
 | `tenant_overrides` | tenant_id, kind (`FEATURE`/`QUOTA`/`DISCOUNT`), key, value, ends_at |
-| `subscriptions` | tenant_id, plan_id, billing_cycle, status (`TRIALING`/`ACTIVE`/`PAST_DUE`/`SUSPENDED`/`CANCELLED`), trial_ends_at, current_period_start, current_period_end, grace_ends_at, cancel_at, price_snapshot |
+| `subscriptions` | tenant_id, plan_id, billing_cycle, status (`TRIALING`/`ACTIVE`/`PAST_DUE`/`SUSPENDED`/`CANCELLED`), trial_ends_at, current_period_start, current_period_end, grace_ends_at, cancel_at, pending_plan_id, pending_cycle, pending_effective_at, suspended_at, cancelled_at, price_snapshot |
 | `subscription_events` | subscription_id, from_status, to_status, reason, actor |
-| `platform_invoices` | tenant_id, subscription_id, number (unique), issue_date, due_date, period_start, period_end, subtotal, tax, total, amount_paid, status, pdf_file_id |
+| `platform_invoices` | tenant_id, subscription_id, number (unique), issue_date, due_date, period_start, period_end, subtotal, tax, total, amount_paid, status (`ISSUED` = ouverte), kind (`SUBSCRIPTION`/`RENEWAL`/`PRORATA`/`ADDON`/`MANUAL`), void_reason, voided_at, pdf_file_id |
 | `platform_invoice_lines` | invoice_id, label, qty, unit_amount, amount |
-| `payments` | tenant_id, amount, currency, method (`MIXX`/`MOOV_MONEY`/`CASH`/`CARD`), reference, paid_at, status (`PENDING_VALIDATION`/`CONFIRMED`/`REVERSED`), provider (défaut `manual`), provider_payload, attachment_file_id, note, recorded_by, validated_by, reversed_by, reversal_reason, receipt_number. **UNIQUE (method, reference) WHERE reference IS NOT NULL AND status <> 'REVERSED'** |
+| `payments` | tenant_id, amount, currency, method (`MIXX`/`MOOV_MONEY`/`CASH`/`CARD`), reference, paid_at, status (`PENDING_VALIDATION`/`CONFIRMED`/`REVERSED`), provider (défaut `manual`), provider_payload, attachment_file_id, note, recorded_by, validated_by, reversed_by, reversal_reason, receipt_number, receipt_file_id (posé une fois). **UNIQUE (method, reference) WHERE reference IS NOT NULL AND status <> 'REVERSED'** |
 | `payment_allocations` | payment_id, invoice_id, amount |
 | `tenant_credits` | tenant_id, amount, source_payment_id, consumed_amount |
 | `payment_declarations` | tenant_id, amount, method, reference, paid_at, attachment_file_id, status (`SUBMITTED`/`APPROVED`/`REJECTED`), reviewed_by, reject_reason, payment_id |
@@ -29,46 +30,51 @@ Conventions : PK `id UUID v7`, `created_at`, `updated_at`, `created_by`. Toute t
 ## 2. Tenant — IAM, sécurité et branding (RLS)
 | Table | Colonnes principales |
 |---|---|
-| `users` | tenant_id, email, phone, name, password_hash, status, totp_secret_enc, must_change_password, failed_attempts, locked_until, last_login_at |
+| `users` | tenant_id, email, phone, name, password_hash, status (`INVITED`/`PENDING_VERIFICATION`/`ACTIVE`/`DISABLED`), disabled_from_status (statut détenu à la désactivation, rétabli à la réactivation : un propriétaire inscrit non vérifié redevient `PENDING_VERIFICATION`), totp_secret_enc, must_change_password, failed_attempts, locked_until, last_login_at |
+| `password_history` | tenant_id, user_id, hash, created_at |
+| `mfa_backup_codes` | tenant_id, user_id, code_hash, used_at |
 | `user_properties` | user_id, property_id |
 | `roles` | tenant_id, name, is_system, description |
 | `role_permissions` | role_id, permission_key (ex. `reservations.create`) |
 | `user_roles` | user_id, role_id |
 | `security_policies` | tenant_id, pwd_min_length, pwd_require_classes, pwd_expiry_days, pwd_history, mfa_mode (`OFF`/`OPTIONAL`/`REQUIRED_FOR_ROLES`/`REQUIRED_ALL`), mfa_roles, session_idle_minutes, max_sessions, lockout_threshold, lockout_minutes, ip_allowlist (CIDR[]), allow_impersonation |
-| `sessions` | user_id, refresh_hash, ip, user_agent, expires_at, revoked_at |
+| `sessions` | user_id, refresh_hash, kind (`STANDARD`/`IMPERSONATION`), impersonated_by, ip, user_agent, expires_at, revoked_at (sessions portail / plateforme : Redis) |
 | `audit_logs` | tenant_id, user_id, impersonated_by, action, entity, entity_id, before, after, ip, at (partitionnée par mois) |
-| `branding` | tenant_id, logo_file_id, logo_dark_file_id, favicon_file_id, primary_color, secondary_color, login_bg_file_id, login_message, doc_header, doc_footer, legal_mentions, signature_file_id, email_sender_name |
+| `branding` | tenant_id, logo_file_id, logo_dark_file_id, favicon_file_id, primary_color, secondary_color, login_bg_file_id, login_message, doc_header, doc_footer, legal_mentions, signature_file_id, email_sender_name, legal_form, tax_id (NIF), rccm, tax_regime, legal_address, public_languages, public_contact |
 | `message_templates` | tenant_id, channel, code, locale, subject, body |
 
 ## 3. Tenant — opérationnel (RLS)
 | Table | Colonnes principales |
 |---|---|
-| `properties` | tenant_id, name, address, city, country, phone, email, tax_id, rccm, currency, timezone, checkin_time, checkout_time, business_date |
-| `room_types` | property_id, code, name, max_adults, max_children, base_occupancy, beds, size_m2, amenities[], photos[] |
+| `properties` | tenant_id, name, address, city, country, phone, email, tax_id, rccm, currency, timezone, checkin_time, checkout_time, business_date, closed_through_date (dernière journée clôturée par l'audit de nuit : aucune écriture de folio ni encaissement daté à cette date ou avant — trigger `hm_closed_day_guard`) |
+| `room_types` | property_id, code, name, name_i18n, description_i18n, max_adults, max_children, base_occupancy, beds, size_m2, amenities[], photos[] |
 | `rooms` | property_id, room_type_id, number, floor, building, hk_status, is_active, features[] |
 | `room_blocks` | room_id, from_date, to_date, reason (`MAINTENANCE`/`OUT_OF_SERVICE`) |
 | `taxes` | property_id, code, name, type (`PERCENT`/`FIXED_PER_PERSON_NIGHT`/`FIXED_PER_NIGHT`), value, inclusive, applies_to |
 | `rate_plans` | property_id, code, name, meal_plan (`RO`/`BB`/`HB`/`FB`), cancellation_policy_id, is_public, company_id |
 | `seasons` | property_id, name, from_date, to_date, priority |
-| `rates` | rate_plan_id, room_type_id, season_id, dow_mask, price, extra_adult, extra_child, min_stay |
+| `rates` | rate_plan_id, room_type_id, season_id, dow_mask, price, extra_adult, extra_child, min_stay, max_stay, closed_to_arrival, closed_to_departure |
 | `policies` | property_id, kind (`CANCELLATION`/`DEPOSIT`), rules (JSONB) |
-| `guests` | tenant_id, first_name, last_name, gender, birth_date, birth_place, nationality, profession, phone, email, address, id_doc_type, id_doc_number_enc, id_doc_file_id, tags[], is_blacklisted, notes |
-| `companies` | tenant_id, name, tax_id, address, contact, credit_limit, rate_plan_id |
-| `reservations` | property_id, number, status, source, segment, booker_guest_id, company_id, group_id, arrival, departure, adults, children, notes, option_expires_at, cancelled_at, cancel_reason |
+| `guests` | tenant_id, first_name, last_name, gender, birth_date, birth_place, nationality, profession, phone, email, address, id_doc_type, id_doc_number_enc, id_doc_file_id, tags[], vip, is_blacklisted + blacklist_reason / blacklisted_at / blacklisted_by (motif obligatoire : CHECK), notes, merged_into_id + merged_at (fusion de doublons : suppression logique, CHECK de cohérence), anonymized_at (anonymisation irréversible) — recherche et alertes : voir §3 ter |
+| `companies` | tenant_id, name, tax_id (NIF), address, contact (JSON : nom, fonction, e-mail, téléphone), credit_limit, rate_plan_id (tarif négocié), conditions, payment_terms_days — compte débiteur : `folios` kind `COMPANY` (une par établissement) |
+| `reservations` | property_id, number, status, source, segment, booker_guest_id, company_id, group_id, arrival, departure, adults, children, notes, option_expires_at, cancelled_at, cancel_reason, penalty_kind (`CANCELLATION`/`NO_SHOW`), penalty_amount (facturé, 0 si exonéré), penalty_computed_amount, penalty_currency, penalty_waived, penalty_business_date, penalty_lines (JSONB, détail par ligne) — pénalité : tout NULL ou tout renseigné (CHECK) ; `custom_fields` ne contient que des champs personnalisés (clé `_sys` refusée) |
 | `reservation_rooms` | reservation_id, room_type_id, room_id (nullable jusqu'à l'affectation), rate_plan_id, arrival, departure, status, daily_prices (JSONB) |
 | `unit_nights` | tenant_id, unit_id (= `rooms.id`), night, reservation_room_id — **UNIQUE (unit_id, night)** |
-| `waitlist_entries` | property_id, guest_id, room_type_id, arrival, departure, adults, children, status (`WAITING`/`OFFERED`/`ACCEPTED`/`EXPIRED`/`CANCELLED`), offered_at, offer_expires_at, priority |
+| `waitlist_entries` | property_id, guest_id, room_type_id, arrival, departure, adults, children, status (`WAITING`/`OFFERED`/`ACCEPTED`/`EXPIRED`/`CANCELLED`), offered_at, offer_expires_at, priority, reservation_id (UNIQUE, réservation créée à l'acceptation) |
 | `reservation_guests` | reservation_room_id, guest_id, is_primary |
-| `groups` | property_id, name, company_id, master_folio_id |
+| `groups` | property_id, name, company_id, master_folio_id, allotment_reservation_id (UNIQUE : réservation sans réservant qui retient le bloc), release_date (libération des chambres non attribuées) |
+| `group_blocks` | group_id, room_type_id, rooms (> 0) — bloc contracté par type, **UNIQUE (group_id, room_type_id)** ; les chambres retenues restent les lignes de la réservation d'allotement (retenues = lignes actives, attribuées = lignes des réservations du groupe) |
 | `stays` | reservation_room_id, checked_in_at, checked_in_by, checked_out_at, checked_out_by |
-| `police_records` | stay_id, guest_id, snapshot (JSONB : pièce, provenance, destination, motif), signature_file_id |
-| `folios` | property_id, stay_id / group_id / company_id, number, status (`OPEN`/`CLOSED`), balance |
-| `folio_lines` | folio_id, business_date, type (`ROOM`/`EXTRA`/`POS`/`TAX`/`DISCOUNT`/`ADJUSTMENT`), product_id, label, qty, unit_amount, amount, tax_amount, reversal_of_id, pos_order_id |
-| `invoices` | property_id, folio_id, number, issue_date, customer_snapshot, totals, status, credit_note_of_id, pdf_file_id |
-| `receipts_payments` (`folio_payments`) | folio_id, amount, method (`MIXX`/`MOOV_MONEY`/`CASH`/`CARD`/`BANK_TRANSFER`/`CITY_LEDGER`), reference, cash_session_id, is_deposit, reversed_by_id |
-| `cash_sessions` | property_id, user_id, opened_at, opening_float, closed_at, counted_amount, expected_amount, variance, note |
+| `police_records` | property_id, stay_id, guest_id, business_date, provenance, destination, purpose, snapshot (JSONB, copie légale), signature_file_id — **immuable** |
+| `stay_events` | stay_id, type (`ROOM_CHANGE`/`EXTEND`/`SHORTEN`/`EARLY_DEPARTURE`/`CHECKOUT_OVERRIDE`), reason, actor_id, payload, at — **immuable** |
+| `folios` | property_id, kind (`STAY`/`GROUP`/`COMPANY`/`OTHER`), reservation_id + reservation_room_id (FK RESTRICT, posés dès le premier acompte, avant l'arrivée), stay_id / group_id / company_id, number, status (`OPEN`/`CLOSED`), balance — CHECK de cohérence du `kind` ; **UNIQUE (tenant_id, property_id, company_id) WHERE kind = 'COMPANY'** (un compte débiteur par société et établissement) |
+| `folio_lines` | folio_id, business_date, type (`ROOM`/`EXTRA`/`POS`/`TAX`/`DISCOUNT`/`ADJUSTMENT`), product_id, label, qty, unit_amount, amount, tax_amount, reversal_of_id, pos_order_id, reason (motif obligatoire des contre-passations et remises — CHECK) |
+| `invoices` | property_id, folio_id, number, kind (`INTERIM` : séjour en cours, folio laissé ouvert / `FINAL` / `COMPANY` : compte débiteur / `CREDIT_NOTE`), issue_date, customer_snapshot, totals, status (`ISSUED`/`PARTIALLY_PAID`/`PAID`/`CREDITED` — pas de `VOID` : une facture émise s'annule par avoir), ledger_amount (part payable par le compte débiteur), credit_note_of_id, pdf_file_id — immuable sauf statut et PDF ; le statut d'une facture à `ledger_amount > 0` doit correspondre à ses imputations (trigger) |
+| `ledger_allocations` | settlement_id (règlement sur un compte débiteur), invoice_id, currency, amount, reversal_of_id — **append-only** ; un règlement annulé écrit des contre-imputations ; trigger : pas plus que le règlement ni que `ledger_amount` |
+| `receipts_payments` (`folio_payments`) | folio_id, amount, method (`MIXX`/`MOOV_MONEY`/`CASH`/`CARD`/`BANK_TRANSFER`/`CITY_LEDGER`), reference, cash_session_id, is_deposit, reversed_by_id, business_date (date d'exploitation à l'encaissement), receipt_number (`REC-AAAA-000001`, sans trou par établissement et année via `sequences` clé `receipt`, UNIQUE par établissement) — **UNIQUE (tenant_id, method, reference) WHERE reference IS NOT NULL AND status <> 'REVERSED' AND amount > 0** |
+| `cash_sessions` | property_id, user_id, opened_at, opening_float, closed_at, counted_amount, expected_amount, variance (espèces, devise de la session), expected / counted (JSONB par moyen et devise, figés à la clôture — rapport Z), note — **UNIQUE (tenant_id, property_id, user_id) WHERE closed_at IS NULL** |
 | `cash_movements` | cash_session_id, type (`IN`/`OUT`), amount, reason |
-| `night_audits` | property_id, business_date, started_by, completed_at, summary (JSONB) |
+| `night_audits` | property_id, business_date, status, started_by, completed_at, locked_at (clôture de la journée), summary (JSONB : état d'exécution — étapes, décisions, alertes ; les KPI sont dans `daily_stats_property`) |
 | `hk_tasks` | property_id, room_id, date, assigned_to, type (`CHECKOUT`/`STAYOVER`), status, notes, sort_order, estimated_minutes, inspected_at/by — plan du jour ; **UNIQUE (room_id, date, type)** (génération idempotente) |
 | `maintenance_tickets` | property_id, room_id, title, description, priority, status, assigned_to, photos[], blocks_room |
 | `products` | property_id, category_id, name, price, tax_id, is_stock_item, stock_item_id |
@@ -91,12 +97,12 @@ Remarques :
 | Portail | `guest_requests` | stay_id, guest_id, type (`ROOM_SERVICE`/`AMENITY`/`MAINTENANCE`/`OTHER`), details, status, handled_by, linked_order_id / maintenance_request_id |
 | Portail | `deposit_declarations` | reservation_id, amount, method (`MIXX`/`MOOV_MONEY`/`BANK_TRANSFER`), reference, attachment_file_id, status (`SUBMITTED`/`APPROVED`/`REJECTED`), reviewed_by, folio_payment_id |
 | CRM | `guest_preferences` | guest_id, key, value |
-| CRM | `communications` | guest_id, channel (`EMAIL`/`SMS`/`WHATSAPP`/`PHONE`/`NOTE`), direction, subject, body, template_code, sent_at, user_id |
-| CRM | `consents` | guest_id, purpose (`MARKETING`/`PROFILING`), granted, at, source |
-| Fidélité | `loyalty_programs` | tenant_id, points_per_unit (ex. 1 pt / 1 000 XOF), point_value, expiry_months, rules (JSONB par département) |
-| Fidélité | `loyalty_tiers` | program_id, code, name, min_points, discount_percent, perks (JSONB) |
-| Fidélité | `loyalty_accounts` | guest_id, tier_id, balance, lifetime_points |
-| Fidélité | `loyalty_transactions` | account_id, type (`EARN`/`REDEEM`/`EXPIRE`/`ADJUST`/`REVERSAL`), points, source_type, source_id, expires_at, user_id — **immuable** |
+| CRM | `communications` | guest_id, channel (`EMAIL`/`SMS`/`WHATSAPP`/`PHONE`/`NOTE`), direction, kind (`MESSAGE` envoyé par la plateforme / `NOTE` / `CALL` / `SPECIAL_REQUEST` saisis par le personnel), subject, body, template_code, sent_at, user_id |
+| CRM | `consents` | guest_id, purpose (`MARKETING`/`PROFILING`), granted, at, source — **immuable** (trigger : ni UPDATE ni DELETE ; seule la fusion de doublons peut ré-affecter `guest_id`) ; l'état courant d'une finalité est sa dernière ligne |
+| Fidélité | `loyalty_programs` | tenant_id, points_per_unit + unit_amount (ex. 1 pt / 1 000 XOF), point_value (XOF), expiry_months, rules (JSONB validé Zod : multiplicateurs par département, par type de ligne, par défaut ; politique de palier), auto_enroll, is_active — **un seul programme actif par tenant** |
+| Fidélité | `loyalty_tiers` | program_id, code, name, min_points, discount_percent, perks (JSONB : liste de libellés), sort, vip |
+| Fidélité | `loyalty_accounts` | guest_id, tier_id, balance (≥ 0), lifetime_points (≥ 0) — maintenus par le service dans la transaction qui écrit le registre, compte verrouillé `FOR UPDATE` |
+| Fidélité | `loyalty_transactions` | account_id, type (`EARN`/`REDEEM`/`EXPIRE`/`ADJUST`/`REVERSAL`), points signés (crédit > 0, débit < 0), source_type, source_id, expires_at, lot_id, reversal_of_id, meta (JSONB), note, created_by — **immuable** |
 | RH | `departments` | property_id, code (`FRONT_DESK`/`HOUSEKEEPING`/`RESTAURANT`/`SPA`/`MAINTENANCE`/`ADMIN`…), name |
 | RH | `employees` | tenant_id, user_id (nullable), department_id, position, hire_date, contract_type, phone, emergency_contact, pin_hash, skills[] |
 | RH | `shift_templates` | department_id, name, start_time, end_time, break_minutes |
@@ -148,7 +154,7 @@ Ajouts aux tables existantes :
 | Paramétrage | `custom_field_definitions` | tenant_id, entity, key, label_i18n, type, options, required, sort ; colonne `custom_fields JSONB` sur les entités clés |
 | Paramétrage | `lookup_values` | tenant_id, list_key (`SOURCE`/`SEGMENT`/`CANCEL_REASON`/`TASK_TYPE`…), code, label_i18n, active |
 | Fiscalité | `tax_rules` | country, code, kind, base, rate, inclusive, exemptions (JSONB), effective_from/to |
-| Fiscalité | `fiscal_documents` | invoice_id, provider, status, fiscal_number, qr_code, payload, error |
+| Fiscalité | `fiscal_documents` | invoice_id, provider, status (`PENDING`/`SUBMITTED`/`ACCEPTED`/`REJECTED`/`ERROR`/`SKIPPED` = pas de fiscalisation applicable, sans numéro fiscal), fiscal_number, qr_code, payload, error |
 | Devises | `exchange_rates` | tenant_id, base, quote, rate (numeric(18,8)), valid_on ; `folio_payments` reçoit en plus `tendered_currency`, `tendered_amount`, `rate` |
 | Import | `import_jobs`, `import_rows` | entity, file_id, mapping (JSONB), status, totals ; ligne : payload, errors, created_entity_id |
 | Comptabilité | `ledger_accounts`, `account_mappings`, `accounting_exports`, `period_closings` | plan SYSCOHADA ; mapping (département, mode de paiement, taxe) → compte ; période, fichier ; période verrouillée |
@@ -156,10 +162,20 @@ Ajouts aux tables existantes :
 | Opérations | `lost_found_items` | property_id, room_id, guest_id (propriétaire / restitution), description, found_at, location, storage_location, status (`FOUND`/`CLAIMED`/`RETURNED`/`DISPOSED`), returned_at, returned_to, disposal_due_at (délai `lost_found.disposal_days`), disposal_kind (`DESTROYED`/`DONATED`), disposed_at, photo_file_ids[] |
 | Opérations | `lost_found_events` | item_id, action (`DECLARED`/`UPDATED`/`CLAIMED`/`RETURNED`/`DESTROYED`/`DONATED`), note, user_id, at — **journal append-only** (trigger `hm_reject_mutation`) |
 | Intégrations | `api_keys`, `webhook_subscriptions`, `webhook_deliveries` | scopes, hash, last_used_at ; url, events[], secret_enc ; status, attempts, response_code |
-| Analytique | `daily_stats_property`, `daily_stats_department` | business_date, occupied, available, revenue_room, revenue_by_dept (JSONB), adr, revpar, covers, appointments |
+| Analytique | `daily_stats_property`, `daily_stats_department` | business_date, occupied, available, revenue_room, revenue_total, revenue_by_dept (JSONB), adr, revpar, vat_total (TVA), tourist_tax_total (taxe de séjour), taxes (JSONB par code), payments_by_method (JSONB, encaissements de la date d'exploitation), payments_total, arrivals, departures, in_house, no_shows, covers, appointments — source des KPI de l'audit de nuit |
+
+**CRM (L9, migration `20261128000100_l9_crm`).** Colonnes additives sur `guests` (`vip`, `blacklist_reason`/`blacklisted_at`/`blacklisted_by`, `merged_into_id`/`merged_at`, `anonymized_at`), `companies` (`conditions`, `payment_terms_days`) et `communications` (`kind`). Règles portées par la base : motif obligatoire pour une liste noire (`guests_blacklist_reason_check`), cohérence d'une fusion (`guests_merge_check` : `merged_into_id` ≠ id, `deleted_at` et `merged_at` posés), historique des consentements append-only (trigger `hm_consent_guard`, `DELETE` retiré à `hm_app`), fonction `hm_norm_phone()` (clé de téléphone normalisée +228 pour la détection de doublons). La fusion pose `hm.guest_merge = 'on'` pour la durée de sa transaction : c'est le seul cas où `consents.guest_id` et `police_records.guest_id` peuvent être ré-affectés (le snapshot légal de la fiche de police n'est jamais modifié). Toutes les FK vers `guests` sont traitées par la fusion (réservations, occupants, fiches de police, communications, consentements, préférences, compte portail, comptes fidélité, liste d'attente, demandes, restaurant, spa, activités, objets trouvés) : un test compare la liste au catalogue PostgreSQL. Paramètre `settings` `crm.retention_months` (durée de conservation, défaut 36 mois après la dernière activité).
+
+**Fidélité (L9b, migration `20261129000100_l9b_loyalty`).** Colonnes additives `loyalty_programs.auto_enroll`, `loyalty_tiers.vip`, `loyalty_transactions.lot_id` (lot visé par un débit ciblé) et `.meta` (détail du calcul). Règles portées par la base : un seul programme actif par tenant (index unique partiel), valeurs positives du programme, remise 0–100 %, signe des points par type (`EARN` > 0, `REDEEM`/`EXPIRE` < 0), une expiration nomme son lot, une contre-passation nomme ce qu'elle annule, un `ADJUST` a un motif ; une seule acquisition par facture et une seule utilisation par paiement (`loyalty_transactions_source_key`), un lot n'expire qu'une fois, un avoir ne contre-passe qu'une fois une acquisition ; le trigger `hm_loyalty_tx_guard` vérifie que lot et contre-passation appartiennent au même compte (et qu'une contre-passation exacte est l'opposé de sa ligne). Le registre reste append-only (trigger `loyalty_transactions_append_only`, `hm_app` limité à SELECT/INSERT).
+- **Gain** : à l'émission de chaque facture d'un folio client (intermédiaire ou finale ; ni avoir ni facture de compte société), dans la transaction d'émission. Base = Σ montant HT des lignes de la facture × multiplicateur (département, sinon type de ligne, sinon défaut ; une remise ou une contre-passation suit la ligne d'origine ; taxes exclues), réduite de la part du folio payée en points ; points = ⌊ base × points_per_unit / unit_amount ⌋. Bénéficiaire : le client de la facture (suivi des fusions, aucun après anonymisation), inscrit automatiquement si `auto_enroll`. `expires_at` = émission + `expiry_months`.
+- **Avoir** : contre-passation (`REVERSAL`, `lot_id` = l'acquisition) proportionnelle à la part créditée, cumulée sur les avoirs de la facture (arrondi au point le plus proche), le reste à l'avoir total. Le solde ne devient jamais négatif : les points déjà utilisés ne sont pas repris (écart tracé dans `meta.shortfall` et l'audit).
+- **Paiement** : `folio_payments.method = LOYALTY_POINTS` ⇒ `REDEEM` (source `folio_payment`) de `points`, montant = points × `point_value`, plafonné au solde du folio ; refus si programme inactif, client non membre ou solde insuffisant (après expiration des lots échus). L'annulation du paiement écrit un `REVERSAL` du `REDEEM` (nouveau lot à expiration fraîche).
+- **Expiration** : lots FIFO (rejeu du registre : chaque crédit ouvre un lot ; un débit ciblé consomme d'abord son lot, les autres débits le lot qui expire le plus tôt, les lots sans expiration — fusion — en dernier). Job BullMQ quotidien `loyalty-expiry-dispatch` → `loyalty-expiry` par tenant (programme actif et feature `loyalty`) : un `EXPIRE` par lot échu, puis recalcul des paliers.
+- **Paliers** : points qualifiants = acquisitions nettes de leurs contre-passations sur 12 mois glissants (`rules.tierPolicy`, ou `LIFETIME`) ; montée immédiate à l'acquisition, descente au recalcul quotidien si `downgrade`. Un palier `vip` pose `guests.vip`, le quitter pour un palier non VIP l'enlève.
+- **Rapport** (`GET /loyalty/report`) : points en circulation et passif (points × valeur actuelle du point), mouvements par type et par période (fuseau du tenant), montant encaissé en points.
 
 ## 4. Index et contraintes notables
-- `UNIQUE (tenant_id, property_id, number)` sur les chambres, réservations, factures et folios.
+- `UNIQUE (tenant_id, property_id, number)` sur les chambres (`WHERE deleted_at IS NULL`), réservations, factures et folios.
 - `UNIQUE (unit_id, night)` sur `unit_nights` (anti-surbooking).
 - Contraintes d'exclusion GiST (`btree_gist`) sur `appointments` (praticien, cabine) et `table_reservations` (table).
 - Hors service d'une chambre : `room_blocks` (période `[from, to)`, lien `maintenance_request_id`) ; l'inventaire (`availability/inventory.ts`) retire l'unité sur ces nuits. Le refus d'une mise hors service avec réservation affectée se fait sous le verrou consultatif d'inventaire.

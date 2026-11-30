@@ -10,15 +10,23 @@ import {
   platformInvoicesModule,
 } from './billing/index.js';
 import { brandingModule, brandingPublicModule } from './branding/index.js';
-import { catalogModule } from './catalog/index.js';
+import { catalogModule, departmentsModule } from './catalog/index.js';
+import { cashierModule, exchangeRatesModule } from './cashier/index.js';
+import { cityLedgerModule } from './city-ledger/index.js';
+import { companiesModule } from './companies/index.js';
 import { customFieldsModule } from './custom-fields/index.js';
+import { businessDateModule, folioModule } from './folio/index.js';
+import { frontDeskModule } from './front-desk/index.js';
 import { guestsModule } from './guests/index.js';
 import { housekeepingModule } from './housekeeping/index.js';
 import { iamModule } from './iam/index.js';
+import { invoicingModule } from './invoicing/index.js';
 import { legalModule } from './legal/index.js';
 import { lookupsModule } from './lookups/index.js';
 import { lostFoundModule } from './lost-found/index.js';
 import { maintenanceModule } from './maintenance/index.js';
+import { loyaltyModule } from './loyalty/index.js';
+import { nightAuditModule } from './night-audit/index.js';
 import { notificationsModule } from './notifications/index.js';
 import {
   impersonationModule,
@@ -59,6 +67,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   propertyModule,
   ratesModule,
   catalogModule,
+  departmentsModule,
   lookupsModule,
   customFieldsModule,
   sequencesModule,
@@ -75,6 +84,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   signupModule,
   onboardingModule,
   guestsModule,
+  companiesModule,
   availabilityModule,
   planningModule,
   reservationsModule,
@@ -83,4 +93,13 @@ export const MODULES: readonly ModuleDefinition[] = [
   housekeepingModule,
   maintenanceModule,
   lostFoundModule,
+  folioModule,
+  businessDateModule,
+  cashierModule,
+  exchangeRatesModule,
+  invoicingModule,
+  cityLedgerModule,
+  frontDeskModule,
+  nightAuditModule,
+  loyaltyModule,
 ];

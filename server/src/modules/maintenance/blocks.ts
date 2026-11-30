@@ -1,3 +1,4 @@
+import type { TransactionClient } from '@hm/database';
 import type { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
 import { formatDay, parseDay } from '../availability/dates.js';
@@ -30,7 +31,52 @@ export interface ReservationToMove {
 }
 
 /** 409 listing the reservations to move before the room can leave the inventory. */
-function roomHasReservations(roomNumber: string, list: ReservationToMove[]): AppError {
+/** Reservations holding a unit on `[from, to)` (nights already assigned), earliest arrival first. */
+export async function reservationsOnNights(
+  tx: Pick<TransactionClient, 'unitNight'>,
+  roomId: string,
+  from: Date,
+  to: Date,
+): Promise<ReservationToMove[]> {
+  const held = await tx.unitNight.findMany({
+    where: {
+      unitId: roomId,
+      night: { gte: from, lt: to },
+      reservationRoom: { status: { in: [...HOLDING_STATUSES] } },
+    },
+    select: {
+      reservationRoom: {
+        select: {
+          id: true,
+          reservationId: true,
+          arrival: true,
+          departure: true,
+          status: true,
+          reservation: {
+            select: { number: true, bookerGuest: { select: { firstName: true, lastName: true } } },
+          },
+        },
+      },
+    },
+  });
+  const byId = new Map<string, ReservationToMove>();
+  for (const h of held) {
+    const rr = h.reservationRoom;
+    const g = rr.reservation.bookerGuest;
+    byId.set(rr.id, {
+      reservationRoomId: rr.id,
+      reservationId: rr.reservationId,
+      number: rr.reservation.number,
+      arrival: formatDay(rr.arrival),
+      departure: formatDay(rr.departure),
+      status: rr.status,
+      guestName: g ? `${g.firstName} ${g.lastName}`.trim() : null,
+    });
+  }
+  return [...byId.values()].sort((x, y) => x.arrival.localeCompare(y.arrival));
+}
+
+export function roomHasReservations(roomNumber: string, list: ReservationToMove[]): AppError {
   const names = list.map((r) => `${r.number} (${r.arrival} → ${r.departure})`).join(', ');
   return new AppError('CONFLICT', undefined, {
     detail: `Room ${roomNumber} has ${list.length} reservation(s) on these nights, move them first: ${names}`,
@@ -88,50 +134,8 @@ export async function putOutOfService(
         reason: 'ALREADY_BLOCKED',
       });
 
-    const held = await tx.unitNight.findMany({
-      where: {
-        unitId: roomId,
-        night: { gte: from, lt: to },
-        reservationRoom: { status: { in: [...HOLDING_STATUSES] } },
-      },
-      select: {
-        reservationRoom: {
-          select: {
-            id: true,
-            reservationId: true,
-            arrival: true,
-            departure: true,
-            status: true,
-            reservation: {
-              select: {
-                number: true,
-                bookerGuest: { select: { firstName: true, lastName: true } },
-              },
-            },
-          },
-        },
-      },
-    });
-    if (held.length) {
-      const byId = new Map<string, ReservationToMove>();
-      for (const h of held) {
-        const rr = h.reservationRoom;
-        const g = rr.reservation.bookerGuest;
-        byId.set(rr.id, {
-          reservationRoomId: rr.id,
-          reservationId: rr.reservationId,
-          number: rr.reservation.number,
-          arrival: formatDay(rr.arrival),
-          departure: formatDay(rr.departure),
-          status: rr.status,
-          guestName: g ? `${g.firstName} ${g.lastName}`.trim() : null,
-        });
-      }
-      throw roomHasReservations(
-        room.number,
-        [...byId.values()].sort((a, b) => a.arrival.localeCompare(b.arrival)),
-      );
-    }
+    const toMove = await reservationsOnNights(tx, roomId, from, to);
+    if (toMove.length) throw roomHasReservations(room.number, toMove);
 
     const requestId =
       input.requestId ??
@@ -259,7 +263,8 @@ export async function returnToService(
   const prop = await loadPropertyDay(ctx, block.room.propertyId);
   const today = prop.today;
   const oldTo = formatDay(block.toDate);
-  if (oldTo <= today) throw conflict('The outage is already over', { reason: 'OUTAGE_ALREADY_OVER' });
+  if (oldTo <= today)
+    throw conflict('The outage is already over', { reason: 'OUTAGE_ALREADY_OVER' });
   const from = formatDay(block.fromDate);
   await ctx.db.$transaction(async (tx) => {
     if (from >= today) await tx.roomBlock.delete({ where: { id: blockId } });

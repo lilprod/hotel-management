@@ -21,5 +21,9 @@
   "subscription": "Subscription",
   "waitlist": "Waitlist",
   "lostFound": "Lost & found",
-  "groups": "Groups"
+  "groups": "Groups",
+  "cash": "My cash register",
+  "nightAudit": "Night audit",
+  "companies": "Companies",
+  "loyalty": "Loyalty"
 }

@@ -53,6 +53,7 @@
     "statuses": {
       "ACTIVE": "Actif",
       "INVITED": "Invité",
+      "PENDING_VERIFICATION": "E-mail à vérifier",
       "DISABLED": "Désactivé"
     },
     "empty": "Aucun utilisateur.",
@@ -131,6 +132,7 @@
     "roles": "Rôles",
     "billing": "Abonnement",
     "settings": "Paramètres",
+    "catalog": "Catalogue produits",
     "imports": "Imports",
     "accounting": "Comptabilité",
     "audit": "Audit",
@@ -209,6 +211,8 @@
     "check_out": "Check-out",
     "move": "Déplacer",
     "police_form": "Fiche de police",
+    "override_dirty": "Forcer un check-in sur chambre non prête",
+    "checkout_with_balance": "Check-out avec solde dû",
     "post": "Poster une charge",
     "pay": "Encaisser",
     "charge_room": "Mettre sur chambre",

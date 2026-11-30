@@ -1,6 +1,5 @@
 import { defineModule } from '../../core/module.js';
 import { HK_EVENTS } from './events.js';
-import { onCheckedOut } from './handlers.js';
 import { housekeepingRouter } from './routes.js';
 import { housekeepingSettings } from './settings.js';
 
@@ -34,7 +33,6 @@ export const housekeepingModule = defineModule({
   events: [
     { type: HK_EVENTS.roomStatusChanged, realtime: 'department' },
     { type: HK_EVENTS.planChanged, realtime: 'department' },
-    { type: HK_EVENTS.checkedOut, handler: onCheckedOut },
   ],
   settings: Object.values(housekeepingSettings),
 });

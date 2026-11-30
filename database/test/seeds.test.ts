@@ -7,6 +7,7 @@ import { seedId, SEED_BASE_DOMAIN } from '../seeds/common.js';
 import { LOME_SLUG } from '../seeds/demo-lome.js';
 import { KPALIME_SLUG } from '../seeds/demo-kpalime.js';
 import { JESS_SLUG } from '../seeds/demo-jess.js';
+import { utcDay } from '../seeds/demo-reservations.js';
 
 const { adminUrl, appUrl } = inject('pg');
 
@@ -29,6 +30,11 @@ let app: AppClient;
  */
 async function snapshot(db: AdminClient) {
   const inTenants = { tenantId: { in: SEEDED_TENANTS } };
+  const reservationsByStatus = await db.reservation.groupBy({
+    by: ['tenantId', 'status'],
+    where: inTenants,
+    _count: { _all: true },
+  });
   const plans = await db.plan.findMany({ where: { code: { in: [...DEFAULT_PLAN_CODES] } } });
   const planIds = plans.map((p) => p.id);
   return {
@@ -62,6 +68,14 @@ async function snapshot(db: AdminClient) {
     rates: await db.rate.count({ where: inTenants }),
     lookupValues: await db.lookupValue.count({ where: inTenants }),
     guests: await db.guest.count({ where: inTenants }),
+    guestPreferences: await db.guestPreference.count({ where: inTenants }),
+    communications: await db.communication.count({ where: inTenants }),
+    consents: await db.consent.count({ where: inTenants }),
+    loyaltyPrograms: await db.loyaltyProgram.count({ where: inTenants }),
+    loyaltyTiers: await db.loyaltyTier.count({ where: inTenants }),
+    loyaltyAccounts: await db.loyaltyAccount.count({ where: inTenants }),
+    loyaltyTransactions: await db.loyaltyTransaction.count({ where: inTenants }),
+    companies: await db.company.count({ where: inTenants }),
     products: await db.product.count({ where: inTenants }),
     outlets: await db.outlet.count({ where: inTenants }),
     menuCategories: await db.menuCategory.count({ where: inTenants }),
@@ -76,6 +90,28 @@ async function snapshot(db: AdminClient) {
     preventivePlans: await db.preventivePlan.count({ where: inTenants }),
     lostFoundItems: await db.lostFoundItem.count({ where: inTenants }),
     lostFoundEvents: await db.lostFoundEvent.count({ where: inTenants }),
+    reservations: await db.reservation.count({ where: inTenants }),
+    reservationsByStatus: reservationsByStatus
+      .map((r) => `${r.tenantId}:${r.status}=${r._count._all}`)
+      .sort(),
+    reservationRooms: await db.reservationRoom.count({ where: inTenants }),
+    reservationGuests: await db.reservationGuest.count({ where: inTenants }),
+    unitNights: await db.unitNight.count({ where: inTenants }),
+    groups: await db.group.count({ where: inTenants }),
+    waitlistEntries: await db.waitlistEntry.count({ where: inTenants }),
+    sequences: await db.sequence.count({ where: inTenants }),
+    stays: await db.stay.count({ where: inTenants }),
+    policeRecords: await db.policeRecord.count({ where: inTenants }),
+    roomBlocks: await db.roomBlock.count({ where: inTenants }),
+    hkStatuses: (
+      await db.room.groupBy({
+        by: ['tenantId', 'hkStatus'],
+        where: inTenants,
+        _count: { _all: true },
+      })
+    )
+      .map((r) => `${r.tenantId}:${r.hkStatus}=${r._count._all}`)
+      .sort(),
   };
 }
 
@@ -122,7 +158,7 @@ describe('seeds', () => {
     expect(first.roles).toBe(30); // 10 system roles x 3 tenants
     expect(first.users).toBe(3); // one owner per tenant
     expect(first.rooms).toBe(110); // 60 (2 Février) + 20 (Kpalimé) + 30 (Jess)
-    expect(first.guests).toBe(30);
+    expect(first.guests).toBe(33); // 10 demo guests + 1 detectable duplicate per tenant
 
     const lome = await admin.tenant.findUniqueOrThrow({ where: { id: LOME_ID } });
     const kpalime = await admin.tenant.findUniqueOrThrow({ where: { id: KPALIME_ID } });
@@ -181,6 +217,131 @@ describe('seeds', () => {
     expect(await admin.room.count({ where: { tenantId: KPALIME_ID } })).toBe(20);
   });
 
+  it('seeds demo reservations with the expected counts per tenant and status', async () => {
+    const countsOf = async (tenantId: string) => {
+      const rows = await admin.reservation.groupBy({
+        by: ['status'],
+        where: { tenantId },
+        _count: { _all: true },
+      });
+      return Object.fromEntries(rows.map((r) => [r.status, r._count._all]));
+    };
+    expect(await countsOf(LOME_ID)).toEqual({
+      CONFIRMED: 11,
+      PENDING: 3,
+      CHECKED_IN: 4,
+      CHECKED_OUT: 3,
+      CANCELLED: 2,
+      NO_SHOW: 1,
+    });
+    expect(await countsOf(JESS_ID)).toEqual({ CONFIRMED: 4, PENDING: 2, CHECKED_IN: 2 });
+    expect(await countsOf(KPALIME_ID)).toEqual({ CONFIRMED: 3, PENDING: 1, CHECKED_IN: 1 });
+    expect(await admin.waitlistEntry.count({ where: { tenantId: LOME_ID } })).toBe(1);
+    const group = await admin.reservation.findMany({
+      where: { tenantId: LOME_ID, groupId: { not: null } },
+      include: { reservationRooms: true },
+    });
+    expect(group).toHaveLength(1);
+    expect(group[0]?.reservationRooms).toHaveLength(3);
+  });
+
+  it('never books a unit twice and writes unit nights only for active lines', async () => {
+    const overlaps = await admin.$queryRaw<{ n: bigint }[]>`
+      SELECT COUNT(*) AS n FROM (
+        SELECT unit_id, night FROM unit_nights GROUP BY unit_id, night HAVING COUNT(*) > 1
+      ) d`;
+    expect(Number(overlaps[0]?.n)).toBe(0);
+
+    const inactive = await admin.$queryRaw<{ n: bigint }[]>`
+      SELECT COUNT(*) AS n FROM unit_nights un
+      JOIN reservation_rooms rr ON rr.id = un.reservation_room_id
+      WHERE rr.status IN ('CHECKED_OUT', 'CANCELLED', 'NO_SHOW')`;
+    expect(Number(inactive[0]?.n)).toBe(0);
+
+    const today = utcDay();
+    const inHouse = await admin.reservation.findMany({
+      where: { tenantId: LOME_ID, status: 'CHECKED_IN' },
+    });
+    expect(inHouse).toHaveLength(4);
+    for (const r of inHouse) {
+      expect(r.arrival.toISOString().slice(0, 10) <= today).toBe(true);
+      expect(today < r.departure.toISOString().slice(0, 10)).toBe(true);
+    }
+  });
+
+  it('dates the properties at the reference date and gives in-house stays their stay and police rows', async () => {
+    const today = utcDay();
+    for (const tenantId of SEEDED_TENANTS) {
+      const prop = await admin.property.findFirstOrThrow({ where: { tenantId } });
+      expect(prop.businessDate.toISOString().slice(0, 10)).toBe(today);
+      const lines = await admin.reservationRoom.findMany({
+        where: { tenantId, status: 'CHECKED_IN' },
+        include: { stay: { include: { policeRecords: true } } },
+      });
+      expect(lines.length).toBeGreaterThan(0);
+      for (const l of lines) {
+        // In house on the business date: never "late" (arrival <= date < departure).
+        expect(l.arrival.toISOString().slice(0, 10) <= today).toBe(true);
+        expect(l.departure.toISOString().slice(0, 10) > today).toBe(true);
+        expect(l.stay).not.toBeNull();
+        expect(l.stay!.policeRecords).toHaveLength(1);
+      }
+    }
+  });
+
+  it('seeds a realistic housekeeping state, rooms of in-house stays included, with blocks for out-of-order rooms', async () => {
+    for (const tenantId of SEEDED_TENANTS) {
+      const rooms = await admin.room.findMany({ where: { tenantId } });
+      const count = (st: string) => rooms.filter((r) => r.hkStatus === st).length;
+      // Not all dirty: most rooms are ready or occupied-and-clean.
+      expect(count('DIRTY')).toBeLessThan(rooms.length / 3);
+      expect(count('CLEAN') + count('INSPECTED')).toBeGreaterThan(rooms.length / 2);
+      const ooo = rooms.filter((r) => r.hkStatus === 'OUT_OF_ORDER');
+      expect(ooo.length).toBeGreaterThanOrEqual(1);
+      const blocks = await admin.roomBlock.findMany({ where: { tenantId } });
+      expect(blocks.map((b) => b.roomId).sort()).toEqual(ooo.map((r) => r.id).sort());
+      // An out-of-order room carries no stay.
+      const booked = await admin.reservationRoom.count({
+        where: {
+          roomId: { in: ooo.map((r) => r.id) },
+          status: { in: ['CHECKED_IN', 'CONFIRMED'] },
+        },
+      });
+      expect(booked).toBe(0);
+    }
+    // Rooms about to receive a guest are ready.
+    const ready = await admin.reservationRoom.findMany({
+      where: { tenantId: { in: SEEDED_TENANTS }, status: 'CONFIRMED', roomId: { not: null } },
+      include: { room: true },
+    });
+    const today = utcDay();
+    const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
+    for (const l of ready.filter((x) => x.arrival.toISOString().slice(0, 10) <= tomorrow))
+      expect(['CLEAN', 'INSPECTED']).toContain(l.room!.hkStatus);
+  });
+
+  it('advances the reservation sequence above the seeded numbers', async () => {
+    const year = Number(utcDay().slice(0, 4));
+    for (const [tenantId, slug] of [
+      [LOME_ID, LOME_SLUG],
+      [JESS_ID, JESS_SLUG],
+      [KPALIME_ID, KPALIME_SLUG],
+    ] as const) {
+      const propertyId = seedId(`property:${slug}`);
+      const reservations = await admin.reservation.findMany({
+        where: { tenantId },
+        select: { number: true },
+      });
+      const numbers = reservations.map((r) => r.number);
+      expect(new Set(numbers).size).toBe(numbers.length);
+      const max = Math.max(...numbers.map((n) => Number(n.slice(-6))));
+      const seq = await admin.sequence.findFirstOrThrow({
+        where: { scope: `${tenantId}:${propertyId}`, key: 'reservation', year },
+      });
+      expect(seq.nextValue > BigInt(max)).toBe(true);
+    }
+  });
+
   it('stores money as integer XOF amounts', async () => {
     const prices = await admin.planPrice.findMany({ where: { currency: 'XOF' } });
     expect(prices.length).toBeGreaterThanOrEqual(9);
@@ -191,11 +352,77 @@ describe('seeds', () => {
     expect(premiumYearly.amount).toBe((100_000n * 12n * 85n) / 100n);
   });
 
+  it('seeds the CRM demo data: preferences, journal, consents, two companies and one duplicate per tenant', async () => {
+    expect(first.guestPreferences).toBe(21); // 7 per tenant
+    expect(first.communications).toBe(12); // 4 per tenant
+    expect(first.consents).toBe(12); // 4 per tenant
+    expect(first.companies).toBe(6);
+    for (const tenantId of SEEDED_TENANTS) {
+      expect(await admin.company.count({ where: { tenantId } })).toBe(2);
+      const companies = await admin.company.findMany({ where: { tenantId } });
+      for (const c of companies) {
+        expect(typeof c.creditLimit).toBe('bigint');
+        expect(c.taxId).toBeTruthy();
+        expect(c.conditions).toBeTruthy();
+      }
+      // The duplicate shares the e-mail and the phone of guest 1 (detectable by the merge screen).
+      const dup = await admin.guest.findMany({
+        where: { tenantId, tags: { has: 'doublon' } },
+      });
+      expect(dup).toHaveLength(1);
+      const [d] = dup;
+      const twins = await admin.guest.findMany({
+        where: { tenantId, email: d!.email, id: { not: d!.id } },
+      });
+      expect(twins).toHaveLength(1);
+      expect(twins[0]!.phone).toBe(d!.phone);
+      expect(await admin.guest.count({ where: { tenantId, vip: true } })).toBe(1);
+    }
+    const blacklisted = await admin.guest.findMany({
+      where: { tenantId: { in: SEEDED_TENANTS }, isBlacklisted: true },
+    });
+    expect(blacklisted).toHaveLength(1);
+    expect(blacklisted[0]!.blacklistReason).toBeTruthy();
+    // Consent history of guest 2 ends with a withdrawal (marketing): latest line wins.
+    const latest = await admin.consent.findFirstOrThrow({
+      where: { tenantId: LOME_ID, guestId: seedId(`guest:${LOME_SLUG}:2`), purpose: 'MARKETING' },
+      orderBy: { at: 'desc' },
+    });
+    expect(latest.granted).toBe(false);
+  });
+
+  it('seeds loyalty only where the plan includes it: program, three tiers, members with a consistent ledger', async () => {
+    expect(first.loyaltyPrograms).toBe(2); // PREMIUM (Lomé) and MEDIUM (Jess), not STANDARD
+    expect(first.loyaltyTiers).toBe(6);
+    expect(first.loyaltyAccounts).toBe(8);
+    expect(await admin.loyaltyProgram.count({ where: { tenantId: KPALIME_ID } })).toBe(0);
+    for (const tenantId of [LOME_ID, JESS_ID]) {
+      const program = await admin.loyaltyProgram.findFirstOrThrow({
+        where: { tenantId, isActive: true },
+        include: { loyaltyTiers: { orderBy: { minPoints: 'asc' } } },
+      });
+      expect(program.loyaltyTiers.map((t) => t.code)).toEqual(['SILVER', 'GOLD', 'PLATINUM']);
+      expect(program.loyaltyTiers.filter((t) => t.vip).map((t) => t.code)).toEqual(['PLATINUM']);
+      const accounts = await admin.loyaltyAccount.findMany({
+        where: { programId: program.id },
+        include: { loyaltyTransactions: true, tier: true, guest: true },
+      });
+      for (const a of accounts) {
+        expect(a.balance).toBe(a.loyaltyTransactions.reduce((s, t) => s + t.points, 0));
+        expect(a.balance).toBeGreaterThanOrEqual(0);
+        if (a.tier?.vip) expect(a.guest.vip).toBe(true);
+      }
+      expect(accounts.map((a) => a.tier?.code ?? null).sort()).toEqual(
+        ['GOLD', 'PLATINUM', 'SILVER', null].sort(),
+      );
+    }
+  });
+
   it('lets the tenant client see only its own guests (RLS)', async () => {
     const lomeGuests = await runWithTenant(LOME_ID, () => app.guest.findMany());
     const kpalimeGuests = await runWithTenant(KPALIME_ID, () => app.guest.findMany());
-    expect(lomeGuests).toHaveLength(10);
-    expect(kpalimeGuests).toHaveLength(10);
+    expect(lomeGuests).toHaveLength(11);
+    expect(kpalimeGuests).toHaveLength(11);
     expect(lomeGuests.every((g) => g.tenantId === LOME_ID)).toBe(true);
     expect(kpalimeGuests.every((g) => g.tenantId === KPALIME_ID)).toBe(true);
 

@@ -6,11 +6,6 @@ export const HK_EVENTS = {
   roomStatusChanged: 'housekeeping.room_status_changed',
   /** The plan of the day changed (generation, assignment). */
   planChanged: 'housekeeping.plan_changed',
-  /**
-   * Emitted by the front-desk lot when guests check out (payload `{ propertyId, roomIds }`):
-   * the housekeeping module puts the rooms back to DIRTY.
-   */
-  checkedOut: 'front_desk.checked_out',
 } as const;
 
 export const HK_DEPARTMENTS = ['HOUSEKEEPING', 'FRONT_DESK'] as const;

@@ -5,11 +5,14 @@ import { useTranslation } from 'react-i18next';
 
 import { PageHeader } from '@hm/ui';
 
+import { useCan } from '../../auth/useCan';
 import { DemoDataPanel } from '../../onboarding/DemoDataPanel';
+import { LoyaltySettings } from '../loyalty/LoyaltySettings';
 
 import { api, type Items, type Property } from './api';
 import { BrandingPage } from './branding/BrandingPage';
 import { CustomFieldsPage } from './custom-fields/CustomFieldsPage';
+import { ExchangeRatesPage } from './fx/ExchangeRatesPage';
 import { ListsPage } from './lists/ListsPage';
 import { PoliciesPage } from './policies/PoliciesPage';
 import { ProductsPage } from './products/ProductsPage';
@@ -22,6 +25,10 @@ import { TaxesPage } from './taxes/TaxesPage';
 /** Lodging setup hub (OP-01…OP-08, X5, X6): one tab per resource, scoped to a property. */
 export function SettingsPage() {
   const { t } = useTranslation('settings');
+  const { t: tl } = useTranslation('loyalty');
+  const { can, has } = useCan();
+  // `?tab=loyalty` deep link (read once; the page is also rendered outside a router in tests).
+  const [initialTab] = useState(() => new URLSearchParams(window.location.search).get('tab'));
   const [propertyId, setPropertyId] = useState<string | null>(null);
   const props = useQuery({
     queryKey: ['properties'],
@@ -39,9 +46,14 @@ export function SettingsPage() {
     { key: 'taxes', label: t('tabs.taxes'), children: <TaxesPage /> },
     { key: 'policies', label: t('tabs.policies'), children: <PoliciesPage /> },
     { key: 'products', label: t('tabs.products'), children: <ProductsPage /> },
+    { key: 'exchange-rates', label: t('tabs.exchangeRates'), children: <ExchangeRatesPage /> },
     { key: 'lists', label: t('tabs.lists'), children: <ListsPage /> },
     { key: 'branding', label: t('tabs.branding'), children: <BrandingPage /> },
     { key: 'custom-fields', label: t('tabs.customFields'), children: <CustomFieldsPage /> },
+    // L9b: loyalty program (tenant-wide, feature `loyalty`).
+    ...(has('loyalty') && can('loyalty.read')
+      ? [{ key: 'loyalty', label: tl('settings.tab'), children: <LoyaltySettings /> }]
+      : []),
     { key: 'demo', label: t('tabs.demo'), children: <DemoDataPanel /> },
   ];
 
@@ -57,7 +69,13 @@ export function SettingsPage() {
         placeholder={t('property')}
         options={(props.data?.items ?? []).map((p) => ({ value: p.id, label: p.name }))}
       />
-      <Tabs items={tabs} destroyInactiveTabPane />
+      <Tabs
+        items={tabs}
+        defaultActiveKey={
+          initialTab && tabs.some((x) => x.key === initialTab) ? initialTab : undefined
+        }
+        destroyInactiveTabPane
+      />
     </PropertyContext.Provider>
   );
 }

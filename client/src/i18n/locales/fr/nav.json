@@ -21,5 +21,9 @@
   "subscription": "Abonnement",
   "waitlist": "Liste d'attente",
   "lostFound": "Objets trouvés",
-  "groups": "Groupes"
+  "groups": "Groupes",
+  "cash": "Ma caisse",
+  "nightAudit": "Audit de nuit",
+  "companies": "Sociétés",
+  "loyalty": "Fidélité"
 }

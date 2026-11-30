@@ -377,7 +377,7 @@ function ItemDrawer({ id, onClose }: { id: string; onClose: () => void }) {
               </Descriptions.Item>
               <Descriptions.Item label={t('lf.guest')}>
                 {item.guestId ? (
-                  <Link to={`/guests?id=${item.guestId}`}>{item.guestName ?? item.guestId}</Link>
+                  <Link to={`/guests/${item.guestId}`}>{item.guestName ?? item.guestId}</Link>
                 ) : (
                   '—'
                 )}
