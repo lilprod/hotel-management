@@ -18,6 +18,8 @@ export {
   createRequest,
   linkGuestRequest,
   setPartsConsumer,
+  type PartsConsumer,
+  type PartLine,
   completeWorkOrder,
   REQUEST_TRANSITIONS,
 } from './service.js';

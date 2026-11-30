@@ -4,7 +4,7 @@ import { io as connect, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRealtime, rooms, type Realtime } from '../src/realtime/socket.js';
 import { createTestEnv, mintToken, type TestEnv } from './helpers/env.js';
-import { createTenantFixture, type TenantFixture } from './helpers/fixtures.js';
+import { addUser, createTenantFixture, type TenantFixture } from './helpers/fixtures.js';
 
 let env: TestEnv;
 let http: HttpServer;
@@ -113,5 +113,52 @@ describe('Socket.io isolation', () => {
     emitOnly.emitter.emitToTenant(A.tenantId, 'ping:test', { staffOnly: true });
     await sleep(200);
     expect(got).toEqual([]);
+  });
+});
+
+describe('department rooms (t:{tid}:dept:{dept})', () => {
+  it('joins housekeeping / maintenance / HR departments server side, per tenant', async () => {
+    const { admin, config } = env.services;
+    const hkUser = await addUser(admin, A.tenantId, ['housekeeping.read']);
+    const mtUser = await addUser(admin, A.tenantId, ['maintenance.read']);
+    const noPerm = await addUser(admin, A.tenantId, ['reservations.read']);
+    const spaUser = await addUser(admin, A.tenantId, ['reservations.read']);
+    const dept = await admin.department.create({
+      data: { tenantId: A.tenantId, propertyId: A.propertyId, code: 'SPA', name: 'Spa' },
+    });
+    await admin.employee.create({
+      data: {
+        tenantId: A.tenantId,
+        userId: spaUser,
+        departmentId: dept.id,
+        firstName: 'Sp',
+        lastName: 'A',
+      },
+    });
+    const bHk = await addUser(admin, B.tenantId, ['housekeeping.read']);
+    const tok = (sub: string, tid: string) => mintToken(config, { sub, tid });
+    const sockets = {
+      hk: open(A.host, await tok(hkUser, A.tenantId)),
+      mt: open(A.host, await tok(mtUser, A.tenantId)),
+      none: open(A.host, await tok(noPerm, A.tenantId)),
+      spa: open(A.host, await tok(spaUser, A.tenantId)),
+      bHk: open(B.host, await tok(bHk, B.tenantId)),
+    };
+    await Promise.all(Object.values(sockets).map(connected));
+    const got: Record<string, string[]> = { hk: [], mt: [], none: [], spa: [], bHk: [] };
+    for (const [k, s] of Object.entries(sockets))
+      s.on('ping:dept', (d: { to: string }) => got[k]!.push(d.to));
+    const { emitter } = emitOnly;
+    emitter.emitToDepartment(A.tenantId, 'housekeeping', 'ping:dept', { to: 'A-HK' });
+    emitter.emitToDepartment(A.tenantId, 'MAINTENANCE', 'ping:dept', { to: 'A-MT' });
+    emitter.emitToDepartment(A.tenantId, 'SPA', 'ping:dept', { to: 'A-SPA' });
+    emitter.emitToDepartment(B.tenantId, 'HOUSEKEEPING', 'ping:dept', { to: 'B-HK' });
+    await sleep(300);
+    expect(got.hk).toEqual(['A-HK']);
+    expect(got.mt).toEqual(['A-MT']);
+    expect(got.spa).toEqual(['A-SPA']);
+    expect(got.none).toEqual([]);
+    expect(got.bHk).toEqual(['B-HK']);
+    expect(rooms.dept(A.tenantId, 'front_desk')).toBe(`t:${A.tenantId}:dept:FRONT_DESK`);
   });
 });
