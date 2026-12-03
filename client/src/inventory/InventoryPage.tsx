@@ -69,7 +69,7 @@ export function InventoryPage() {
   return (
     <>
       <PageHeader title={t('title')} subtitle={t('subtitle')} actions={<PropertySelect />} />
-      <Tabs items={items} destroyInactiveTabPane />
+      <Tabs items={items} destroyOnHidden />
     </>
   );
 }
