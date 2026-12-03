@@ -287,6 +287,11 @@ model Tenant {
   groupBlocks             GroupBlock[]
   ledgerAllocations       LedgerAllocation[]
 
+  therapistHours      TherapistHour[]
+  spaUnavailabilities SpaUnavailability[]
+  packageBookings     PackageBooking[]
+  packageEntitlements PackageEntitlement[]
+
   @@map("tenants")
 }
 
@@ -1072,6 +1077,10 @@ model Property {
   dailyStatsProperties  DailyStatsProperty[]
   dailyStatsDepartments DailyStatsDepartment[]
 
+  therapists          Therapist[]
+  spaUnavailabilities SpaUnavailability[]
+  packageBookings     PackageBooking[]
+
   @@index([tenantId])
   @@map("properties")
 }
@@ -1107,6 +1116,8 @@ model RoomType {
   waitlistEntries  WaitlistEntry[]
   minibarTemplates MinibarTemplate[]
   groupBlocks      GroupBlock[]
+
+  packages Package[]
 
   @@unique([tenantId, propertyId, code])
   @@index([propertyId])
@@ -1194,6 +1205,8 @@ model Tax {
   orderItems  OrderItem[]
   spaServices SpaService[]
 
+  activities Activity[]
+
   @@unique([tenantId, propertyId, code])
   @@index([propertyId])
   @@index([taxRuleId])
@@ -1222,6 +1235,8 @@ model RatePlan {
   rates                Rate[]
   companies            Company[]         @relation("CompanyRatePlan")
   reservationRooms     ReservationRoom[]
+
+  packages Package[]
 
   @@unique([tenantId, propertyId, code])
   @@index([propertyId])
@@ -1353,6 +1368,8 @@ model Guest {
   activityBookings  ActivityBooking[]
   lostFoundItems    LostFoundItem[]
 
+  packageBookings PackageBooking[]
+
   @@index([tenantId, lastName, firstName])
   @@index([tenantId, phone])
   @@index([tenantId, email])
@@ -1440,6 +1457,8 @@ model Reservation {
   tableReservations     TableReservation[]
   appointments          Appointment[]
   activityBookings      ActivityBooking[]
+
+  packageBookings PackageBooking[]
 
   @@unique([tenantId, propertyId, number])
   @@index([tenantId, bookerGuestId])
@@ -1627,6 +1646,9 @@ model Stay {
   minibarCounts     MinibarCount[]
   tableReservations TableReservation[]
 
+  appointments     Appointment[]
+  activityBookings ActivityBooking[]
+
   @@index([tenantId])
   @@index([propertyId])
   @@map("stays")
@@ -1713,6 +1735,8 @@ model Folio {
   appointments       Appointment[]
   activityBookings   ActivityBooking[]
   minibarCounts      MinibarCount[]
+
+  packageBookings PackageBooking[]
 
   @@unique([tenantId, propertyId, number])
   @@index([propertyId])
@@ -2527,6 +2551,8 @@ model Employee {
   therapist        Therapist?
   activities       Activity[]
 
+  activitySlots ActivitySlot[]
+
   @@index([tenantId])
   @@index([departmentId])
   @@map("employees")
@@ -3041,28 +3067,40 @@ model TableReservation {
 }
 
 model SpaService {
-  id               String        @id @default(uuid(7)) @db.Uuid
-  tenantId         String        @map("tenant_id") @db.Uuid
-  tenant           Tenant        @relation(fields: [tenantId], references: [id])
-  propertyId       String        @map("property_id") @db.Uuid
-  property         Property      @relation(fields: [propertyId], references: [id])
-  taxId            String?       @map("tax_id") @db.Uuid
-  tax              Tax?          @relation(fields: [taxId], references: [id])
-  recipeId         String?       @map("recipe_id") @db.Uuid
-  recipe           Recipe?       @relation(fields: [recipeId], references: [id])
-  nameI18n         Json          @map("name_i18n")
-  category         String?
-  durationMin      Int           @map("duration_min")
-  bufferMin        Int           @default(0) @map("buffer_min")
-  currency         String        @default("XOF") @db.Char(3)
-  price            BigInt
-  requiredSkill    String?       @map("required_skill")
-  roomTypeRequired String?       @map("room_type_required")
-  isActive         Boolean       @default(true) @map("is_active")
-  deletedAt        DateTime?     @map("deleted_at") @db.Timestamptz(6)
-  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
-  appointments     Appointment[]
+  id                       String        @id @default(uuid(7)) @db.Uuid
+  tenantId                 String        @map("tenant_id") @db.Uuid
+  tenant                   Tenant        @relation(fields: [tenantId], references: [id])
+  propertyId               String        @map("property_id") @db.Uuid
+  property                 Property      @relation(fields: [propertyId], references: [id])
+  taxId                    String?       @map("tax_id") @db.Uuid
+  tax                      Tax?          @relation(fields: [taxId], references: [id])
+  recipeId                 String?       @map("recipe_id") @db.Uuid
+  recipe                   Recipe?       @relation(fields: [recipeId], references: [id])
+  nameI18n                 Json          @map("name_i18n")
+  descriptionI18n          Json?         @map("description_i18n")
+  category                 String?
+  durationMin              Int           @map("duration_min")
+  bufferMin                Int           @default(0) @map("buffer_min")
+  /// Preparation before the treatment (cabin, therapist), blocked with the appointment.
+  prepMin                  Int           @default(0) @map("prep_min")
+  /// Preferred therapist gender (`F` / `M`), a soft ranking criterion.
+  preferredTherapistGender String?       @map("preferred_therapist_gender")
+  /// Allergens of the products used (EX-44 alert against the guest allergies).
+  allergens                String[]      @default([])
+  /// Known contra-indications (pregnancy, hypertension...), shown when booking.
+  contraindications        String[]      @default([])
+  /// Department of the revenue (default `SPA`).
+  departmentCode           String?       @map("department_code")
+  sort                     Int           @default(0)
+  currency                 String        @default("XOF") @db.Char(3)
+  price                    BigInt
+  requiredSkill            String?       @map("required_skill")
+  roomTypeRequired         String?       @map("room_type_required")
+  isActive                 Boolean       @default(true) @map("is_active")
+  deletedAt                DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  createdAt                DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  appointments             Appointment[]
 
   @@index([tenantId])
   @@index([propertyId])
@@ -3077,6 +3115,9 @@ model Therapist {
   tenant       Tenant        @relation(fields: [tenantId], references: [id])
   employeeId   String        @unique @map("employee_id") @db.Uuid
   employee     Employee      @relation(fields: [employeeId], references: [id])
+  propertyId   String?       @map("property_id") @db.Uuid
+  property     Property?     @relation(fields: [propertyId], references: [id])
+  color        String?
   skills       String[]
   gender       String?
   isActive     Boolean       @default(true) @map("is_active")
@@ -3084,7 +3125,12 @@ model Therapist {
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
   appointments Appointment[]
 
+  hours            TherapistHour[]
+  unavailabilities SpaUnavailability[]
+  treatmentRecords TreatmentRecord[]
+
   @@index([tenantId])
+  @@index([propertyId])
   @@map("therapists")
 }
 
@@ -3096,11 +3142,14 @@ model TreatmentRoom {
   property     Property      @relation(fields: [propertyId], references: [id])
   name         String
   capabilities String[]
+  sort         Int           @default(0)
   isActive     Boolean       @default(true) @map("is_active")
   deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz(6)
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
   appointments Appointment[]
+
+  unavailabilities SpaUnavailability[]
 
   @@index([tenantId])
   @@index([propertyId])
@@ -3108,34 +3157,59 @@ model TreatmentRoom {
 }
 
 model Appointment {
-  id              String            @id @default(uuid(7)) @db.Uuid
-  tenantId        String            @map("tenant_id") @db.Uuid
-  tenant          Tenant            @relation(fields: [tenantId], references: [id])
-  propertyId      String            @map("property_id") @db.Uuid
-  property        Property          @relation(fields: [propertyId], references: [id])
-  reservationId   String?           @map("reservation_id") @db.Uuid
-  reservation     Reservation?      @relation(fields: [reservationId], references: [id])
-  guestId         String            @map("guest_id") @db.Uuid
-  guest           Guest             @relation(fields: [guestId], references: [id])
-  spaServiceId    String            @map("spa_service_id") @db.Uuid
-  spaService      SpaService        @relation(fields: [spaServiceId], references: [id])
-  therapistId     String            @map("therapist_id") @db.Uuid
-  therapist       Therapist         @relation(fields: [therapistId], references: [id])
-  treatmentRoomId String?           @map("treatment_room_id") @db.Uuid
-  treatmentRoom   TreatmentRoom?    @relation(fields: [treatmentRoomId], references: [id])
-  folioId         String?           @map("folio_id") @db.Uuid
-  folio           Folio?            @relation(fields: [folioId], references: [id])
-  startAt         DateTime          @map("start_at") @db.Timestamptz(6)
-  endAt           DateTime          @map("end_at") @db.Timestamptz(6)
-  status          AppointmentStatus @default(BOOKED)
-  preferences     Json?
-  currency        String            @default("XOF") @db.Char(3)
-  price           BigInt?
-  notes           String?
-  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy       String?           @map("created_by") @db.Uuid
-  treatmentRecord TreatmentRecord?
+  id                   String              @id @default(uuid(7)) @db.Uuid
+  tenantId             String              @map("tenant_id") @db.Uuid
+  tenant               Tenant              @relation(fields: [tenantId], references: [id])
+  propertyId           String              @map("property_id") @db.Uuid
+  property             Property            @relation(fields: [propertyId], references: [id])
+  reservationId        String?             @map("reservation_id") @db.Uuid
+  reservation          Reservation?        @relation(fields: [reservationId], references: [id])
+  guestId              String              @map("guest_id") @db.Uuid
+  guest                Guest               @relation(fields: [guestId], references: [id])
+  spaServiceId         String              @map("spa_service_id") @db.Uuid
+  spaService           SpaService          @relation(fields: [spaServiceId], references: [id])
+  therapistId          String              @map("therapist_id") @db.Uuid
+  therapist            Therapist           @relation(fields: [therapistId], references: [id])
+  treatmentRoomId      String?             @map("treatment_room_id") @db.Uuid
+  treatmentRoom        TreatmentRoom?      @relation(fields: [treatmentRoomId], references: [id])
+  folioId              String?             @map("folio_id") @db.Uuid
+  folio                Folio?              @relation(fields: [folioId], references: [id])
+  stayId               String?             @map("stay_id") @db.Uuid
+  stay                 Stay?               @relation(fields: [stayId], references: [id])
+  packageEntitlementId String?             @map("package_entitlement_id") @db.Uuid
+  packageEntitlement   PackageEntitlement? @relation(fields: [packageEntitlementId], references: [id])
+  startAt              DateTime            @map("start_at") @db.Timestamptz(6)
+  endAt                DateTime            @map("end_at") @db.Timestamptz(6)
+  prepMin              Int                 @default(0) @map("prep_min")
+  bufferMin            Int                 @default(0) @map("buffer_min")
+  /// Busy range of the therapist and the cabin: start - prep, end + buffer (set by trigger).
+  blockStartAt         DateTime?           @map("block_start_at") @db.Timestamptz(6)
+  blockEndAt           DateTime?           @map("block_end_at") @db.Timestamptz(6)
+  status               AppointmentStatus   @default(BOOKED)
+  preferences          Json?
+  currency             String              @default("XOF") @db.Char(3)
+  price                BigInt?
+  notes                String?
+  allergyAlerts        Json?               @map("allergy_alerts")
+  /// ROOM (folio of the stay), PAID (walk-in folio), PACKAGE (covered by a package), NONE.
+  settlement           String?
+  settledAt            DateTime?           @map("settled_at") @db.Timestamptz(6)
+  businessDate         DateTime?           @map("business_date") @db.Date
+  startedAt            DateTime?           @map("started_at") @db.Timestamptz(6)
+  completedAt          DateTime?           @map("completed_at") @db.Timestamptz(6)
+  cancelledAt          DateTime?           @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy          String?             @map("cancelled_by") @db.Uuid
+  cancelReason         String?             @map("cancel_reason")
+  feeAmount            BigInt?             @map("fee_amount")
+  noShowAt             DateTime?           @map("no_show_at") @db.Timestamptz(6)
+  reminderSentAt       DateTime?           @map("reminder_sent_at") @db.Timestamptz(6)
+  reversedAt           DateTime?           @map("reversed_at") @db.Timestamptz(6)
+  reversedBy           String?             @map("reversed_by") @db.Uuid
+  reversalReason       String?             @map("reversal_reason")
+  createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy            String?             @map("created_by") @db.Uuid
+  treatmentRecord      TreatmentRecord?
 
   @@index([tenantId, guestId])
   @@index([tenantId, propertyId, startAt])
@@ -3146,6 +3220,8 @@ model Appointment {
   @@index([therapistId])
   @@index([treatmentRoomId])
   @@index([folioId])
+  @@index([stayId])
+  @@index([packageEntitlementId])
   @@map("appointments")
 }
 
@@ -3157,6 +3233,8 @@ model TreatmentRecord {
   appointment       Appointment @relation(fields: [appointmentId], references: [id])
   guestId           String      @map("guest_id") @db.Uuid
   guest             Guest       @relation(fields: [guestId], references: [id])
+  therapistId       String?     @map("therapist_id") @db.Uuid
+  therapist         Therapist?  @relation(fields: [therapistId], references: [id])
   therapistNotes    String?     @map("therapist_notes")
   contraindications String?
   createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -3165,6 +3243,7 @@ model TreatmentRecord {
 
   @@index([tenantId, guestId])
   @@index([guestId])
+  @@index([therapistId])
   @@map("treatment_records")
 }
 
@@ -3174,6 +3253,11 @@ model Package {
   tenant            Tenant             @relation(fields: [tenantId], references: [id])
   propertyId        String             @map("property_id") @db.Uuid
   property          Property           @relation(fields: [propertyId], references: [id])
+  roomTypeId        String?            @map("room_type_id") @db.Uuid
+  roomType          RoomType?          @relation(fields: [roomTypeId], references: [id])
+  ratePlanId        String?            @map("rate_plan_id") @db.Uuid
+  ratePlan          RatePlan?          @relation(fields: [ratePlanId], references: [id])
+  code              String?
   nameI18n          Json               @map("name_i18n")
   descriptionI18n   Json?              @map("description_i18n")
   currency          String             @default("XOF") @db.Char(3)
@@ -3186,8 +3270,12 @@ model Package {
   updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
   packageComponents PackageComponent[]
 
+  packageBookings PackageBooking[]
+
   @@index([tenantId])
   @@index([propertyId])
+  @@index([roomTypeId])
+  @@index([ratePlanId])
   @@map("packages")
 }
 
@@ -3201,8 +3289,11 @@ model PackageComponent {
   refId        String?              @map("ref_id") @db.Uuid
   qty          Int                  @default(1)
   revenueShare Decimal              @map("revenue_share") @db.Decimal(7, 4)
+  label        String?
   createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  entitlements PackageEntitlement[]
 
   @@index([tenantId])
   @@index([packageId])
@@ -3217,6 +3308,12 @@ model Activity {
   property        Property       @relation(fields: [propertyId], references: [id])
   guideEmployeeId String?        @map("guide_employee_id") @db.Uuid
   guideEmployee   Employee?      @relation(fields: [guideEmployeeId], references: [id])
+  taxId           String?        @map("tax_id") @db.Uuid
+  tax             Tax?           @relation(fields: [taxId], references: [id])
+  /// EXCURSION, SPORT, KIDS_CLUB, CULTURE, WELLNESS, OTHER.
+  category        String?
+  meetingPoint    String?        @map("meeting_point")
+  minAge          Int?           @map("min_age")
   nameI18n        Json           @map("name_i18n")
   descriptionI18n Json?          @map("description_i18n")
   currency        String         @default("XOF") @db.Char(3)
@@ -3232,6 +3329,7 @@ model Activity {
   @@index([tenantId])
   @@index([propertyId])
   @@index([guideEmployeeId])
+  @@index([taxId])
   @@map("activities")
 }
 
@@ -3241,46 +3339,172 @@ model ActivitySlot {
   tenant           Tenant            @relation(fields: [tenantId], references: [id])
   activityId       String            @map("activity_id") @db.Uuid
   activity         Activity          @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  guideEmployeeId  String?           @map("guide_employee_id") @db.Uuid
+  guideEmployee    Employee?         @relation(fields: [guideEmployeeId], references: [id])
   startAt          DateTime          @map("start_at") @db.Timestamptz(6)
   endAt            DateTime          @map("end_at") @db.Timestamptz(6)
   capacity         Int
   booked           Int               @default(0)
   isCancelled      Boolean           @default(false) @map("is_cancelled")
+  notes            String?
   createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
   activityBookings ActivityBooking[]
 
   @@index([activityId, startAt])
   @@index([tenantId])
+  @@index([guideEmployeeId])
   @@map("activity_slots")
 }
 
 model ActivityBooking {
-  id            String                @id @default(uuid(7)) @db.Uuid
-  tenantId      String                @map("tenant_id") @db.Uuid
-  tenant        Tenant                @relation(fields: [tenantId], references: [id])
-  slotId        String                @map("slot_id") @db.Uuid
-  slot          ActivitySlot          @relation(fields: [slotId], references: [id])
-  guestId       String                @map("guest_id") @db.Uuid
-  guest         Guest                 @relation(fields: [guestId], references: [id])
-  reservationId String?               @map("reservation_id") @db.Uuid
-  reservation   Reservation?          @relation(fields: [reservationId], references: [id])
-  folioId       String?               @map("folio_id") @db.Uuid
-  folio         Folio?                @relation(fields: [folioId], references: [id])
-  participants  Int
-  status        ActivityBookingStatus @default(BOOKED)
-  currency      String                @default("XOF") @db.Char(3)
-  amount        BigInt?
-  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy     String?               @map("created_by") @db.Uuid
+  id                   String                @id @default(uuid(7)) @db.Uuid
+  tenantId             String                @map("tenant_id") @db.Uuid
+  tenant               Tenant                @relation(fields: [tenantId], references: [id])
+  slotId               String                @map("slot_id") @db.Uuid
+  slot                 ActivitySlot          @relation(fields: [slotId], references: [id])
+  guestId              String                @map("guest_id") @db.Uuid
+  guest                Guest                 @relation(fields: [guestId], references: [id])
+  reservationId        String?               @map("reservation_id") @db.Uuid
+  reservation          Reservation?          @relation(fields: [reservationId], references: [id])
+  folioId              String?               @map("folio_id") @db.Uuid
+  folio                Folio?                @relation(fields: [folioId], references: [id])
+  stayId               String?               @map("stay_id") @db.Uuid
+  stay                 Stay?                 @relation(fields: [stayId], references: [id])
+  packageEntitlementId String?               @map("package_entitlement_id") @db.Uuid
+  packageEntitlement   PackageEntitlement?   @relation(fields: [packageEntitlementId], references: [id])
+  participants         Int
+  status               ActivityBookingStatus @default(BOOKED)
+  currency             String                @default("XOF") @db.Char(3)
+  amount               BigInt?
+  unitPrice            BigInt?               @map("unit_price")
+  participantNames     Json?                 @map("participant_names")
+  notes                String?
+  settlement           String?
+  settledAt            DateTime?             @map("settled_at") @db.Timestamptz(6)
+  businessDate         DateTime?             @map("business_date") @db.Date
+  cancelledAt          DateTime?             @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy          String?               @map("cancelled_by") @db.Uuid
+  cancelReason         String?               @map("cancel_reason")
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy            String?               @map("created_by") @db.Uuid
 
   @@index([tenantId, guestId])
   @@index([slotId])
   @@index([guestId])
   @@index([reservationId])
   @@index([folioId])
+  @@index([stayId])
+  @@index([packageEntitlementId])
   @@map("activity_bookings")
+}
+
+model TherapistHour {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  tenant      Tenant    @relation(fields: [tenantId], references: [id])
+  therapistId String    @map("therapist_id") @db.Uuid
+  therapist   Therapist @relation(fields: [therapistId], references: [id], onDelete: Cascade)
+  /// 0 = Sunday ... 6 = Saturday (property local time).
+  weekday     Int       @db.SmallInt
+  /// Minutes after local midnight, end exclusive.
+  startMin    Int       @map("start_min")
+  endMin      Int       @map("end_min")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([tenantId])
+  @@index([therapistId])
+  @@map("therapist_hours")
+}
+
+model SpaUnavailability {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  tenantId        String         @map("tenant_id") @db.Uuid
+  tenant          Tenant         @relation(fields: [tenantId], references: [id])
+  propertyId      String         @map("property_id") @db.Uuid
+  property        Property       @relation(fields: [propertyId], references: [id])
+  therapistId     String?        @map("therapist_id") @db.Uuid
+  therapist       Therapist?     @relation(fields: [therapistId], references: [id], onDelete: Cascade)
+  treatmentRoomId String?        @map("treatment_room_id") @db.Uuid
+  treatmentRoom   TreatmentRoom? @relation(fields: [treatmentRoomId], references: [id], onDelete: Cascade)
+  /// ABSENCE (therapist), MAINTENANCE (cabin), CLOSURE (whole spa when both ids are null).
+  kind            String
+  startAt         DateTime       @map("start_at") @db.Timestamptz(6)
+  endAt           DateTime       @map("end_at") @db.Timestamptz(6)
+  reason          String?
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy       String?        @map("created_by") @db.Uuid
+
+  @@index([tenantId, propertyId, startAt])
+  @@index([propertyId])
+  @@index([therapistId])
+  @@index([treatmentRoomId])
+  @@map("spa_unavailabilities")
+}
+
+model PackageBooking {
+  id            String               @id @default(uuid(7)) @db.Uuid
+  tenantId      String               @map("tenant_id") @db.Uuid
+  tenant        Tenant               @relation(fields: [tenantId], references: [id])
+  propertyId    String               @map("property_id") @db.Uuid
+  property      Property             @relation(fields: [propertyId], references: [id])
+  packageId     String               @map("package_id") @db.Uuid
+  package       Package              @relation(fields: [packageId], references: [id])
+  reservationId String?              @map("reservation_id") @db.Uuid
+  reservation   Reservation?         @relation(fields: [reservationId], references: [id])
+  guestId       String               @map("guest_id") @db.Uuid
+  guest         Guest                @relation(fields: [guestId], references: [id])
+  folioId       String?              @map("folio_id") @db.Uuid
+  folio         Folio?               @relation(fields: [folioId], references: [id])
+  /// BOOKED or CANCELLED.
+  status        String               @default("BOOKED")
+  arrival       DateTime             @db.Date
+  departure     DateTime             @db.Date
+  currency      String               @default("XOF") @db.Char(3)
+  price         BigInt
+  /// Revenue split per component and department (amounts, integers).
+  breakdown     Json
+  cancelledAt   DateTime?            @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason  String?              @map("cancel_reason")
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy     String?              @map("created_by") @db.Uuid
+  entitlements  PackageEntitlement[]
+
+  @@index([tenantId, guestId])
+  @@index([propertyId])
+  @@index([packageId])
+  @@index([reservationId])
+  @@index([guestId])
+  @@index([folioId])
+  @@map("package_bookings")
+}
+
+model PackageEntitlement {
+  id               String               @id @default(uuid(7)) @db.Uuid
+  tenantId         String               @map("tenant_id") @db.Uuid
+  tenant           Tenant               @relation(fields: [tenantId], references: [id])
+  packageBookingId String               @map("package_booking_id") @db.Uuid
+  packageBooking   PackageBooking       @relation(fields: [packageBookingId], references: [id], onDelete: Cascade)
+  componentId      String               @map("component_id") @db.Uuid
+  component        PackageComponent     @relation(fields: [componentId], references: [id])
+  type             PackageComponentType
+  refId            String?              @map("ref_id") @db.Uuid
+  qty              Int
+  used             Int                  @default(0)
+  currency         String               @default("XOF") @db.Char(3)
+  /// Share of the package price carried by this component (integer).
+  amount           BigInt
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  appointments     Appointment[]
+  activityBookings ActivityBooking[]
+
+  @@index([tenantId])
+  @@index([packageBookingId])
+  @@index([componentId])
+  @@map("package_entitlements")
 }
 
 model InventoryItem {
