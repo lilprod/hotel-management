@@ -94,6 +94,11 @@ async function snapshot(db: AdminClient) {
     treatmentRooms: await db.treatmentRoom.count({ where: inTenants }),
     activities: await db.activity.count({ where: inTenants }),
     activitySlots: await db.activitySlot.count({ where: inTenants }),
+    therapists: await db.therapist.count({ where: inTenants }),
+    therapistHours: await db.therapistHour.count({ where: inTenants }),
+    appointments: await db.appointment.count({ where: inTenants }),
+    packages: await db.package.count({ where: inTenants }),
+    packageComponents: await db.packageComponent.count({ where: inTenants }),
     assets: await db.asset.count({ where: inTenants }),
     maintenanceRequests: await db.maintenanceRequest.count({ where: inTenants }),
     workOrders: await db.workOrder.count({ where: inTenants }),
@@ -443,9 +448,14 @@ describe('seeds', () => {
     expect(await admin.inventoryItem.count({ where: { tenantId: KPALIME_ID } })).toBe(0);
     for (const tenantId of [LOME_ID, JESS_ID]) {
       const kinds = await admin.warehouse.findMany({ where: { tenantId }, select: { kind: true } });
-      expect(kinds.map((k) => k.kind).sort()).toEqual(
-        ['BAR', 'HOUSEKEEPING', 'KITCHEN', 'MAINTENANCE', 'MINIBAR', 'STORE'],
-      );
+      expect(kinds.map((k) => k.kind).sort()).toEqual([
+        'BAR',
+        'HOUSEKEEPING',
+        'KITCHEN',
+        'MAINTENANCE',
+        'MINIBAR',
+        'STORE',
+      ]);
       // Every level equals the sum of its movements, and every cost is an integer (bigint).
       const levels = await admin.stockLevel.findMany({ where: { tenantId } });
       for (const l of levels) {
@@ -471,7 +481,9 @@ describe('seeds', () => {
       expect(po.number).toMatch(/^BC-\d{4}-00001$/);
       expect(po.total).toBe(po.purchaseOrderLines.reduce((s, l) => s + l.amount, 0n));
       // The gap-free sequence continues after the seeded order.
-      const seq = await admin.sequence.findFirstOrThrow({ where: { tenantId, key: 'purchase_order' } });
+      const seq = await admin.sequence.findFirstOrThrow({
+        where: { tenantId, key: 'purchase_order' },
+      });
       expect(seq.nextValue).toBe(2n);
     }
   });
@@ -500,6 +512,63 @@ describe('seeds', () => {
       expect(accounts.map((a) => a.tier?.code ?? null).sort()).toEqual(
         ['GOLD', 'PLATINUM', 'SILVER', null].sort(),
       );
+    }
+  });
+
+  it('seeds spa and activities only where the plan includes them: treatments, therapists, appointments, package', async () => {
+    // PREMIUM (Lomé) and MEDIUM (Jess), not STANDARD (Kpalimé)
+    expect(first.therapists).toBe(6);
+    expect(first.packages).toBe(2);
+    expect(first.packageComponents).toBe(4);
+    expect(first.appointments).toBe(8);
+    for (const tenantId of [KPALIME_ID])
+      for (const n of [
+        await admin.therapist.count({ where: { tenantId } }),
+        await admin.appointment.count({ where: { tenantId } }),
+        await admin.package.count({ where: { tenantId } }),
+        await admin.spaService.count({ where: { tenantId } }),
+      ])
+        expect(n).toBe(0);
+    for (const tenantId of [LOME_ID, JESS_ID]) {
+      const services = await admin.spaService.findMany({
+        where: { tenantId },
+        select: { nameI18n: true, price: true },
+      });
+      const names = services.map((s) => (s.nameI18n as { fr: string }).fr).join(' | ');
+      expect(names).toContain('karité');
+      expect(names).toContain('Hammam');
+      for (const s of services) expect(typeof s.price).toBe('bigint');
+      expect(await admin.treatmentRoom.count({ where: { tenantId } })).toBeGreaterThanOrEqual(2);
+      const hammamRooms = await admin.treatmentRoom.count({
+        where: { tenantId, capabilities: { has: 'HAMMAM' } },
+      });
+      expect(hammamRooms).toBeGreaterThan(0);
+      const therapists = await admin.therapist.findMany({
+        where: { tenantId },
+        include: { hours: true },
+      });
+      expect(therapists).toHaveLength(3);
+      for (const t of therapists) expect(t.hours.length).toBeGreaterThanOrEqual(5);
+      // The busy range of each appointment includes preparation and cleaning (DB trigger).
+      const appts = await admin.appointment.findMany({ where: { tenantId } });
+      for (const a of appts) {
+        expect(a.blockStartAt!.getTime()).toBe(a.startAt.getTime() - a.prepMin * 60_000);
+        expect(a.blockEndAt!.getTime()).toBe(a.endAt.getTime() + a.bufferMin * 60_000);
+      }
+      const pkg = await admin.package.findFirstOrThrow({
+        where: { tenantId, code: 'ESCAPADE' },
+        include: { packageComponents: true },
+      });
+      expect((pkg.nameI18n as { fr: string }).fr).toBe('Escapade bien-être');
+      expect(pkg.packageComponents.reduce((s, c) => s + Number(c.revenueShare), 0)).toBeCloseTo(1);
+      expect(pkg.packageComponents.find((c) => c.type === 'ROOM_NIGHT')?.qty).toBe(2);
+      const acts = await admin.activity.findMany({
+        where: { tenantId },
+        include: { activitySlots: true },
+      });
+      const actNames = acts.map((a) => (a.nameI18n as { fr: string }).fr).join(' | ');
+      for (const word of ['Womé', 'Akodésséwa', 'lac Togo']) expect(actNames).toContain(word);
+      for (const a of acts) expect(a.activitySlots.length).toBeGreaterThan(0);
     }
   });
 

@@ -412,7 +412,7 @@ export async function seedDemoLome(
   }
   const treatmentRooms = [
     { key: 'baobab', name: 'Cabine Baobab (fictive)', capabilities: ['MASSAGE'] },
-    { key: 'lagune', name: 'Cabine Lagune (fictive)', capabilities: ['MASSAGE', 'FACIAL'] },
+    { key: 'lagune', name: 'Cabine Lagune (fictive)', capabilities: ['MASSAGE', 'FACIAL', 'HAMMAM'] },
   ];
   for (const room of treatmentRooms) {
     const id = seedId(`treatment-room:${slug}:${room.key}`);
