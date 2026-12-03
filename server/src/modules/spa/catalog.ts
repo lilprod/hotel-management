@@ -59,9 +59,13 @@ export const toService = (s: ServiceRow) => ({
   isActive: s.isActive,
 });
 
-async function checkRefs(ctx: Ctx, propertyId: string, taxId?: string | null, recipeId?: string | null) {
-  if (taxId)
-    must(await ctx.db.tax.findFirst({ where: { id: taxId, deletedAt: null } }), 'Tax');
+async function checkRefs(
+  ctx: Ctx,
+  propertyId: string,
+  taxId?: string | null,
+  recipeId?: string | null,
+) {
+  if (taxId) must(await ctx.db.tax.findFirst({ where: { id: taxId, deletedAt: null } }), 'Tax');
   if (recipeId) {
     const r = must(await ctx.db.recipe.findFirst({ where: { id: recipeId } }), 'Recipe');
     if (r.kind !== 'SPA_SERVICE')
@@ -113,7 +117,12 @@ export async function createService(ctx: Ctx, input: Body<typeof serviceBody>) {
     await publishSpaEvent(tx, SPA_EVENTS.planningChanged, row.propertyId, { serviceId: row.id });
     return row;
   }, TX_OPTS);
-  await ctx.audit({ action: 'spa.service.create', entity: 'spa_service', entityId: s.id, after: toService(s) });
+  await ctx.audit({
+    action: 'spa.service.create',
+    entity: 'spa_service',
+    entityId: s.id,
+    after: toService(s),
+  });
   return toService(s);
 }
 
@@ -153,7 +162,10 @@ export async function updateService(ctx: Ctx, id: string, input: Body<typeof ser
 /** Retires a treatment (kept for the history of its appointments). */
 export async function deleteService(ctx: Ctx, id: string) {
   await loadServiceRow(ctx, id);
-  await ctx.db.spaService.update({ where: { id }, data: { deletedAt: new Date(), isActive: false } });
+  await ctx.db.spaService.update({
+    where: { id },
+    data: { deletedAt: new Date(), isActive: false },
+  });
   await ctx.audit({ action: 'spa.service.delete', entity: 'spa_service', entityId: id });
   return { id, deleted: true };
 }
@@ -236,10 +248,17 @@ export async function createTherapist(ctx: Ctx, input: Body<typeof therapistBody
       },
       include: therapistInclude,
     });
-    await publishSpaEvent(tx, SPA_EVENTS.planningChanged, input.propertyId, { therapistId: row.id });
+    await publishSpaEvent(tx, SPA_EVENTS.planningChanged, input.propertyId, {
+      therapistId: row.id,
+    });
     return row;
   }, TX_OPTS);
-  await ctx.audit({ action: 'spa.therapist.create', entity: 'therapist', entityId: t.id, after: toTherapist(t) });
+  await ctx.audit({
+    action: 'spa.therapist.create',
+    entity: 'therapist',
+    entityId: t.id,
+    after: toTherapist(t),
+  });
   return toTherapist(t);
 }
 
@@ -351,7 +370,12 @@ export async function createRoom(ctx: Ctx, input: Body<typeof roomBody>) {
     await publishSpaEvent(tx, SPA_EVENTS.planningChanged, row.propertyId, { roomId: row.id });
     return row;
   }, TX_OPTS);
-  await ctx.audit({ action: 'spa.room.create', entity: 'treatment_room', entityId: r.id, after: toRoom(r) });
+  await ctx.audit({
+    action: 'spa.room.create',
+    entity: 'treatment_room',
+    entityId: r.id,
+    after: toRoom(r),
+  });
   return toRoom(r);
 }
 
@@ -423,7 +447,9 @@ export async function createUnavailability(ctx: Ctx, input: Body<typeof unavaila
         createdBy: ctx.actorId,
       },
     });
-    await publishSpaEvent(tx, SPA_EVENTS.planningChanged, input.propertyId, { unavailabilityId: row.id });
+    await publishSpaEvent(tx, SPA_EVENTS.planningChanged, input.propertyId, {
+      unavailabilityId: row.id,
+    });
     return row;
   }, TX_OPTS);
   const affected = await ctx.db.appointment.findMany({
@@ -453,7 +479,12 @@ export async function deleteUnavailability(ctx: Ctx, id: string) {
   const u = must(await ctx.db.spaUnavailability.findFirst({ where: { id } }), 'Unavailability');
   assertPropertyAccess(ctx, u.propertyId);
   await ctx.db.spaUnavailability.delete({ where: { id } });
-  await ctx.audit({ action: 'spa.unavailability.delete', entity: 'spa_unavailability', entityId: id, before: toUnavailability(u) });
+  await ctx.audit({
+    action: 'spa.unavailability.delete',
+    entity: 'spa_unavailability',
+    entityId: id,
+    before: toUnavailability(u),
+  });
   return { id, deleted: true };
 }
 

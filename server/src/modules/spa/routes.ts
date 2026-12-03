@@ -114,7 +114,8 @@ export const spaRouter = createModuleRouter()
     summary: 'Edit a treatment',
     middleware: [catalog, feature],
     request: { params: idParams, body: serviceUpdate },
-    handler: (req) => withRCtx(req, (ctx) => updateService(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => updateService(ctx, req.valid.params.id, req.valid.body)),
   })
   .route({
     method: 'delete',
@@ -151,7 +152,8 @@ export const spaRouter = createModuleRouter()
     summary: 'Edit a therapist',
     middleware: [catalog, feature],
     request: { params: idParams, body: therapistUpdate },
-    handler: (req) => withRCtx(req, (ctx) => updateTherapist(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => updateTherapist(ctx, req.valid.params.id, req.valid.body)),
   })
   .route({
     method: 'put',
@@ -223,7 +225,8 @@ export const spaRouter = createModuleRouter()
     method: 'get',
     path: '/availability',
     tags,
-    summary: 'Free slots of a treatment on a day (therapist and room both free, preparation included)',
+    summary:
+      'Free slots of a treatment on a day (therapist and room both free, preparation included)',
     middleware: [read, feature],
     request: { query: availabilityQuery },
     handler: (req) => withRCtx(req, (ctx) => availability(ctx, req.valid.query)),
@@ -236,7 +239,9 @@ export const spaRouter = createModuleRouter()
     middleware: [read, feature],
     request: { query: alertsQuery },
     handler: (req) =>
-      withRCtx(req, (ctx) => previewAlerts(ctx, req.valid.query.guestId, req.valid.query.serviceId)),
+      withRCtx(req, (ctx) =>
+        previewAlerts(ctx, req.valid.query.guestId, req.valid.query.serviceId),
+      ),
   })
   .route({
     method: 'get',
@@ -282,7 +287,8 @@ export const spaRouter = createModuleRouter()
     summary: 'Move an appointment (time, therapist, room), checked by the engine',
     middleware: [manage, feature],
     request: { params: idParams, body: moveBody },
-    handler: (req) => withRCtx(req, (ctx) => moveAppointment(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => moveAppointment(ctx, req.valid.params.id, req.valid.body)),
   })
   .route({
     method: 'post',
@@ -300,7 +306,8 @@ export const spaRouter = createModuleRouter()
     summary: 'Cancel an appointment (late-cancellation fee per policy)',
     middleware: [manage, feature],
     request: { params: idParams, body: cancelBody },
-    handler: (req) => withRCtx(req, (ctx) => cancelAppointment(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => cancelAppointment(ctx, req.valid.params.id, req.valid.body)),
   })
   .route({
     method: 'post',
@@ -318,7 +325,8 @@ export const spaRouter = createModuleRouter()
     summary: 'Charge the treatment to the room (idempotent, folio.charge_room)',
     middleware: [manage, feature],
     request: { params: idParams, body: roomChargeBody },
-    handler: (req) => withRCtx(req, (ctx) => chargeAppointment(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => chargeAppointment(ctx, req.valid.params.id, req.valid.body)),
   })
   .route({
     method: 'post',
@@ -327,7 +335,8 @@ export const spaRouter = createModuleRouter()
     summary: 'Immediate payment (idempotent, pos.pay)',
     middleware: [manage, feature],
     request: { params: idParams, body: payBody },
-    handler: (req) => withRCtx(req, (ctx) => payAppointment(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => payAppointment(ctx, req.valid.params.id, req.valid.body)),
   })
   .route({
     method: 'post',
@@ -336,7 +345,8 @@ export const spaRouter = createModuleRouter()
     summary: 'Reverse a settled appointment (counter-entries, folio.reverse)',
     middleware: [manage, feature],
     request: { params: idParams, body: reverseBody },
-    handler: (req) => withRCtx(req, (ctx) => reverseAppointment(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => reverseAppointment(ctx, req.valid.params.id, req.valid.body)),
   })
   // ── treatment records (sensitive) ──
   .route({
@@ -384,7 +394,8 @@ export const spaRouter = createModuleRouter()
     summary: 'Edit a package (components frozen once sold)',
     middleware: [packagesManage, feature],
     request: { params: idParams, body: packageUpdate },
-    handler: (req) => withRCtx(req, (ctx) => updatePackage(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => updatePackage(ctx, req.valid.params.id, req.valid.body)),
   })
   .route({
     method: 'post',

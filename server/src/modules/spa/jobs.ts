@@ -60,7 +60,8 @@ export async function sendSpaReminders(ctx: Ctx, at: Date = now()) {
               service: i18nName(a.spaService.nameI18n),
               date: localDayOf(a.startAt, p.timezone),
               time: localStamp(a.startAt, p.timezone).slice(11, 16),
-              therapist: `${a.therapist.employee.firstName} ${a.therapist.employee.lastName}`.trim(),
+              therapist:
+                `${a.therapist.employee.firstName} ${a.therapist.employee.lastName}`.trim(),
               durationMin: a.spaService.durationMin,
             },
           },

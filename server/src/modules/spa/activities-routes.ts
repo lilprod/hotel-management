@@ -115,7 +115,8 @@ export const activitiesRouter = createModuleRouter()
     summary: 'Cancel a booking (places released, settlement reversed)',
     middleware: [book, feature],
     request: { params: idParams, body: bookingCancelBody },
-    handler: (req) => withRCtx(req, (ctx) => cancelBooking(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => cancelBooking(ctx, req.valid.params.id, req.valid.body)),
   })
   .route({
     method: 'post',
@@ -134,7 +135,8 @@ export const activitiesRouter = createModuleRouter()
     summary: 'Charge the booking to the room (idempotent)',
     middleware: [book, feature],
     request: { params: idParams, body: roomChargeBody },
-    handler: (req) => withRCtx(req, (ctx) => chargeBooking(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => chargeBooking(ctx, req.valid.params.id, req.valid.body)),
   })
   .route({
     method: 'post',
@@ -161,7 +163,8 @@ export const activitiesRouter = createModuleRouter()
     summary: 'Edit an activity',
     middleware: [manage, feature],
     request: { params: idParams, body: activityUpdate },
-    handler: (req) => withRCtx(req, (ctx) => updateActivity(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => updateActivity(ctx, req.valid.params.id, req.valid.body)),
   })
   .route({
     method: 'post',

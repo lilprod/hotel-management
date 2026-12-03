@@ -188,14 +188,19 @@ export async function consumeParts(
  */
 export const spaStock: SpaStockHook = async (ctx, tx, a) => {
   if (!(await hasInventory(ctx))) return;
-  const service = await tx.spaService.findFirst({ where: { id: a.serviceId }, select: { recipeId: true } });
+  const service = await tx.spaService.findFirst({
+    where: { id: a.serviceId },
+    select: { recipeId: true },
+  });
   if (!service?.recipeId) return;
   const wh = await tx.warehouse.findFirst({
     where: { propertyId: a.propertyId, kind: 'SPA', isActive: true, deletedAt: null },
     orderBy: { createdAt: 'asc' },
   });
   if (!wh) return;
-  const done = await tx.stockMovement.count({ where: { sourceType: SRC.spaAppointment, sourceId: a.id } });
+  const done = await tx.stockMovement.count({
+    where: { sourceType: SRC.spaAppointment, sourceId: a.id },
+  });
   if (done) return;
   const r = await tx.recipe.findFirst({
     where: { id: service.recipeId },

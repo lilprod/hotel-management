@@ -7,11 +7,26 @@ import {
   lockAppointment,
   type AppointmentRow,
 } from './appointments.js';
-import { departmentTaxes, i18nName, requirePermission, SPA_DEPT, SRC, TX_OPTS, type Ctx, type Tx } from './common.js';
+import {
+  departmentTaxes,
+  i18nName,
+  requirePermission,
+  SPA_DEPT,
+  SRC,
+  TX_OPTS,
+  type Ctx,
+  type Tx,
+} from './common.js';
 import { now } from './clock.js';
 import { publishSpaEvent, SPA_EVENTS } from './events.js';
 import type { payBody, reverseBody, roomChargeBody } from './schemas.js';
-import { chargeToRoom, payNow, reversePostings, type ChargeLine, type SettleOps } from './settle.js';
+import {
+  chargeToRoom,
+  payNow,
+  reversePostings,
+  type ChargeLine,
+  type SettleOps,
+} from './settle.js';
 
 /** What is due for an appointment: the treatment once completed, the fee once cancelled / no-show. */
 async function linesOf(tx: Tx, a: AppointmentRow): Promise<ChargeLine[]> {
@@ -22,13 +37,36 @@ async function linesOf(tx: Tx, a: AppointmentRow): Promise<ChargeLine[]> {
   if (a.status === 'COMPLETED') {
     if (a.packageEntitlementId || !a.price)
       throw conflict('Nothing to settle: the treatment is covered', { reason: 'NOTHING_DUE' });
-    return [{ type: 'SPA', label: `Spa — ${name}`, departmentCode: dept, qty: 1, gross: a.price, taxes, sourceType: SRC.appointment }];
+    return [
+      {
+        type: 'SPA',
+        label: `Spa — ${name}`,
+        departmentCode: dept,
+        qty: 1,
+        gross: a.price,
+        taxes,
+        sourceType: SRC.appointment,
+      },
+    ];
   }
   if ((a.status === 'CANCELLED' || a.status === 'NO_SHOW') && a.feeAmount && a.feeAmount > 0n) {
     const what = a.status === 'NO_SHOW' ? 'Non-présentation' : 'Annulation tardive';
-    return [{ type: 'PENALTY', label: `Spa — ${what} : ${name}`, departmentCode: dept, qty: 1, gross: a.feeAmount, taxes, sourceType: SRC.spaFee }];
+    return [
+      {
+        type: 'PENALTY',
+        label: `Spa — ${what} : ${name}`,
+        departmentCode: dept,
+        qty: 1,
+        gross: a.feeAmount,
+        taxes,
+        sourceType: SRC.spaFee,
+      },
+    ];
   }
-  throw conflict('The appointment cannot be settled yet: complete it first', { reason: 'NOT_SETTLEABLE', status: a.status });
+  throw conflict('The appointment cannot be settled yet: complete it first', {
+    reason: 'NOT_SETTLEABLE',
+    status: a.status,
+  });
 }
 
 function opsFor(ctx: Ctx, id: string): SettleOps {
@@ -64,15 +102,26 @@ function opsFor(ctx: Ctx, id: string): SettleOps {
       });
     },
     changed: (tx) =>
-      publishSpaEvent(tx, SPA_EVENTS.appointmentChanged, row!.propertyId, { appointmentId: id, action: 'settled' }),
+      publishSpaEvent(tx, SPA_EVENTS.appointmentChanged, row!.propertyId, {
+        appointmentId: id,
+        action: 'settled',
+      }),
   };
 }
 
 /** Charge the treatment (or the fee) to the room of the in-house guest (idempotent). */
-export async function chargeAppointment(ctx: Ctx, id: string, input: z.infer<typeof roomChargeBody>) {
+export async function chargeAppointment(
+  ctx: Ctx,
+  id: string,
+  input: z.infer<typeof roomChargeBody>,
+) {
   await loadAppointment(ctx, id);
   const r = await chargeToRoom(ctx, opsFor(ctx, id), input.stayId);
-  return { appointment: await getAppointment(ctx, id), folioId: r.folioId, alreadyCharged: r.alreadySettled };
+  return {
+    appointment: await getAppointment(ctx, id),
+    folioId: r.folioId,
+    alreadyCharged: r.alreadySettled,
+  };
 }
 
 /** Immediate payment through the cashier (all modes, loyalty points included). */
@@ -92,15 +141,27 @@ export async function reverseAppointment(ctx: Ctx, id: string, input: z.infer<ty
   if (!a.settledAt || !a.folioId || a.settlement === 'PACKAGE' || a.settlement === 'NONE')
     throw conflict('Nothing was posted for this appointment', { reason: 'NOTHING_TO_REVERSE' });
   if (a.reversedAt) return getAppointment(ctx, id);
-  const out = await reversePostings(ctx, a.folioId, a.id, [SRC.appointment, SRC.spaFee], input.reason);
+  const out = await reversePostings(
+    ctx,
+    a.folioId,
+    a.id,
+    [SRC.appointment, SRC.spaFee],
+    input.reason,
+  );
   await ctx.db.$transaction(async (tx) => {
-    const cur = await tx.appointment.findFirstOrThrow({ where: { id }, include: appointmentInclude });
+    const cur = await tx.appointment.findFirstOrThrow({
+      where: { id },
+      include: appointmentInclude,
+    });
     if (cur.reversedAt) return;
     await tx.appointment.update({
       where: { id },
       data: { reversedAt: now(), reversedBy: ctx.actorId, reversalReason: input.reason },
     });
-    await publishSpaEvent(tx, SPA_EVENTS.appointmentChanged, cur.propertyId, { appointmentId: id, action: 'reversed' });
+    await publishSpaEvent(tx, SPA_EVENTS.appointmentChanged, cur.propertyId, {
+      appointmentId: id,
+      action: 'reversed',
+    });
   }, TX_OPTS);
   await ctx.audit({
     action: 'spa.appointment.reverse',

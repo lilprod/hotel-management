@@ -3,7 +3,14 @@ import { allergyConflicts, ALLERGEN_LABELS, type Allergen } from '@hm/shared';
 import type { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
 import { loadAlerts, asTx } from '../guests/alerts.js';
-import { assertPropertyAccess, conflict, invalid, must, num, parseDay } from '../property/common.js';
+import {
+  assertPropertyAccess,
+  conflict,
+  invalid,
+  must,
+  num,
+  parseDay,
+} from '../property/common.js';
 import { activeStay } from '../restaurant/orders.js';
 import { now, settingAt } from './clock.js';
 import {
@@ -21,7 +28,14 @@ import {
   type TherapistRow,
   type Tx,
 } from './common.js';
-import { checkSlot, findSlots, type EngineRoom, type EngineService, type EngineTherapist, type Interval } from './engine.js';
+import {
+  checkSlot,
+  findSlots,
+  type EngineRoom,
+  type EngineService,
+  type EngineTherapist,
+  type Interval,
+} from './engine.js';
 import { publishSpaEvent, SPA_EVENTS } from './events.js';
 import type {
   appointmentBody,
@@ -41,10 +55,14 @@ import { consumeEntitlement, releaseEntitlement } from './entitlements.js';
 type Body<T extends z.ZodType> = z.infer<T>;
 
 export const appointmentInclude = {
-  spaService: { select: { id: true, nameI18n: true, durationMin: true, departmentCode: true, taxId: true } },
+  spaService: {
+    select: { id: true, nameI18n: true, durationMin: true, departmentCode: true, taxId: true },
+  },
   therapist: { include: { employee: { select: { firstName: true, lastName: true } } } },
   treatmentRoom: { select: { id: true, name: true } },
-  guest: { select: { id: true, firstName: true, lastName: true, phone: true, email: true, vip: true } },
+  guest: {
+    select: { id: true, firstName: true, lastName: true, phone: true, email: true, vip: true },
+  },
   treatmentRecord: { select: { id: true } },
 } as const satisfies Prisma.AppointmentInclude;
 export type AppointmentRow = Prisma.AppointmentGetPayload<{ include: typeof appointmentInclude }>;
@@ -222,8 +240,14 @@ const dayWindow = (day: string, tz: string): Interval => {
 export async function availability(ctx: Ctx, q: Body<typeof availabilityQuery>) {
   const p = await loadProperty(ctx, q.propertyId);
   const s = await loadServiceRow(ctx, q.serviceId, { active: true });
-  if (s.propertyId !== p.id) throw invalid('serviceId', 'The treatment belongs to another property');
-  const res = await loadResources(ctx.db, p.id, dayWindow(q.date, p.timezone), q.excludeAppointmentId);
+  if (s.propertyId !== p.id)
+    throw invalid('serviceId', 'The treatment belongs to another property');
+  const res = await loadResources(
+    ctx.db,
+    p.id,
+    dayWindow(q.date, p.timezone),
+    q.excludeAppointmentId,
+  );
   const step = await settingAt(ctx, spaSettings.slotStepMin, p.id);
   const slots = findSlots(engineService(s), res.therapists, res.rooms, {
     day: q.date,
@@ -252,8 +276,7 @@ export async function availability(ctx: Ctx, q: Body<typeof availabilityQuery>) 
 
 // ───────────────────────────── alerts (EX-44) ─────────────────────────────
 
-const norm = (s: string) =>
-  s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 
 export interface SpaAlert {
   kind: 'ALLERGY' | 'CONTRAINDICATION' | 'RECORDED_CONTRAINDICATION' | 'BLACKLIST';
@@ -268,10 +291,18 @@ export interface SpaAlert {
 }
 
 /** Guest allergies vs the products of the treatment: allergen codes and free words. */
-export function allergyAlertsFor(guestAllergies: readonly string[], serviceAllergens: readonly string[]) {
+export function allergyAlertsFor(
+  guestAllergies: readonly string[],
+  serviceAllergens: readonly string[],
+) {
   const out: SpaAlert[] = [];
   for (const c of allergyConflicts(guestAllergies, serviceAllergens))
-    out.push({ kind: 'ALLERGY', item: c.allergen, label: ALLERGEN_LABELS[c.allergen as Allergen].fr, allergy: c.allergy });
+    out.push({
+      kind: 'ALLERGY',
+      item: c.allergen,
+      label: ALLERGEN_LABELS[c.allergen as Allergen].fr,
+      allergy: c.allergy,
+    });
   for (const a of serviceAllergens) {
     if (out.some((o) => o.item === a)) continue;
     const word = norm(a.replace(/_/g, ' '));
@@ -284,12 +315,17 @@ export function allergyAlertsFor(guestAllergies: readonly string[], serviceAller
   return out;
 }
 
-async function alertsFor(ctx: Ctx, guestId: string, service: { allergens: string[]; contraindications: string[] }) {
+async function alertsFor(
+  ctx: Ctx,
+  guestId: string,
+  service: { allergens: string[]; contraindications: string[] },
+) {
   const info = (await loadAlerts(asTx(ctx.db), [guestId])).get(guestId);
   const out: SpaAlert[] = [];
   if (info?.blacklisted) out.push({ kind: 'BLACKLIST', detail: info.blacklistReason ?? undefined });
   out.push(...allergyAlertsFor(info?.allergies ?? [], service.allergens));
-  for (const c of service.contraindications) out.push({ kind: 'CONTRAINDICATION', item: c, label: c });
+  for (const c of service.contraindications)
+    out.push({ kind: 'CONTRAINDICATION', item: c, label: c });
   const records = await ctx.db.treatmentRecord.findMany({
     where: { guestId, contraindications: { not: null } },
     select: { contraindications: true, createdAt: true },
@@ -321,7 +357,9 @@ function slotTaken(err: unknown): never {
   const which = exclusionOf(err);
   if (which)
     throw conflict(
-      which === 'ROOM' ? 'The treatment room was just booked by someone else' : 'The therapist was just booked by someone else',
+      which === 'ROOM'
+        ? 'The treatment room was just booked by someone else'
+        : 'The therapist was just booked by someone else',
       { reason: 'SLOT_TAKEN', resource: which },
     );
   throw err;
@@ -335,7 +373,8 @@ function slotTaken(err: unknown): never {
 export async function createAppointment(ctx: Ctx, input: Body<typeof appointmentBody>) {
   const p = await loadProperty(ctx, input.propertyId);
   const s = await loadServiceRow(ctx, input.serviceId, { active: true });
-  if (s.propertyId !== p.id) throw invalid('serviceId', 'The treatment belongs to another property');
+  if (s.propertyId !== p.id)
+    throw invalid('serviceId', 'The treatment belongs to another property');
   must(await ctx.db.guest.findFirst({ where: { id: input.guestId, deletedAt: null } }), 'Guest');
   const startAt = new Date(input.startAt);
   if (startAt.getTime() < now().getTime() - 5 * 60_000)
@@ -344,7 +383,8 @@ export async function createAppointment(ctx: Ctx, input: Body<typeof appointment
   const alerts = await alertsFor(ctx, input.guestId, s);
   if (alerts.length && !input.acknowledgeAlerts)
     throw new AppError('CONFLICT', undefined, {
-      detail: 'The client file raises alerts (allergies, contra-indications): acknowledge them to book',
+      detail:
+        'The client file raises alerts (allergies, contra-indications): acknowledge them to book',
       meta: { reason: 'ALERTS', alerts },
     });
 
@@ -357,7 +397,10 @@ export async function createAppointment(ctx: Ctx, input: Body<typeof appointment
       where: {
         propertyId: p.id,
         checkedOutAt: null,
-        reservationRoom: { status: 'CHECKED_IN', reservationGuests: { some: { guestId: input.guestId } } },
+        reservationRoom: {
+          status: 'CHECKED_IN',
+          reservationGuests: { some: { guestId: input.guestId } },
+        },
       },
       select: { id: true },
     });
@@ -394,7 +437,8 @@ export async function createAppointment(ctx: Ctx, input: Body<typeof appointment
       roomId = pick?.roomId ?? null;
     }
     const room = roomId ? (res.rooms.find((r) => r.id === roomId) ?? null) : null;
-    if (roomId && !room) throw invalid('treatmentRoomId', 'Unknown or inactive room', 'ROOM_UNKNOWN');
+    if (roomId && !room)
+      throw invalid('treatmentRoomId', 'Unknown or inactive room', 'ROOM_UNKNOWN');
     const why = checkSlot(es, t, room, res.rooms.length > 0, startAt, {
       timeZone: p.timezone,
       closures: res.closures,
@@ -418,7 +462,14 @@ export async function createAppointment(ctx: Ctx, input: Body<typeof appointment
         data: {
           tenantId: ctx.tenantId,
           propertyId: p.id,
-          reservationId: stay ? ((await tx.reservationRoom.findUnique({ where: { id: stay.reservationRoomId }, select: { reservationId: true } }))?.reservationId ?? null) : null,
+          reservationId: stay
+            ? ((
+                await tx.reservationRoom.findUnique({
+                  where: { id: stay.reservationRoomId },
+                  select: { reservationId: true },
+                })
+              )?.reservationId ?? null)
+            : null,
           stayId: stay?.stayId ?? null,
           guestId: input.guestId,
           spaServiceId: s.id,
@@ -439,7 +490,10 @@ export async function createAppointment(ctx: Ctx, input: Body<typeof appointment
         },
         include: appointmentInclude,
       });
-      await publishSpaEvent(tx, SPA_EVENTS.appointmentChanged, p.id, { appointmentId: row.id, action: 'booked' });
+      await publishSpaEvent(tx, SPA_EVENTS.appointmentChanged, p.id, {
+        appointmentId: row.id,
+        action: 'booked',
+      });
       return row;
     }, TX_OPTS)
     .catch(slotTaken);
@@ -447,7 +501,13 @@ export async function createAppointment(ctx: Ctx, input: Body<typeof appointment
     action: 'spa.appointment.create',
     entity: 'appointment',
     entityId: a.id,
-    after: { serviceId: s.id, therapistId, roomId, startAt: startAt.toISOString(), alerts: alerts.map((x) => x.kind) },
+    after: {
+      serviceId: s.id,
+      therapistId,
+      roomId,
+      startAt: startAt.toISOString(),
+      alerts: alerts.map((x) => x.kind),
+    },
   });
   return toAppointment(a, p.timezone);
 }
@@ -456,7 +516,10 @@ export async function createAppointment(ctx: Ctx, input: Body<typeof appointment
 export async function moveAppointment(ctx: Ctx, id: string, input: Body<typeof moveBody>) {
   const a0 = await loadAppointment(ctx, id);
   if (!OPEN.includes(a0.status as (typeof OPEN)[number]))
-    throw conflict('Only a booked appointment can be moved', { reason: 'NOT_MOVABLE', status: a0.status });
+    throw conflict('Only a booked appointment can be moved', {
+      reason: 'NOT_MOVABLE',
+      status: a0.status,
+    });
   const p = await loadProperty(ctx, a0.propertyId);
   const s = await loadServiceRow(ctx, a0.spaServiceId);
   const startAt = new Date(input.startAt);
@@ -471,16 +534,28 @@ export async function moveAppointment(ctx: Ctx, id: string, input: Body<typeof m
   const es: EngineService = { ...engineService(s), prepMin: a0.prepMin, bufferMin: a0.bufferMin };
   let roomId = input.treatmentRoomId === undefined ? a0.treatmentRoomId : input.treatmentRoomId;
   let room = roomId ? (res.rooms.find((r) => r.id === roomId) ?? null) : null;
-  if (room && checkSlot(es, t, room, true, startAt, { timeZone: p.timezone, closures: res.closures }) === 'ROOM_BUSY' && input.treatmentRoomId === undefined) {
+  if (
+    room &&
+    checkSlot(es, t, room, true, startAt, { timeZone: p.timezone, closures: res.closures }) ===
+      'ROOM_BUSY' &&
+    input.treatmentRoomId === undefined
+  ) {
     // The cabin is taken at the new time: another compatible one is picked.
-    const pick = findSlots(es, [t], res.rooms, { day, timeZone: p.timezone, stepMin: 1, closures: res.closures })
-      .find((x) => x.start === startAt.toISOString());
+    const pick = findSlots(es, [t], res.rooms, {
+      day,
+      timeZone: p.timezone,
+      stepMin: 1,
+      closures: res.closures,
+    }).find((x) => x.start === startAt.toISOString());
     if (pick?.roomId) {
       roomId = pick.roomId;
       room = res.rooms.find((r) => r.id === roomId) ?? null;
     }
   }
-  const why = checkSlot(es, t, room, res.rooms.length > 0, startAt, { timeZone: p.timezone, closures: res.closures });
+  const why = checkSlot(es, t, room, res.rooms.length > 0, startAt, {
+    timeZone: p.timezone,
+    closures: res.closures,
+  });
   if (why) throw conflict('The new slot is not available', { reason: why });
   const endAt = new Date(startAt.getTime() + (a0.endAt.getTime() - a0.startAt.getTime()));
   const a = await ctx.db
@@ -493,7 +568,10 @@ export async function moveAppointment(ctx: Ctx, id: string, input: Body<typeof m
         data: { startAt, endAt, therapistId, treatmentRoomId: roomId, reminderSentAt: null },
         include: appointmentInclude,
       });
-      await publishSpaEvent(tx, SPA_EVENTS.appointmentChanged, p.id, { appointmentId: id, action: 'moved' });
+      await publishSpaEvent(tx, SPA_EVENTS.appointmentChanged, p.id, {
+        appointmentId: id,
+        action: 'moved',
+      });
       return row;
     }, TX_OPTS)
     .catch(slotTaken);
@@ -501,7 +579,11 @@ export async function moveAppointment(ctx: Ctx, id: string, input: Body<typeof m
     action: 'spa.appointment.move',
     entity: 'appointment',
     entityId: id,
-    before: { startAt: a0.startAt.toISOString(), therapistId: a0.therapistId, roomId: a0.treatmentRoomId },
+    before: {
+      startAt: a0.startAt.toISOString(),
+      therapistId: a0.therapistId,
+      roomId: a0.treatmentRoomId,
+    },
     after: { startAt: startAt.toISOString(), therapistId, roomId },
   });
   return toAppointment(a, p.timezone);
@@ -526,26 +608,46 @@ export async function setStatus(ctx: Ctx, id: string, input: Body<typeof statusB
     const cur = await lockAppointment(tx, id);
     if (cur.status === input.status) return cur;
     if (!NEXT[input.status]!.includes(cur.status))
-      throw conflict(`An appointment ${cur.status} cannot become ${input.status}`, { reason: 'BAD_TRANSITION', status: cur.status });
+      throw conflict(`An appointment ${cur.status} cannot become ${input.status}`, {
+        reason: 'BAD_TRANSITION',
+        status: cur.status,
+      });
     const at = now();
     const data: Prisma.AppointmentUncheckedUpdateInput = { status: input.status };
     if (input.status === 'IN_PROGRESS') data.startedAt = at;
     if (input.status === 'COMPLETED') {
       data.completedAt = at;
       if (!cur.startedAt) data.startedAt = cur.startAt < at ? cur.startAt : at;
-      const prop = await tx.property.findFirstOrThrow({ where: { id: cur.propertyId }, select: { businessDate: true } });
+      const prop = await tx.property.findFirstOrThrow({
+        where: { id: cur.propertyId },
+        select: { businessDate: true },
+      });
       data.businessDate = prop.businessDate;
       if (cur.packageEntitlementId || (cur.price ?? 0n) === 0n) {
         data.settlement = cur.packageEntitlementId ? 'PACKAGE' : 'NONE';
         data.settledAt = at;
       }
-      await spaStockOnCompleted(ctx, tx, { id: cur.id, propertyId: cur.propertyId, serviceId: cur.spaServiceId, label: i18nName(cur.spaService.nameI18n) });
+      await spaStockOnCompleted(ctx, tx, {
+        id: cur.id,
+        propertyId: cur.propertyId,
+        serviceId: cur.spaServiceId,
+        label: i18nName(cur.spaService.nameI18n),
+      });
     }
     const row = await tx.appointment.update({ where: { id }, data, include: appointmentInclude });
-    await publishSpaEvent(tx, SPA_EVENTS.appointmentChanged, cur.propertyId, { appointmentId: id, action: input.status.toLowerCase() });
+    await publishSpaEvent(tx, SPA_EVENTS.appointmentChanged, cur.propertyId, {
+      appointmentId: id,
+      action: input.status.toLowerCase(),
+    });
     return row;
   }, TX_OPTS);
-  await ctx.audit({ action: `spa.appointment.${input.status.toLowerCase()}`, entity: 'appointment', entityId: id, before: { status: a0.status }, after: { status: a.status } });
+  await ctx.audit({
+    action: `spa.appointment.${input.status.toLowerCase()}`,
+    entity: 'appointment',
+    entityId: id,
+    before: { status: a0.status },
+    after: { status: a.status },
+  });
   return toAppointment(a, p.timezone);
 }
 
@@ -564,16 +666,23 @@ export async function cancelAppointment(ctx: Ctx, id: string, input: Body<typeof
   const a0 = await loadAppointment(ctx, id);
   if (a0.status === 'CANCELLED') return getAppointment(ctx, id);
   if (!OPEN.includes(a0.status as (typeof OPEN)[number]))
-    throw conflict('Only a booked appointment can be cancelled', { reason: 'NOT_CANCELLABLE', status: a0.status });
+    throw conflict('Only a booked appointment can be cancelled', {
+      reason: 'NOT_CANCELLABLE',
+      status: a0.status,
+    });
   if (input.waiveFee && !allows(ctx, 'spa.services.manage'))
-    throw new AppError('FORBIDDEN', undefined, { detail: 'Waiving the fee needs spa.services.manage', meta: { permission: 'spa.services.manage' } });
+    throw new AppError('FORBIDDEN', undefined, {
+      detail: 'Waiving the fee needs spa.services.manage',
+      meta: { permission: 'spa.services.manage' },
+    });
   const p = await loadProperty(ctx, a0.propertyId);
   const [freeHours, percent] = await Promise.all([
     settingAt(ctx, spaSettings.freeCancellationHours, p.id),
     settingAt(ctx, spaSettings.lateCancellationFeePercent, p.id),
   ]);
   const late = a0.startAt.getTime() - now().getTime() < freeHours * 3_600_000;
-  const fee = late && !input.waiveFee && !a0.packageEntitlementId ? feeOf(a0.price ?? 0n, percent) : 0n;
+  const fee =
+    late && !input.waiveFee && !a0.packageEntitlementId ? feeOf(a0.price ?? 0n, percent) : 0n;
   const a = await ctx.db.$transaction(async (tx) => {
     const cur = await lockAppointment(tx, id);
     if (!OPEN.includes(cur.status as (typeof OPEN)[number]))
@@ -591,10 +700,19 @@ export async function cancelAppointment(ctx: Ctx, id: string, input: Body<typeof
       },
       include: appointmentInclude,
     });
-    await publishSpaEvent(tx, SPA_EVENTS.appointmentChanged, cur.propertyId, { appointmentId: id, action: 'cancelled' });
+    await publishSpaEvent(tx, SPA_EVENTS.appointmentChanged, cur.propertyId, {
+      appointmentId: id,
+      action: 'cancelled',
+    });
     return row;
   }, TX_OPTS);
-  await ctx.audit({ action: 'spa.appointment.cancel', entity: 'appointment', entityId: id, before: { status: a0.status }, after: { reason: input.reason, late, fee: num(fee), waived: input.waiveFee } });
+  await ctx.audit({
+    action: 'spa.appointment.cancel',
+    entity: 'appointment',
+    entityId: id,
+    before: { status: a0.status },
+    after: { reason: input.reason, late, fee: num(fee), waived: input.waiveFee },
+  });
   return toAppointment(a, p.timezone);
 }
 
@@ -603,11 +721,17 @@ export async function markNoShow(ctx: Ctx, id: string, input: Body<typeof noShow
   const a0 = await loadAppointment(ctx, id);
   if (a0.status === 'NO_SHOW') return getAppointment(ctx, id);
   if (!OPEN.includes(a0.status as (typeof OPEN)[number]))
-    throw conflict('Only a booked appointment can be a no-show', { reason: 'NOT_CANCELLABLE', status: a0.status });
+    throw conflict('Only a booked appointment can be a no-show', {
+      reason: 'NOT_CANCELLABLE',
+      status: a0.status,
+    });
   if (a0.startAt.getTime() > now().getTime())
     throw conflict('The appointment has not started yet', { reason: 'TOO_EARLY' });
   if (input.waiveFee && !allows(ctx, 'spa.services.manage'))
-    throw new AppError('FORBIDDEN', undefined, { detail: 'Waiving the fee needs spa.services.manage', meta: { permission: 'spa.services.manage' } });
+    throw new AppError('FORBIDDEN', undefined, {
+      detail: 'Waiving the fee needs spa.services.manage',
+      meta: { permission: 'spa.services.manage' },
+    });
   const p = await loadProperty(ctx, a0.propertyId);
   const percent = await settingAt(ctx, spaSettings.noShowFeePercent, p.id);
   const fee = !input.waiveFee && !a0.packageEntitlementId ? feeOf(a0.price ?? 0n, percent) : 0n;
@@ -625,10 +749,18 @@ export async function markNoShow(ctx: Ctx, id: string, input: Body<typeof noShow
       },
       include: appointmentInclude,
     });
-    await publishSpaEvent(tx, SPA_EVENTS.appointmentChanged, cur.propertyId, { appointmentId: id, action: 'no_show' });
+    await publishSpaEvent(tx, SPA_EVENTS.appointmentChanged, cur.propertyId, {
+      appointmentId: id,
+      action: 'no_show',
+    });
     return row;
   }, TX_OPTS);
-  await ctx.audit({ action: 'spa.appointment.no_show', entity: 'appointment', entityId: id, after: { fee: num(fee), waived: input.waiveFee } });
+  await ctx.audit({
+    action: 'spa.appointment.no_show',
+    entity: 'appointment',
+    entityId: id,
+    after: { fee: num(fee), waived: input.waiveFee },
+  });
   return toAppointment(a, p.timezone);
 }
 
@@ -663,13 +795,18 @@ export async function planning(ctx: Ctx, q: Body<typeof planningQuery>) {
       include: therapistInclude,
       orderBy: { createdAt: 'asc' },
     }),
-    ctx.db.treatmentRoom.findMany({ where: { propertyId: p.id, isActive: true, deletedAt: null }, orderBy: [{ sort: 'asc' }, { name: 'asc' }] }),
+    ctx.db.treatmentRoom.findMany({
+      where: { propertyId: p.id, isActive: true, deletedAt: null },
+      orderBy: [{ sort: 'asc' }, { name: 'asc' }],
+    }),
     ctx.db.appointment.findMany({
       where: { propertyId: p.id, startAt: { gte: range.start, lt: range.end } },
       include: appointmentInclude,
       orderBy: { startAt: 'asc' },
     }),
-    ctx.db.spaUnavailability.findMany({ where: { propertyId: p.id, startAt: { lt: range.end }, endAt: { gt: range.start } } }),
+    ctx.db.spaUnavailability.findMany({
+      where: { propertyId: p.id, startAt: { lt: range.end }, endAt: { gt: range.start } },
+    }),
   ]);
   const weekday = new Date(`${q.date}T00:00:00Z`).getUTCDay();
   return {
@@ -694,7 +831,10 @@ export async function planning(ctx: Ctx, q: Body<typeof planningQuery>) {
       therapistId: u.therapistId,
       treatmentRoomId: u.treatmentRoomId,
       localStart: localStamp(u.startAt < range.start ? range.start : u.startAt, p.timezone),
-      localEnd: localStamp(u.endAt > range.end ? new Date(range.end.getTime() - 60_000) : u.endAt, p.timezone),
+      localEnd: localStamp(
+        u.endAt > range.end ? new Date(range.end.getTime() - 60_000) : u.endAt,
+        p.timezone,
+      ),
       reason: u.reason,
     })),
     nextDay: addDaysTo(q.date, 1),

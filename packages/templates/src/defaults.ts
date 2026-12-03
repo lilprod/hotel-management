@@ -786,7 +786,15 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplateDef[] = [
     code: 'low_stock_alert',
     audience: 'user',
     mandatory: false,
-    variables: ['hotel.name', 'stock.item', 'stock.warehouse', 'stock.qty', 'stock.min', 'stock.unit', 'stock.url'],
+    variables: [
+      'hotel.name',
+      'stock.item',
+      'stock.warehouse',
+      'stock.qty',
+      'stock.min',
+      'stock.unit',
+      'stock.url',
+    ],
     content: {
       fr: {
         subject: 'Stock bas : {{stock.item}} - {{hotel.name}}',

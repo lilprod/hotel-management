@@ -218,17 +218,35 @@ describe('documents', () => {
     expect(html).toContain('Régime fiscal : Réel normal');
     expect(html).toContain('Espèces : ' + formatMoney(money(126000, 'XOF')));
     expect(html).not.toContain('126000');
-    const en = renderDocumentHtml('invoice', { ...invoice, payments: [{ method: 'MIXX', amount: xof(1) }] }, {}, 'en');
+    const en = renderDocumentHtml(
+      'invoice',
+      { ...invoice, payments: [{ method: 'MIXX', amount: xof(1) }] },
+      {},
+      'en',
+    );
     expect(en).toContain('Mixx by Yas');
     // Pre-formatted rates are not doubled
-    const dbl = renderDocumentHtml('invoice', { ...invoice, lines: [{ ...invoice.lines[0]!, taxRate: '18 %' }] }, {});
+    const dbl = renderDocumentHtml(
+      'invoice',
+      { ...invoice, lines: [{ ...invoice.lines[0]!, taxRate: '18 %' }] },
+      {},
+    );
     expect(dbl).not.toMatch(/% %/);
   });
 
   it('labels an interim invoice with the invoiced nights only', () => {
     const html = renderDocumentHtml(
       'invoice',
-      { ...invoice, stay: { reservation: 'R', checkIn: '2026-11-22', checkOut: '2026-11-27', nights: 5, invoicedNights: 4 } },
+      {
+        ...invoice,
+        stay: {
+          reservation: 'R',
+          checkIn: '2026-11-22',
+          checkOut: '2026-11-27',
+          nights: 5,
+          invoicedNights: 4,
+        },
+      },
       {},
       'fr',
     );
@@ -314,7 +332,13 @@ describe('guest and billing notices wired by the modules', () => {
     spa_appointment_reminder: {
       hotel,
       guest: { firstName: 'Kossi' },
-      spa: { service: 'Hammam', date: '2026-12-02', time: '10:30', therapist: 'Akossiwa', durationMin: 60 },
+      spa: {
+        service: 'Hammam',
+        date: '2026-12-02',
+        time: '10:30',
+        therapist: 'Akossiwa',
+        durationMin: 60,
+      },
     },
     low_stock_alert: {
       hotel,
@@ -382,13 +406,18 @@ describe('night audit report and localized night designations', () => {
   const xof = (amount: number) => ({ amount, currency: 'XOF' });
 
   it('formats the structured night and ISO days inside designations per locale', () => {
-    expect(lineDescription({ description: 'Hébergement Double — ch. 12', nightDate: '2026-11-22' }, 'fr')).toBe(
-      'Hébergement Double — ch. 12 — nuit du 22/11/2026',
+    expect(
+      lineDescription(
+        { description: 'Hébergement Double — ch. 12', nightDate: '2026-11-22' },
+        'fr',
+      ),
+    ).toBe('Hébergement Double — ch. 12 — nuit du 22/11/2026');
+    expect(
+      lineDescription({ description: 'Hébergement Double', nightDate: '2026-11-22' }, 'en'),
+    ).toBe('Hébergement Double — night of 2026-11-22');
+    expect(lineDescription({ description: 'Avoir AV-1 : séjour du 2026-11-20' }, 'fr')).toBe(
+      'Avoir AV-1 : séjour du 20/11/2026',
     );
-    expect(lineDescription({ description: 'Hébergement Double', nightDate: '2026-11-22' }, 'en')).toBe(
-      'Hébergement Double — night of 2026-11-22',
-    );
-    expect(lineDescription({ description: 'Avoir AV-1 : séjour du 2026-11-20' }, 'fr')).toBe('Avoir AV-1 : séjour du 20/11/2026');
   });
 
   it('renders the manager day report in FR and EN with KPIs, departments, payments and taxes', () => {

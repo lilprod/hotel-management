@@ -38,7 +38,12 @@ export const spaModule = defineModule({
 export const activitiesModule = defineModule({
   key: 'activities',
   router: { t: activitiesRouter },
-  permissions: ['activities.read', 'activities.manage', 'activities.bookings.manage', 'activities.reports.read'],
+  permissions: [
+    'activities.read',
+    'activities.manage',
+    'activities.bookings.manage',
+    'activities.reports.read',
+  ],
   features: ['activities'],
   events: Object.values(ACTIVITY_EVENTS).map((type) => ({ type, realtime: 'department' as const })),
 });

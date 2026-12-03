@@ -7,7 +7,14 @@
  */
 import type { Prisma } from '@hm/database';
 import type { z } from 'zod';
-import { assertPropertyAccess, conflict, invalid, must, num, parseDay } from '../property/common.js';
+import {
+  assertPropertyAccess,
+  conflict,
+  invalid,
+  must,
+  num,
+  parseDay,
+} from '../property/common.js';
 import { activeStay } from '../restaurant/orders.js';
 import { now } from './clock.js';
 import {
@@ -97,7 +104,8 @@ export async function listActivities(ctx: Ctx, propertyId?: string) {
 export async function createActivity(ctx: Ctx, input: Body<typeof activityBody>) {
   await loadProperty(ctx, input.propertyId);
   await checkGuide(ctx, input.guideEmployeeId);
-  if (input.taxId) must(await ctx.db.tax.findFirst({ where: { id: input.taxId, deletedAt: null } }), 'Tax');
+  if (input.taxId)
+    must(await ctx.db.tax.findFirst({ where: { id: input.taxId, deletedAt: null } }), 'Tax');
   const a = await ctx.db.activity.create({
     data: {
       tenantId: ctx.tenantId,
@@ -116,7 +124,12 @@ export async function createActivity(ctx: Ctx, input: Body<typeof activityBody>)
     },
     include: activityInclude,
   });
-  await ctx.audit({ action: 'activities.activity.create', entity: 'activity', entityId: a.id, after: toActivity(a) });
+  await ctx.audit({
+    action: 'activities.activity.create',
+    entity: 'activity',
+    entityId: a.id,
+    after: toActivity(a),
+  });
   return toActivity(a);
 }
 
@@ -129,7 +142,9 @@ export async function updateActivity(ctx: Ctx, id: string, input: Body<typeof ac
       ...(input.name ? { nameI18n: input.name } : {}),
       ...(input.description !== undefined ? { descriptionI18n: input.description } : {}),
       ...(input.category ? { category: input.category } : {}),
-      ...(input.pricePerPerson !== undefined ? { pricePerPerson: BigInt(input.pricePerPerson) } : {}),
+      ...(input.pricePerPerson !== undefined
+        ? { pricePerPerson: BigInt(input.pricePerPerson) }
+        : {}),
       ...(input.capacity !== undefined ? { capacity: input.capacity } : {}),
       ...(input.durationMin !== undefined ? { durationMin: input.durationMin } : {}),
       ...(input.guideEmployeeId !== undefined ? { guideEmployeeId: input.guideEmployeeId } : {}),
@@ -140,7 +155,13 @@ export async function updateActivity(ctx: Ctx, id: string, input: Body<typeof ac
     },
     include: activityInclude,
   });
-  await ctx.audit({ action: 'activities.activity.update', entity: 'activity', entityId: id, before: toActivity(before), after: toActivity(a) });
+  await ctx.audit({
+    action: 'activities.activity.update',
+    entity: 'activity',
+    entityId: id,
+    before: toActivity(before),
+    after: toActivity(a),
+  });
   return toActivity(a);
 }
 
@@ -159,7 +180,9 @@ const toSlot = (s: SlotRow, timeZone?: string) => ({
   category: s.activity.category ?? 'OTHER',
   startAt: s.startAt.toISOString(),
   endAt: s.endAt.toISOString(),
-  ...(timeZone ? { localStart: localStamp(s.startAt, timeZone), localEnd: localStamp(s.endAt, timeZone) } : {}),
+  ...(timeZone
+    ? { localStart: localStamp(s.startAt, timeZone), localEnd: localStamp(s.endAt, timeZone) }
+    : {}),
   capacity: s.capacity,
   booked: s.booked,
   remaining: Math.max(0, s.capacity - s.booked),
@@ -217,21 +240,35 @@ export async function createSlot(ctx: Ctx, activityId: string, input: Body<typeo
     await publishActivityEvent(tx, a.propertyId, { slotId: row.id, action: 'created' });
     return row;
   }, TX_OPTS);
-  await ctx.audit({ action: 'activities.slot.create', entity: 'activity_slot', entityId: s.id, after: toSlot(s) });
+  await ctx.audit({
+    action: 'activities.slot.create',
+    entity: 'activity_slot',
+    entityId: s.id,
+    after: toSlot(s),
+  });
   return toSlot(s);
 }
 
 /** Capacity, guide, notes or cancellation of a slot (never below what is already booked). */
 export async function updateSlot(ctx: Ctx, id: string, input: Body<typeof slotUpdate>) {
-  const s0 = must(await ctx.db.activitySlot.findFirst({ where: { id }, include: slotInclude }), 'Slot');
+  const s0 = must(
+    await ctx.db.activitySlot.findFirst({ where: { id }, include: slotInclude }),
+    'Slot',
+  );
   assertPropertyAccess(ctx, s0.activity.propertyId);
   await checkGuide(ctx, input.guideEmployeeId);
   const s = await ctx.db.$transaction(async (tx) => {
     const cur = await lockSlot(tx, id);
     if (input.capacity !== undefined && input.capacity < cur.booked)
-      throw conflict('The capacity cannot go below the places already booked', { reason: 'CAPACITY_BELOW_BOOKED', booked: cur.booked });
+      throw conflict('The capacity cannot go below the places already booked', {
+        reason: 'CAPACITY_BELOW_BOOKED',
+        booked: cur.booked,
+      });
     if (input.isCancelled && cur.booked > 0)
-      throw conflict('Cancel the bookings of the slot first', { reason: 'SLOT_HAS_BOOKINGS', booked: cur.booked });
+      throw conflict('Cancel the bookings of the slot first', {
+        reason: 'SLOT_HAS_BOOKINGS',
+        booked: cur.booked,
+      });
     const row = await tx.activitySlot.update({
       where: { id },
       data: {
@@ -245,7 +282,13 @@ export async function updateSlot(ctx: Ctx, id: string, input: Body<typeof slotUp
     await publishActivityEvent(tx, cur.activity.propertyId, { slotId: id, action: 'updated' });
     return row;
   }, TX_OPTS);
-  await ctx.audit({ action: 'activities.slot.update', entity: 'activity_slot', entityId: id, before: toSlot(s0), after: toSlot(s) });
+  await ctx.audit({
+    action: 'activities.slot.update',
+    entity: 'activity_slot',
+    entityId: id,
+    before: toSlot(s0),
+    after: toSlot(s),
+  });
   return toSlot(s);
 }
 
@@ -283,14 +326,20 @@ export const toBooking = (b: BookingRow) => ({
 });
 
 async function loadBooking(ctx: Ctx, id: string) {
-  const b = must(await ctx.db.activityBooking.findFirst({ where: { id }, include: bookingInclude }), 'Booking');
+  const b = must(
+    await ctx.db.activityBooking.findFirst({ where: { id }, include: bookingInclude }),
+    'Booking',
+  );
   assertPropertyAccess(ctx, b.slot.activity.propertyId);
   return b;
 }
 
 async function lockBooking(tx: Tx, id: string) {
   await tx.$queryRaw`SELECT id FROM activity_bookings WHERE id = ${id}::uuid FOR UPDATE`;
-  return must(await tx.activityBooking.findFirst({ where: { id }, include: bookingInclude }), 'Booking');
+  return must(
+    await tx.activityBooking.findFirst({ where: { id }, include: bookingInclude }),
+    'Booking',
+  );
 }
 
 export async function getBooking(ctx: Ctx, id: string) {
@@ -318,7 +367,10 @@ export async function listBookings(ctx: Ctx, q: Body<typeof bookingsQuery>) {
 
 /** Books places on a slot (capacity counter locked; 409 SLOT_FULL when it does not fit). */
 export async function createBooking(ctx: Ctx, input: Body<typeof bookingBody>) {
-  const s0 = must(await ctx.db.activitySlot.findFirst({ where: { id: input.slotId }, include: slotInclude }), 'Slot');
+  const s0 = must(
+    await ctx.db.activitySlot.findFirst({ where: { id: input.slotId }, include: slotInclude }),
+    'Slot',
+  );
   assertPropertyAccess(ctx, s0.activity.propertyId);
   must(await ctx.db.guest.findFirst({ where: { id: input.guestId, deletedAt: null } }), 'Guest');
   if (input.participantNames && input.participantNames.length > input.participants)
@@ -351,7 +403,10 @@ export async function createBooking(ctx: Ctx, input: Body<typeof bookingBody>) {
       });
       covered = true;
     }
-    await tx.activitySlot.update({ where: { id: slot.id }, data: { booked: { increment: input.participants } } });
+    await tx.activitySlot.update({
+      where: { id: slot.id },
+      data: { booked: { increment: input.participants } },
+    });
     const unit = slot.activity.pricePerPerson;
     const row = await tx.activityBooking.create({
       data: {
@@ -360,7 +415,9 @@ export async function createBooking(ctx: Ctx, input: Body<typeof bookingBody>) {
         guestId: input.guestId,
         stayId,
         participants: input.participants,
-        participantNames: input.participantNames ? (input.participantNames as Prisma.InputJsonValue) : undefined,
+        participantNames: input.participantNames
+          ? (input.participantNames as Prisma.InputJsonValue)
+          : undefined,
         currency: slot.activity.currency,
         unitPrice: unit,
         amount: covered ? 0n : unit * BigInt(input.participants),
@@ -371,7 +428,11 @@ export async function createBooking(ctx: Ctx, input: Body<typeof bookingBody>) {
       },
       include: bookingInclude,
     });
-    await publishActivityEvent(tx, slot.activity.propertyId, { slotId: slot.id, bookingId: row.id, action: 'booked' });
+    await publishActivityEvent(tx, slot.activity.propertyId, {
+      slotId: slot.id,
+      bookingId: row.id,
+      action: 'booked',
+    });
     return row;
   }, TX_OPTS);
   await ctx.audit({
@@ -391,27 +452,54 @@ export async function createBooking(ctx: Ctx, input: Body<typeof bookingBody>) {
 export async function cancelBooking(ctx: Ctx, id: string, input: Body<typeof bookingCancelBody>) {
   const b0 = await loadBooking(ctx, id);
   if (b0.status === 'CANCELLED') return toBooking(b0);
-  if (b0.status !== 'BOOKED') throw conflict('Only a booked place can be cancelled', { reason: 'NOT_CANCELLABLE', status: b0.status });
-  const posted = !!b0.folioId && (b0.settlement === 'ROOM' || b0.settlement === 'PAID' || !b0.settledAt);
+  if (b0.status !== 'BOOKED')
+    throw conflict('Only a booked place can be cancelled', {
+      reason: 'NOT_CANCELLABLE',
+      status: b0.status,
+    });
+  const posted =
+    !!b0.folioId && (b0.settlement === 'ROOM' || b0.settlement === 'PAID' || !b0.settledAt);
   if (posted) {
-    requirePermission(ctx, 'folio.reverse', 'Cancelling a settled booking reverses it: folio.reverse');
+    requirePermission(
+      ctx,
+      'folio.reverse',
+      'Cancelling a settled booking reverses it: folio.reverse',
+    );
     await reversePostings(ctx, b0.folioId!, b0.id, [SRC.booking, SRC.activityFee], input.reason);
   }
   const b = await ctx.db.$transaction(async (tx) => {
     const cur = await lockBooking(tx, id);
     if (cur.status === 'CANCELLED') return cur;
     await lockSlot(tx, cur.slotId);
-    await tx.activitySlot.update({ where: { id: cur.slotId }, data: { booked: { decrement: cur.participants } } });
-    if (cur.packageEntitlementId) await releaseEntitlement(tx, cur.packageEntitlementId, cur.participants);
+    await tx.activitySlot.update({
+      where: { id: cur.slotId },
+      data: { booked: { decrement: cur.participants } },
+    });
+    if (cur.packageEntitlementId)
+      await releaseEntitlement(tx, cur.packageEntitlementId, cur.participants);
     const row = await tx.activityBooking.update({
       where: { id },
-      data: { status: 'CANCELLED', cancelledAt: now(), cancelledBy: ctx.actorId, cancelReason: input.reason },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: now(),
+        cancelledBy: ctx.actorId,
+        cancelReason: input.reason,
+      },
       include: bookingInclude,
     });
-    await publishActivityEvent(tx, cur.slot.activity.propertyId, { slotId: cur.slotId, bookingId: id, action: 'cancelled' });
+    await publishActivityEvent(tx, cur.slot.activity.propertyId, {
+      slotId: cur.slotId,
+      bookingId: id,
+      action: 'cancelled',
+    });
     return row;
   }, TX_OPTS);
-  await ctx.audit({ action: 'activities.booking.cancel', entity: 'activity_booking', entityId: id, after: { reason: input.reason, reversed: posted } });
+  await ctx.audit({
+    action: 'activities.booking.cancel',
+    entity: 'activity_booking',
+    entityId: id,
+    after: { reason: input.reason, reversed: posted },
+  });
   return toBooking(b);
 }
 
@@ -419,9 +507,18 @@ export async function cancelBooking(ctx: Ctx, id: string, input: Body<typeof boo
 export async function setBookingStatus(ctx: Ctx, id: string, status: 'ATTENDED' | 'NO_SHOW') {
   const b0 = await loadBooking(ctx, id);
   if (b0.status === status) return toBooking(b0);
-  if (b0.status !== 'BOOKED') throw conflict('The booking is closed', { reason: 'NOT_BOOKED', status: b0.status });
-  const b = await ctx.db.activityBooking.update({ where: { id }, data: { status }, include: bookingInclude });
-  await ctx.audit({ action: `activities.booking.${status.toLowerCase()}`, entity: 'activity_booking', entityId: id });
+  if (b0.status !== 'BOOKED')
+    throw conflict('The booking is closed', { reason: 'NOT_BOOKED', status: b0.status });
+  const b = await ctx.db.activityBooking.update({
+    where: { id },
+    data: { status },
+    include: bookingInclude,
+  });
+  await ctx.audit({
+    action: `activities.booking.${status.toLowerCase()}`,
+    entity: 'activity_booking',
+    entityId: id,
+  });
   return toBooking(b);
 }
 
@@ -443,8 +540,10 @@ function opsFor(id: string): SettleOps {
     },
     async lines(tx) {
       const b = row!;
-      if (b.status === 'CANCELLED') throw conflict('The booking is cancelled', { reason: 'CANCELLED' });
-      if (!b.amount || b.amount <= 0n) throw conflict('Nothing to settle', { reason: 'NOTHING_DUE' });
+      if (b.status === 'CANCELLED')
+        throw conflict('The booking is cancelled', { reason: 'CANCELLED' });
+      if (!b.amount || b.amount <= 0n)
+        throw conflict('Nothing to settle', { reason: 'NOTHING_DUE' });
       const a = b.slot.activity;
       return [
         {
@@ -473,14 +572,19 @@ function opsFor(id: string): SettleOps {
         },
       });
     },
-    changed: (tx) => publishActivityEvent(tx, row!.slot.activity.propertyId, { bookingId: id, action: 'settled' }),
+    changed: (tx) =>
+      publishActivityEvent(tx, row!.slot.activity.propertyId, { bookingId: id, action: 'settled' }),
   };
 }
 
 export async function chargeBooking(ctx: Ctx, id: string, input: Body<typeof roomChargeBody>) {
   await loadBooking(ctx, id);
   const r = await chargeToRoom(ctx, opsFor(id), input.stayId);
-  return { booking: await getBooking(ctx, id), folioId: r.folioId, alreadyCharged: r.alreadySettled };
+  return {
+    booking: await getBooking(ctx, id),
+    folioId: r.folioId,
+    alreadyCharged: r.alreadySettled,
+  };
 }
 
 export async function payBooking(ctx: Ctx, id: string, input: Body<typeof payBody>) {

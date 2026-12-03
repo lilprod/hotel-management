@@ -7,7 +7,13 @@
  */
 import type { FolioLineType } from '@hm/database';
 import { AppError } from '../../lib/errors.js';
-import { assertOpen, folioSums, loadProperty, lockFolio, refreshBalance } from '../folio/repository.js';
+import {
+  assertOpen,
+  folioSums,
+  loadProperty,
+  lockFolio,
+  refreshBalance,
+} from '../folio/repository.js';
 import { publishFolioChanged } from '../folio/events.js';
 import { recordPayment, reversePayment } from '../folio/payments.js';
 import {
@@ -55,7 +61,12 @@ export interface SettleOps {
   setFolio(tx: Tx, folioId: string): Promise<void>;
   markSettled(
     tx: Tx,
-    data: { folioId: string | null; settlement: 'ROOM' | 'PAID'; businessDate: string; stayId?: string },
+    data: {
+      folioId: string | null;
+      settlement: 'ROOM' | 'PAID';
+      businessDate: string;
+      stayId?: string;
+    },
   ): Promise<void>;
   changed(tx: Tx): Promise<unknown>;
 }
@@ -121,7 +132,12 @@ export async function chargeToRoom(ctx: Ctx, ops: SettleOps, stayId?: string) {
       throw conflict('The guest is not part of this stay', { reason: 'GUEST_NOT_IN_STAY' });
     const f0 = await ensureRoomFolio(ctx, tx, stay.reservationRoomId);
     const { folio, businessDate } = await post(ctx, tx, f0.id, s, lines);
-    await ops.markSettled(tx, { folioId: folio.id, settlement: 'ROOM', businessDate, stayId: stay.stayId });
+    await ops.markSettled(tx, {
+      folioId: folio.id,
+      settlement: 'ROOM',
+      businessDate,
+      stayId: stay.stayId,
+    });
     await ops.changed(tx);
     await ctx.audit({
       action: `${ops.name}.charge_room`,
@@ -199,7 +215,10 @@ export async function payNow(ctx: Ctx, ops: SettleOps, input: PayInput) {
     const prop = await loadProperty(tx, s.propertyId);
     await ops.markSettled(tx, { folioId, settlement: 'PAID', businessDate: prop.businessDate });
     if (!input.invoice) {
-      await tx.folio.update({ where: { id: folio.id }, data: { status: 'CLOSED', closedAt: new Date() } });
+      await tx.folio.update({
+        where: { id: folio.id },
+        data: { status: 'CLOSED', closedAt: new Date() },
+      });
       await publishFolioChanged(tx, folio, 'settled', { sourceId: s.id });
     }
     await ops.changed(tx);
@@ -238,7 +257,10 @@ export async function reversePostings(
     throw conflict('The settlement was invoiced: issue a credit note', { reason: 'INVOICED' });
   if (folio0.kind === 'OTHER') {
     if (folio0.status === 'CLOSED')
-      await ctx.db.folio.update({ where: { id: folioId }, data: { status: 'OPEN', closedAt: null } });
+      await ctx.db.folio.update({
+        where: { id: folioId },
+        data: { status: 'OPEN', closedAt: null },
+      });
     const payments = await ctx.db.folioPayment.findMany({
       where: { folioId, status: 'CONFIRMED', amount: { gt: 0n }, reversedById: null },
       orderBy: { createdAt: 'asc' },
@@ -262,12 +284,23 @@ export async function reversePostings(
     });
     for (const l of lines) {
       const group = await lineGroup(tx, folio.id, l);
-      const map = await writeReversal(ctx, tx, folio, group, `Contre-passation (${reason}) : `, prop.businessDate, reason);
+      const map = await writeReversal(
+        ctx,
+        tx,
+        folio,
+        group,
+        `Contre-passation (${reason}) : `,
+        prop.businessDate,
+        reason,
+      );
       reversed += map.size;
     }
     await finishPosting(ctx, tx, folio, 'line_reversed', { sourceId });
     if (folio.kind === 'OTHER')
-      await tx.folio.update({ where: { id: folio.id }, data: { status: 'CLOSED', closedAt: new Date() } });
+      await tx.folio.update({
+        where: { id: folio.id },
+        data: { status: 'CLOSED', closedAt: new Date() },
+      });
     await refreshBalance(tx, folio.id);
   }, TX_OPTS);
   return { reversed };

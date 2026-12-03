@@ -16,7 +16,8 @@ const MAX_DAYS = 366;
 
 function daysOf(from: string, to: string): string[] {
   const span = (parseDay(to).getTime() - parseDay(from).getTime()) / 86_400_000;
-  if (span >= MAX_DAYS) throw invalid('to', `The range is limited to ${MAX_DAYS} days`, 'RANGE_TOO_LARGE');
+  if (span >= MAX_DAYS)
+    throw invalid('to', `The range is limited to ${MAX_DAYS} days`, 'RANGE_TOO_LARGE');
   const out: string[] = [];
   for (let d = from; d <= to; d = addDaysTo(d, 1)) out.push(d);
   return out;
@@ -50,7 +51,10 @@ export async function spaRevenue(ctx: Ctx, q: Q) {
       settlement: { in: ['ROOM', 'PAID'] },
       reversedAt: null,
     },
-    include: { spaService: { select: { id: true, nameI18n: true } }, therapist: { include: therapistInclude } },
+    include: {
+      spaService: { select: { id: true, nameI18n: true } },
+      therapist: { include: therapistInclude },
+    },
   });
   const byTherapist = new Map<string, Bucket>();
   const byService = new Map<string, Bucket>();
@@ -119,7 +123,10 @@ export async function spaOccupancy(ctx: Ctx, q: Q) {
   const s0 = start.getTime();
   const s1 = end.getTime();
   const minutesOf = (list: typeof appts) =>
-    Math.round(list.reduce((s, a) => s + overlap(a.startAt.getTime(), a.endAt.getTime(), s0, s1), 0) / 60_000);
+    Math.round(
+      list.reduce((s, a) => s + overlap(a.startAt.getTime(), a.endAt.getTime(), s0, s1), 0) /
+        60_000,
+    );
   const rate = (booked: number, available: number) =>
     available > 0 ? Math.round((booked / available) * 1000) / 10 : 0;
 
@@ -128,19 +135,34 @@ export async function spaOccupancy(ctx: Ctx, q: Q) {
     const wd = weekdayOf(d);
     const hours = therapists.flatMap((t) => t.hours.filter((h) => h.weekday === wd));
     if (hours.length)
-      opening += Math.max(...hours.map((h) => h.endMin)) - Math.min(...hours.map((h) => h.startMin));
+      opening +=
+        Math.max(...hours.map((h) => h.endMin)) - Math.min(...hours.map((h) => h.startMin));
   }
   const therapistRows = therapists.map((t) => {
     const available = days.reduce((s, d) => {
       const wd = weekdayOf(d);
-      return s + t.hours.filter((h) => h.weekday === wd).reduce((x, h) => x + h.endMin - h.startMin, 0);
+      return (
+        s + t.hours.filter((h) => h.weekday === wd).reduce((x, h) => x + h.endMin - h.startMin, 0)
+      );
     }, 0);
     const booked = minutesOf(appts.filter((a) => a.therapistId === t.id));
-    return { id: t.id, name: therapistName(t), availableMin: available, bookedMin: booked, rate: rate(booked, available) };
+    return {
+      id: t.id,
+      name: therapistName(t),
+      availableMin: available,
+      bookedMin: booked,
+      rate: rate(booked, available),
+    };
   });
   const roomRows = rooms.map((r) => {
     const booked = minutesOf(appts.filter((a) => a.treatmentRoomId === r.id));
-    return { id: r.id, name: r.name, availableMin: opening, bookedMin: booked, rate: rate(booked, opening) };
+    return {
+      id: r.id,
+      name: r.name,
+      availableMin: opening,
+      bookedMin: booked,
+      rate: rate(booked, opening),
+    };
   });
   const sum = (rows: { availableMin: number; bookedMin: number }[]) => {
     const a = rows.reduce((s, r) => s + r.availableMin, 0);
@@ -170,12 +192,21 @@ export async function activitiesReport(ctx: Ctx, q: Q) {
     },
     include: { slot: { include: { activity: { select: { id: true, nameI18n: true } } } } },
   });
-  const by = new Map<string, { id: string; name: string; bookings: number; participants: number; revenue: bigint }>();
+  const by = new Map<
+    string,
+    { id: string; name: string; bookings: number; participants: number; revenue: bigint }
+  >();
   let revenue = 0n;
   let participants = 0;
   for (const b of rows) {
     const a = b.slot.activity;
-    const r = by.get(a.id) ?? { id: a.id, name: i18nName(a.nameI18n), bookings: 0, participants: 0, revenue: 0n };
+    const r = by.get(a.id) ?? {
+      id: a.id,
+      name: i18nName(a.nameI18n),
+      bookings: 0,
+      participants: 0,
+      revenue: 0n,
+    };
     r.bookings += 1;
     r.participants += b.participants;
     participants += b.participants;

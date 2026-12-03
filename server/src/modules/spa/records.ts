@@ -64,14 +64,20 @@ export async function guestRecords(ctx: Ctx, q: z.infer<typeof recordsQuery>) {
 }
 
 /** Notes of an appointment in progress or completed (one record per appointment). */
-export async function saveRecord(ctx: Ctx, appointmentId: string, input: z.infer<typeof recordBody>) {
+export async function saveRecord(
+  ctx: Ctx,
+  appointmentId: string,
+  input: z.infer<typeof recordBody>,
+) {
   const a = await loadAppointment(ctx, appointmentId);
   if (a.status !== 'IN_PROGRESS' && a.status !== 'COMPLETED')
     throw conflict('Notes are taken during or after the treatment', { reason: 'NOT_STARTED' });
   const existing = await ctx.db.treatmentRecord.findFirst({ where: { appointmentId } });
   const data = {
     ...(input.therapistNotes !== undefined ? { therapistNotes: input.therapistNotes } : {}),
-    ...(input.contraindications !== undefined ? { contraindications: input.contraindications } : {}),
+    ...(input.contraindications !== undefined
+      ? { contraindications: input.contraindications }
+      : {}),
   };
   const r = existing
     ? await ctx.db.treatmentRecord.update({ where: { id: existing.id }, data })

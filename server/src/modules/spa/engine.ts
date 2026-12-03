@@ -226,7 +226,10 @@ export function checkSlot(
   const inHours = [0, -1].some((shift) => {
     const ref = new Date(block.start + shift * 86_400_000);
     const day = ref.toISOString().slice(0, 10);
-    const days = [day, new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)];
+    const days = [
+      day,
+      new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10),
+    ];
     return days.some((d) =>
       therapist.hours.some((h) => {
         if (h.weekday !== weekdayOf(d)) return false;

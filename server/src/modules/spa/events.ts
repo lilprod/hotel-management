@@ -32,11 +32,7 @@ export function publishSpaEvent(
   } as unknown as Prisma.InputJsonValue);
 }
 
-export function publishActivityEvent(
-  tx: Tx,
-  propertyId: string,
-  data: Record<string, unknown>,
-) {
+export function publishActivityEvent(tx: Tx, propertyId: string, data: Record<string, unknown>) {
   return publishEvent(tx, ACTIVITY_EVENTS.slotChanged, {
     propertyId,
     ...data,

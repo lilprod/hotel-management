@@ -64,9 +64,11 @@ export function shareToUnits(share: string | number): number {
  */
 export function splitByWeights(total: number, weights: readonly number[]): number[] {
   if (!weights.length) return [];
-  if (!Number.isSafeInteger(total) || total < 0) throw new Error('total must be a safe integer ≥ 0');
+  if (!Number.isSafeInteger(total) || total < 0)
+    throw new Error('total must be a safe integer ≥ 0');
   const w = weights.every((x) => x === 0) ? weights.map(() => 1) : weights;
-  if (w.some((x) => !Number.isSafeInteger(x) || x < 0)) throw new Error('weights must be integers ≥ 0');
+  if (w.some((x) => !Number.isSafeInteger(x) || x < 0))
+    throw new Error('weights must be integers ≥ 0');
   const sum = BigInt(w.reduce((a, b) => a + b, 0));
   const t = BigInt(total);
   const base = w.map((x) => (t * BigInt(x)) / sum);

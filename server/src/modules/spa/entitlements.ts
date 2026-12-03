@@ -31,7 +31,11 @@ export async function consumeEntitlement(
   if (e.packageBooking.guestId !== expect.guestId)
     throw conflict('This package belongs to another client', { reason: 'ENTITLEMENT_OTHER_GUEST' });
   if (e.used + units > e.qty)
-    throw conflict('Every right of this package was used', { reason: 'ENTITLEMENT_USED_UP', qty: e.qty, used: e.used });
+    throw conflict('Every right of this package was used', {
+      reason: 'ENTITLEMENT_USED_UP',
+      qty: e.qty,
+      used: e.used,
+    });
   await tx.packageEntitlement.update({ where: { id }, data: { used: { increment: units } } });
   return e;
 }

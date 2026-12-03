@@ -8,7 +8,10 @@ const i18n = z
   .object({ fr: z.string().trim().min(1).max(160), en: z.string().trim().max(160).optional() })
   .strict();
 const i18nText = z
-  .object({ fr: z.string().trim().max(2000).optional(), en: z.string().trim().max(2000).optional() })
+  .object({
+    fr: z.string().trim().max(2000).optional(),
+    en: z.string().trim().max(2000).optional(),
+  })
   .strict();
 const code = z.string().trim().min(1).max(40);
 const instant = z.string().datetime({ offset: true });
@@ -162,7 +165,9 @@ export const listAppointmentsQuery = z.object({
   to: dayString,
   therapistId: uuid.optional(),
   guestId: uuid.optional(),
-  status: z.enum(['BOOKED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'NO_SHOW']).optional(),
+  status: z
+    .enum(['BOOKED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'NO_SHOW'])
+    .optional(),
 });
 
 export const statusBody = z.object({ status: z.enum(['CONFIRMED', 'IN_PROGRESS', 'COMPLETED']) });
