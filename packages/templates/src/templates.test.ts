@@ -29,7 +29,7 @@ const data = {
 describe('default templates', () => {
   it('ships every expected code in FR and EN with whitelisted variables only', () => {
     const codes = DEFAULT_TEMPLATES.map((t) => t.code);
-    expect(codes).toHaveLength(23);
+    expect(codes).toHaveLength(24);
     for (const t of DEFAULT_TEMPLATES)
       for (const l of ['fr', 'en'] as const) {
         const c = t.content[l];
@@ -311,6 +311,10 @@ describe('guest and billing notices wired by the modules', () => {
       hotel,
       audit: { businessDate: '2026-11-12', reasons: 'PENDING_ARRIVALS', url: '' },
     },
+    low_stock_alert: {
+      hotel,
+      stock: { item: 'Riz parfumé', warehouse: 'Cuisine', qty: 4, min: 10, unit: 'kg', url: '' },
+    },
     payment_declaration_rejected: {
       owner: { name: 'Ama Kodjo' },
       hotel: { name: 'Hôtel du Lac' },
@@ -427,5 +431,35 @@ describe('night audit report and localized night designations', () => {
     expect(en).toContain('Rooms');
     expect(en).toContain('Open cash sessions : 1');
     expect(DOCUMENT_PAPER.night_audit_report).toBe('A4');
+  });
+});
+
+describe('purchase order document (L12)', () => {
+  const data = {
+    number: 'BC-2026-00001',
+    issuedOn: '2026-12-02',
+    expectedOn: '2026-12-05',
+    buyer: { name: 'Hôtel du Lac', address: 'Lomé' },
+    supplier: { name: 'Marché de Lomé SARL', contactName: 'Koffi', phone: '+228 90 11 22 33' },
+    lines: [
+      {
+        sku: 'RIZ',
+        description: 'Riz parfumé <sac>',
+        unit: 'sac 50 kg',
+        quantity: 2,
+        unitCost: { amount: 30000, currency: 'XOF' },
+        amount: { amount: 60000, currency: 'XOF' },
+      },
+    ],
+    total: { amount: 60000, currency: 'XOF' },
+  };
+  it('renders in FR and EN with escaped values and a total', () => {
+    const fr = renderDocumentHtml('purchase_order', data);
+    expect(fr).toContain('BON DE COMMANDE');
+    expect(fr).toContain('BC-2026-00001');
+    expect(fr).toContain('Riz parfumé &lt;sac&gt;');
+    expect(fr).not.toContain('<sac>');
+    expect(renderDocumentHtml('purchase_order', data, {}, 'en')).toContain('PURCHASE ORDER');
+    expect(DOCUMENT_PAPER.purchase_order).toBe('A4');
   });
 });

@@ -17,6 +17,7 @@ import {
 } from './orders.js';
 import { outletRef } from './common.js';
 import type { itemStatusBody, kitchenQuery, sendBody } from './schemas.js';
+import { stockOnSent } from './stock-hook.js';
 
 /** Width of an 80 mm thermal ticket, in characters (font A). */
 export const TICKET_WIDTH = 42;
@@ -128,6 +129,13 @@ export async function sendToKitchen(ctx: Ctx, id: string, input: z.infer<typeof 
       data: { status: 'SENT', sentAt: at },
     });
     await syncStatus(tx, id);
+    // Stock (L12): the recipes of the lines being prepared leave the store, in this transaction.
+    await stockOnSent(
+      ctx,
+      tx,
+      { id, number: o.number, propertyId: o.propertyId, outlet: o.outlet },
+      pending.map((i) => ({ id: i.id, menuItemId: i.menuItemId, qty: i.qty })),
+    );
     for (const [station, items] of groups) {
       await publishRestaurantEvent(tx, RESTAURANT_EVENTS.kitchenTicket, outletRef(o.outlet), {
         orderId: id,

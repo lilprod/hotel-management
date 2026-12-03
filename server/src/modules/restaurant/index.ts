@@ -5,6 +5,8 @@ import { restaurantRouter } from './routes.js';
 export { RESTAURANT_EVENTS, RESTAURANT_DEPARTMENT } from './events.js';
 export { setMenuAvailabilityProvider } from './menu.js';
 export type { AvailabilityProvider, AvailabilityProbe } from './menu.js';
+export { setOrderStockHook } from './stock-hook.js';
+export type { OrderStockHook, StockLine, StockOrderRef } from './stock-hook.js';
 
 /**
  * Restaurant points of sale (L11): outlets, floor plan, menu, orders and kitchen, room charge

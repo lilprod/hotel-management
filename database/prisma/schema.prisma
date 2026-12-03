@@ -2029,6 +2029,7 @@ model Outlet {
   dailySpecials     DailySpecial[]
   orders            Order[]
   tableReservations TableReservation[]
+  warehouses        Warehouse[]
 
   @@index([tenantId])
   @@index([propertyId])
@@ -2044,11 +2045,17 @@ model Warehouse {
   property           Property            @relation(fields: [propertyId], references: [id])
   departmentId       String?             @map("department_id") @db.Uuid
   department         Department?         @relation(fields: [departmentId], references: [id])
+  /// Point of sale served by this store (the recipes of its orders consume from it).
+  outletId           String?             @map("outlet_id") @db.Uuid
+  outlet             Outlet?             @relation(fields: [outletId], references: [id])
+  /// STORE, KITCHEN, BAR, HOUSEKEEPING, MAINTENANCE, MINIBAR or OTHER (L12).
+  kind               String              @default("STORE")
   name               String
   isActive           Boolean             @default(true) @map("is_active")
   deletedAt          DateTime?           @map("deleted_at") @db.Timestamptz(6)
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  minibarCounts      MinibarCount[]
   stockMovements     StockMovement[]
   stockCounts        StockCount[]
   purchaseOrders     PurchaseOrder[]
@@ -2059,6 +2066,7 @@ model Warehouse {
   @@index([tenantId])
   @@index([propertyId])
   @@index([departmentId])
+  @@index([outletId])
   @@map("warehouses")
 }
 
@@ -2078,12 +2086,21 @@ model StockMovement {
   sourceType      String?           @map("source_type")
   sourceId        String?           @map("source_id") @db.Uuid
   reason          String?
+  /// Movement cancelled by this one (counter-entry); a movement is cancelled at most once.
+  reversalOfId    String?           @unique @map("reversal_of_id") @db.Uuid
+  reversalOf      StockMovement?    @relation("StockMovementReversal", fields: [reversalOfId], references: [id])
+  reversal        StockMovement?    @relation("StockMovementReversal")
+  /// Quantity on hand in the warehouse right after the movement (stock unit).
+  balanceAfter    Decimal?          @map("balance_after") @db.Decimal(14, 3)
+  /// Signed value of the movement: qty x unit_cost, rounded half away from zero to the minor unit.
+  totalCost       BigInt?           @map("total_cost")
   createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   createdBy       String?           @map("created_by") @db.Uuid
 
   @@index([itemId, warehouseId])
   @@index([tenantId, sourceType, sourceId])
   @@index([warehouseId])
+  @@index([tenantId, createdAt])
   @@map("stock_movements")
 }
 
@@ -2118,6 +2135,8 @@ model StockCountLine {
   item        InventoryItem @relation(fields: [itemId], references: [id])
   expectedQty Decimal       @map("expected_qty") @db.Decimal(14, 3)
   countedQty  Decimal?      @map("counted_qty") @db.Decimal(14, 3)
+  /// Average cost at validation (valuation of the variance).
+  unitCost    BigInt        @default(0) @map("unit_cost")
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -2128,22 +2147,24 @@ model StockCountLine {
 }
 
 model Supplier {
-  id             String          @id @default(uuid(7)) @db.Uuid
-  tenantId       String          @map("tenant_id") @db.Uuid
-  tenant         Tenant          @relation(fields: [tenantId], references: [id])
-  name           String
-  contactName    String?         @map("contact_name")
-  phone          String?
-  email          String?
-  address        String?
-  taxId          String?         @map("tax_id")
-  paymentTerms   String?         @map("payment_terms")
-  isActive       Boolean         @default(true) @map("is_active")
-  deletedAt      DateTime?       @map("deleted_at") @db.Timestamptz(6)
-  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
-  purchaseOrders PurchaseOrder[]
-  inventoryItems InventoryItem[]
+  id                 String              @id @default(uuid(7)) @db.Uuid
+  tenantId           String              @map("tenant_id") @db.Uuid
+  tenant             Tenant              @relation(fields: [tenantId], references: [id])
+  name               String
+  contactName        String?             @map("contact_name")
+  phone              String?
+  email              String?
+  address            String?
+  taxId              String?             @map("tax_id")
+  paymentTerms       String?             @map("payment_terms")
+  leadTimeDays       Int?                @map("lead_time_days")
+  isActive           Boolean             @default(true) @map("is_active")
+  deletedAt          DateTime?           @map("deleted_at") @db.Timestamptz(6)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  purchaseOrders     PurchaseOrder[]
+  inventoryItems     InventoryItem[]
+  reorderSuggestions ReorderSuggestion[]
 
   @@index([tenantId])
   @@map("suppliers")
@@ -2162,6 +2183,11 @@ model PurchaseOrder {
   number             String
   status             PurchaseOrderStatus @default(DRAFT)
   orderedAt          DateTime?           @map("ordered_at") @db.Timestamptz(6)
+  sentAt             DateTime?           @map("sent_at") @db.Timestamptz(6)
+  closedAt           DateTime?           @map("closed_at") @db.Timestamptz(6)
+  cancelledAt        DateTime?           @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason       String?             @map("cancel_reason")
+  pdfFileId          String?             @map("pdf_file_id") @db.Uuid
   expectedAt         DateTime?           @map("expected_at") @db.Date
   currency           String              @default("XOF") @db.Char(3)
   total              BigInt              @default(0)
@@ -3265,10 +3291,20 @@ model InventoryItem {
   supplier           Supplier?           @relation(fields: [supplierId], references: [id])
   sku                String
   name               String
+  /// Stock unit (the unit of `stock_levels.qty` and of `avg_cost`).
   unit               String
+  /// Purchase unit and number of stock units it contains (integer conversion).
+  purchaseUnit       String?             @map("purchase_unit")
+  purchaseFactor     Int                 @default(1) @map("purchase_factor")
+  /// Consumption unit (recipes) and number of consumption units in one stock unit.
+  consumptionUnit    String?             @map("consumption_unit")
+  consumptionFactor  Int                 @default(1) @map("consumption_factor")
   category           String?
   minQty             Decimal             @default(0) @map("min_qty") @db.Decimal(14, 3)
   reorderQty         Decimal             @default(0) @map("reorder_qty") @db.Decimal(14, 3)
+  safetyQty          Decimal             @default(0) @map("safety_qty") @db.Decimal(14, 3)
+  /// Default selling price per stock unit (minibar, shop), in minor units.
+  salePrice          BigInt?             @map("sale_price")
   currency           String              @default("XOF") @db.Char(3)
   avgCost            BigInt              @default(0) @map("avg_cost")
   leadTimeDays       Int?                @map("lead_time_days")
@@ -3300,6 +3336,9 @@ model StockLevel {
   warehouseId String        @map("warehouse_id") @db.Uuid
   warehouse   Warehouse     @relation(fields: [warehouseId], references: [id])
   qty         Decimal       @default(0) @db.Decimal(14, 3)
+  /// Per-warehouse thresholds; null = those of the item.
+  minQty      Decimal?      @map("min_qty") @db.Decimal(14, 3)
+  reorderQty  Decimal?      @map("reorder_qty") @db.Decimal(14, 3)
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -3352,8 +3391,12 @@ model PurchaseOrderLine {
   purchaseOrder     PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
   itemId            String             @map("item_id") @db.Uuid
   item              InventoryItem      @relation(fields: [itemId], references: [id])
+  /// Ordered quantity, in the purchase unit of the item.
   qty               Decimal            @db.Decimal(14, 3)
   receivedQty       Decimal            @default(0) @map("received_qty") @db.Decimal(14, 3)
+  /// Stock units per purchase unit when the order was written.
+  purchaseFactor    Int                @default(1) @map("purchase_factor")
+  unit              String?
   currency          String             @default("XOF") @db.Char(3)
   unitCost          BigInt             @map("unit_cost")
   amount            BigInt
@@ -3376,6 +3419,8 @@ model GoodsReceipt {
   warehouseId       String             @map("warehouse_id") @db.Uuid
   warehouse         Warehouse          @relation(fields: [warehouseId], references: [id])
   receivedAt        DateTime           @default(now()) @map("received_at") @db.Timestamptz(6)
+  /// Delivery note number of the supplier.
+  reference         String?
   notes             String?
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -3420,7 +3465,15 @@ model ReorderSuggestion {
   warehouse       Warehouse               @relation(fields: [warehouseId], references: [id])
   purchaseOrderId String?                 @map("purchase_order_id") @db.Uuid
   purchaseOrder   PurchaseOrder?          @relation(fields: [purchaseOrderId], references: [id])
+  supplierId      String?                 @map("supplier_id") @db.Uuid
+  supplier        Supplier?               @relation(fields: [supplierId], references: [id])
   suggestedQty    Decimal                 @map("suggested_qty") @db.Decimal(14, 3)
+  currentQty      Decimal                 @default(0) @map("current_qty") @db.Decimal(14, 3)
+  avgDaily        Decimal                 @default(0) @map("avg_daily") @db.Decimal(14, 3)
+  leadDays        Int                     @default(0) @map("lead_days")
+  safetyQty       Decimal                 @default(0) @map("safety_qty") @db.Decimal(14, 3)
+  onOrderQty      Decimal                 @default(0) @map("on_order_qty") @db.Decimal(14, 3)
+  runDate         DateTime?               @map("run_date") @db.Date
   reason          String?
   generatedAt     DateTime                @default(now()) @map("generated_at") @db.Timestamptz(6)
   status          ReorderSuggestionStatus @default(OPEN)
@@ -3431,6 +3484,7 @@ model ReorderSuggestion {
   @@index([itemId])
   @@index([warehouseId])
   @@index([purchaseOrderId])
+  @@index([supplierId])
   @@map("reorder_suggestions")
 }
 
@@ -3802,28 +3856,35 @@ model MinibarTemplate {
 }
 
 model MinibarCount {
-  id         String           @id @default(uuid(7)) @db.Uuid
-  tenantId   String           @map("tenant_id") @db.Uuid
-  tenant     Tenant           @relation(fields: [tenantId], references: [id])
-  roomId     String           @map("room_id") @db.Uuid
-  room       Room             @relation(fields: [roomId], references: [id])
-  stayId     String?          @map("stay_id") @db.Uuid
-  stay       Stay?            @relation(fields: [stayId], references: [id])
-  templateId String?          @map("template_id") @db.Uuid
-  template   MinibarTemplate? @relation(fields: [templateId], references: [id])
-  folioId    String?          @map("folio_id") @db.Uuid
-  folio      Folio?           @relation(fields: [folioId], references: [id])
-  countedAt  DateTime         @default(now()) @map("counted_at") @db.Timestamptz(6)
-  lines      Json
-  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy  String?          @map("created_by") @db.Uuid
+  id          String           @id @default(uuid(7)) @db.Uuid
+  tenantId    String           @map("tenant_id") @db.Uuid
+  tenant      Tenant           @relation(fields: [tenantId], references: [id])
+  roomId      String           @map("room_id") @db.Uuid
+  room        Room             @relation(fields: [roomId], references: [id])
+  stayId      String?          @map("stay_id") @db.Uuid
+  stay        Stay?            @relation(fields: [stayId], references: [id])
+  templateId  String?          @map("template_id") @db.Uuid
+  template    MinibarTemplate? @relation(fields: [templateId], references: [id])
+  folioId     String?          @map("folio_id") @db.Uuid
+  folio       Folio?           @relation(fields: [folioId], references: [id])
+  warehouseId String?          @map("warehouse_id") @db.Uuid
+  warehouse   Warehouse?       @relation(fields: [warehouseId], references: [id])
+  currency    String           @default("XOF") @db.Char(3)
+  /// Amount re-invoiced to the folio (minor units); 0 until posted.
+  totalAmount BigInt           @default(0) @map("total_amount")
+  postedAt    DateTime?        @map("posted_at") @db.Timestamptz(6)
+  countedAt   DateTime         @default(now()) @map("counted_at") @db.Timestamptz(6)
+  lines       Json
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy   String?          @map("created_by") @db.Uuid
 
   @@index([tenantId])
   @@index([roomId])
   @@index([stayId])
   @@index([templateId])
   @@index([folioId])
+  @@index([warehouseId])
   @@map("minibar_counts")
 }
 
@@ -4427,6 +4488,7 @@ enum PurchaseOrderStatus {
   PARTIAL
   RECEIVED
   CANCELLED
+  CLOSED
 
   @@map("purchase_order_status")
 }

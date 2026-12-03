@@ -34,6 +34,7 @@ import {
 } from './common.js';
 import { publishRestaurantEvent, RESTAURANT_EVENTS } from './events.js';
 import { stockAvailability } from './menu.js';
+import { stockOnVoided } from './stock-hook.js';
 import type {
   addItemsBody,
   createOrderBody,
@@ -729,6 +730,15 @@ export async function voidLine(
     });
     await recalc(tx, orderId);
     await syncStatus(tx, orderId);
+    // Stock (L12): a sent line had consumed its recipe; the counter-entry puts it back.
+    if (sent)
+      await stockOnVoided(
+        ctx,
+        tx,
+        { id: o.id, number: o.number, propertyId: o.propertyId, outlet: o.outlet },
+        [itemId],
+        input.reason,
+      );
     if (sent)
       await publishRestaurantEvent(tx, RESTAURANT_EVENTS.itemStatus, outletRef(o.outlet), {
         orderId,

@@ -36,6 +36,7 @@ import {
   type OrderRow,
 } from './orders.js';
 import type { payBody, roomChargeBody, voidBody } from './schemas.js';
+import { stockOnVoided } from './stock-hook.js';
 
 type FolioRowT = Awaited<ReturnType<typeof lockFolio>>;
 
@@ -358,6 +359,14 @@ export async function voidOrder(ctx: Ctx, id: string, input: z.infer<typeof void
         createdBy: ctx.userId,
       },
     });
+    // Stock (L12): every line of the order that had consumed its recipe is put back.
+    await stockOnVoided(
+      ctx,
+      tx,
+      { id: o.id, number: o.number, propertyId: o.propertyId, outlet: o.outlet },
+      o.orderItems.filter((i) => i.status !== 'PENDING').map((i) => i.id),
+      input.reason,
+    );
     await freeTableIfIdle(tx, o.tableId);
     const fresh = await tx.order.findFirstOrThrow({ where: { id }, include: orderInclude });
     await orderEvent(tx, fresh, 'voided', fresh);

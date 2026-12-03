@@ -71,6 +71,7 @@ export function departmentsFromPermissions(permissions: readonly string[]): stri
   if (hasPermission(permissions, 'maintenance.read')) out.add('MAINTENANCE');
   if (hasPermission(permissions, 'front_desk.read')) out.add('FRONT_DESK');
   if (hasPermission(permissions, 'restaurant.orders.read')) out.add('RESTAURANT');
+  if (hasPermission(permissions, 'inventory.read')) out.add('INVENTORY');
   return [...out];
 }
 

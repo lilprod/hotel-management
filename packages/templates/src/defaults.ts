@@ -782,4 +782,32 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplateDef[] = [
       },
     },
   },
+  {
+    code: 'low_stock_alert',
+    audience: 'user',
+    mandatory: false,
+    variables: ['hotel.name', 'stock.item', 'stock.warehouse', 'stock.qty', 'stock.min', 'stock.unit', 'stock.url'],
+    content: {
+      fr: {
+        subject: 'Stock bas : {{stock.item}} - {{hotel.name}}',
+        title: 'Stock bas',
+        paragraphs: [
+          '{{stock.item}} est tombé à {{stock.qty}} {{stock.unit}} dans le magasin {{stock.warehouse}} de {{hotel.name}} (minimum : {{stock.min}} {{stock.unit}}).',
+          'Consultez les suggestions de réapprovisionnement pour préparer une commande.',
+        ],
+        cta: { label: 'Voir les alertes', url: 'stock.url' },
+        sms: '{{hotel.name}} : stock bas {{stock.item}} ({{stock.qty}} {{stock.unit}}, {{stock.warehouse}}).',
+      },
+      en: {
+        subject: 'Low stock: {{stock.item}} - {{hotel.name}}',
+        title: 'Low stock',
+        paragraphs: [
+          '{{stock.item}} is down to {{stock.qty}} {{stock.unit}} in the {{stock.warehouse}} store of {{hotel.name}} (minimum: {{stock.min}} {{stock.unit}}).',
+          'Check the reorder suggestions to prepare a purchase order.',
+        ],
+        cta: { label: 'View alerts', url: 'stock.url' },
+        sms: '{{hotel.name}}: low stock {{stock.item}} ({{stock.qty}} {{stock.unit}}, {{stock.warehouse}}).',
+      },
+    },
+  },
 ];

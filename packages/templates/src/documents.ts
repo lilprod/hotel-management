@@ -11,6 +11,7 @@ export const DOCUMENT_TYPES = [
   'police_form',
   'police_register',
   'night_audit_report',
+  'purchase_order',
 ] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 
@@ -176,6 +177,18 @@ export interface NightAuditReportData {
   warnings?: { code: string; count: number }[];
 }
 
+/** Purchase order sent to a supplier (L12, OP-74). Quantities are in the purchase unit. */
+export interface PurchaseOrderData {
+  number: string;
+  issuedOn: string;
+  expectedOn?: string;
+  buyer: DocParty;
+  supplier: { name: string; contactName?: string; address?: string; phone?: string; email?: string };
+  lines: { sku: string; description: string; unit: string; quantity: number; unitCost: MoneyValue; amount: MoneyValue }[];
+  total: MoneyValue;
+  notes?: string;
+}
+
 export type DocumentData = {
   invoice: InvoiceData;
   receipt: ReceiptData;
@@ -183,6 +196,7 @@ export type DocumentData = {
   police_form: PoliceFormData;
   police_register: PoliceRegisterData;
   night_audit_report: NightAuditReportData;
+  purchase_order: PurchaseOrderData;
 };
 
 const L = {
@@ -534,6 +548,7 @@ export const DOCUMENT_PAPER: Record<DocumentType, 'A4' | 'ticket80'> = {
   police_form: 'A4',
   police_register: 'A4',
   night_audit_report: 'A4',
+  purchase_order: 'A4',
 };
 
 const NA = {
@@ -655,6 +670,72 @@ ${d.warnings?.length ? `<h3>${t.warnings}</h3><ul>${d.warnings.map((w) => `<li>$
   return shell(`${t.title} ${d.businessDate}`, BASE_CSS(b, 'A4'), body, lang);
 }
 
+const PO = {
+  fr: {
+    title: 'BON DE COMMANDE',
+    number: 'N°',
+    date: 'Date',
+    expected: 'Livraison souhaitée',
+    from: 'Acheteur',
+    to: 'Fournisseur',
+    sku: 'Réf.',
+    description: 'Désignation',
+    unit: 'Unité',
+    qty: 'Qté',
+    unitCost: 'Prix unitaire',
+    amount: 'Montant',
+    total: 'Total',
+    notes: 'Remarques',
+    contact: 'À l’attention de',
+  },
+  en: {
+    title: 'PURCHASE ORDER',
+    number: 'No.',
+    date: 'Date',
+    expected: 'Requested delivery',
+    from: 'Buyer',
+    to: 'Supplier',
+    sku: 'Ref.',
+    description: 'Description',
+    unit: 'Unit',
+    qty: 'Qty',
+    unitCost: 'Unit price',
+    amount: 'Amount',
+    total: 'Total',
+    notes: 'Notes',
+    contact: 'Attn.',
+  },
+} as const;
+
+function purchaseOrderHtml(d: PurchaseOrderData, b: Branding, lang: Locale): string {
+  const t = PO[lang];
+  const lt = L[lang];
+  const rows = d.lines
+    .map(
+      (l) =>
+        `<tr><td>${e(l.sku)}</td><td>${e(l.description)}</td><td>${e(l.unit)}</td><td class="r">${e(l.quantity)}</td><td class="r">${m(l.unitCost)}</td><td class="r">${m(l.amount)}</td></tr>`,
+    )
+    .join('');
+  const sup = d.supplier;
+  const supplier = [
+    `<strong>${e(sup.name)}</strong>`,
+    sup.contactName && `${t.contact} ${e(sup.contactName)}`,
+    sup.address && e(sup.address),
+    sup.phone && e(sup.phone),
+    sup.email && e(sup.email),
+  ]
+    .filter(Boolean)
+    .join('<br/>');
+  const body = `<div style="padding:15mm">
+<table><tr><td style="border:0">${logo(b, d.buyer.name)}</td><td style="border:0" class="r"><h1>${t.title}</h1>${t.number} <strong>${e(d.number)}</strong><br/>${t.date} : ${e(formatDocDate(d.issuedOn, lang))}${d.expectedOn ? `<br/>${t.expected} : ${e(formatDocDate(d.expectedOn, lang))}` : ''}</td></tr></table>
+<table style="margin-top:12px"><tr><td style="border:0;width:50%">${party(t.from, d.buyer, lt)}</td><td style="border:0"><div class="box"><div class="muted">${t.to}</div>${supplier}</div></td></tr></table>
+<table style="margin-top:14px"><thead><tr><th>${t.sku}</th><th>${t.description}</th><th>${t.unit}</th><th class="r">${t.qty}</th><th class="r">${t.unitCost}</th><th class="r">${t.amount}</th></tr></thead><tbody>${rows}</tbody></table>
+<table class="totals" style="margin-top:8px;width:50%;margin-left:auto"><tr class="grand"><td>${t.total}</td><td class="r">${m(d.total)}</td></tr></table>
+${d.notes ? `<p style="margin-top:14px"><strong>${t.notes}</strong><br/>${e(d.notes)}</p>` : ''}
+<p class="muted" style="margin-top:20px;text-align:center;font-size:9px">${footerHtml(d.buyer, b, lt)}</p></div>`;
+  return shell(`${t.title} ${d.number}`, BASE_CSS(b, 'A4'), body, lang);
+}
+
 /** Pure HTML rendering of a printable document. The PDF step (Gotenberg) lives in the server. */
 export function renderDocumentHtml<T extends DocumentType>(
   type: T,
@@ -677,6 +758,8 @@ export function renderDocumentHtml<T extends DocumentType>(
       return policeRegisterHtml(data as PoliceRegisterData, b, lang);
     case 'night_audit_report':
       return nightAuditHtml(data as NightAuditReportData, b, lang);
+    case 'purchase_order':
+      return purchaseOrderHtml(data as PurchaseOrderData, b, lang);
     default:
       throw new Error(`Unknown document type ${String(type)}`);
   }
