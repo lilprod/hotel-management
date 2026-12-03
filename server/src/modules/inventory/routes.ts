@@ -434,7 +434,7 @@ export const inventoryRouter = createModuleRouter()
     method: 'post',
     path: '/purchase-orders/:id/send',
     tags,
-    summary: 'Send the order (assigns the gap-free number)',
+    summary: 'Send the order to the supplier',
     middleware: [po, feature],
     request: { params: idParams },
     handler: (req) => withRCtx(req, (ctx) => sendPo(ctx, req.valid.params.id)),
