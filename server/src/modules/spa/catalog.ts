@@ -28,7 +28,7 @@ import type {
   unavailabilityBody,
   unavailabilityQuery,
 } from './schemas.js';
-import { localDayRange } from './time.js';
+import { localDayRange, localStamp } from './time.js';
 
 type Body<T extends z.ZodType> = z.infer<T>;
 type ServiceRow = Prisma.SpaServiceGetPayload<object>;
@@ -414,7 +414,14 @@ export async function listUnavailabilities(ctx: Ctx, q: Body<typeof unavailabili
     where: { propertyId: p.id, startAt: { lt: to }, endAt: { gt: from } },
     orderBy: { startAt: 'asc' },
   });
-  return { items: rows.map(toUnavailability) };
+  return {
+    timezone: p.timezone,
+    items: rows.map((u) => ({
+      ...toUnavailability(u),
+      localStart: localStamp(u.startAt, p.timezone),
+      localEnd: localStamp(u.endAt, p.timezone),
+    })),
+  };
 }
 
 /**

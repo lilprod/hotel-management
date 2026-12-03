@@ -33,6 +33,8 @@ import { GroupsPage } from './reservations/GroupsPage';
 import { PlanningPage } from './reservations/PlanningPage';
 import { NewReservationPage, ReservationsPage } from './reservations/ReservationsPage';
 import { InventoryPage } from './inventory/InventoryPage';
+import { ActivitiesPage } from './activities/ActivitiesPage';
+import { SpaPage } from './spa/SpaPage';
 import { RestaurantPage } from './restaurant/RestaurantPage';
 import { WaitlistPage } from './reservations/WaitlistPage';
 import { SecurityPage } from './pages/security/SecurityPage';
@@ -109,6 +111,18 @@ function moduleElement(m: (typeof modules)[number]) {
     return (
       <Guard {...guard}>
         <InventoryPage />
+      </Guard>
+    );
+  if (m.key === 'spa')
+    return (
+      <Guard {...guard}>
+        <SpaPage />
+      </Guard>
+    );
+  if (m.key === 'activities')
+    return (
+      <Guard {...guard}>
+        <ActivitiesPage />
       </Guard>
     );
   if (m.key === 'housekeeping')

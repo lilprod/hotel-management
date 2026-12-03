@@ -3,6 +3,7 @@ import { initReactI18next } from 'react-i18next';
 
 import { errorMessages, useUiStore } from '@hm/ui';
 
+import enActivities from './locales/en/activities.json';
 import enAuth from './locales/en/auth.json';
 import enBilling from './locales/en/billing.json';
 import enBranding from './locales/en/branding.json';
@@ -18,9 +19,11 @@ import enRestaurant from './locales/en/restaurant.json';
 import enOnboarding from './locales/en/onboarding.json';
 import enOperations from './locales/en/operations.json';
 import enSecurity from './locales/en/security.json';
+import enSpa from './locales/en/spa.json';
 import enSignup from './locales/en/signup.json';
 import enSettings from './locales/en/settings.json';
 import enSubscription from './locales/en/subscription.json';
+import frActivities from './locales/fr/activities.json';
 import frAuth from './locales/fr/auth.json';
 import frBilling from './locales/fr/billing.json';
 import frBranding from './locales/fr/branding.json';
@@ -36,6 +39,7 @@ import frRestaurant from './locales/fr/restaurant.json';
 import frOnboarding from './locales/fr/onboarding.json';
 import frOperations from './locales/fr/operations.json';
 import frSecurity from './locales/fr/security.json';
+import frSpa from './locales/fr/spa.json';
 import frSignup from './locales/fr/signup.json';
 import frSettings from './locales/fr/settings.json';
 import frSubscription from './locales/fr/subscription.json';
@@ -43,6 +47,7 @@ import frSubscription from './locales/fr/subscription.json';
 void i18n.use(initReactI18next).init({
   resources: {
     fr: {
+      activities: frActivities,
       auth: frAuth,
       billing: frBilling,
       branding: frBranding,
@@ -60,10 +65,12 @@ void i18n.use(initReactI18next).init({
       restaurant: frRestaurant,
       security: frSecurity,
       signup: frSignup,
+      spa: frSpa,
       settings: frSettings,
       subscription: frSubscription,
     },
     en: {
+      activities: enActivities,
       auth: enAuth,
       billing: enBilling,
       branding: enBranding,
@@ -81,6 +88,7 @@ void i18n.use(initReactI18next).init({
       restaurant: enRestaurant,
       security: enSecurity,
       signup: enSignup,
+      spa: enSpa,
       settings: enSettings,
       subscription: enSubscription,
     },
@@ -89,6 +97,7 @@ void i18n.use(initReactI18next).init({
   fallbackLng: 'fr',
   supportedLngs: ['fr', 'en'],
   ns: [
+    'activities',
     'auth',
     'billing',
     'branding',
@@ -104,6 +113,7 @@ void i18n.use(initReactI18next).init({
     'security',
     'settings',
     'signup',
+    'spa',
     'subscription',
   ],
   defaultNS: 'common',
