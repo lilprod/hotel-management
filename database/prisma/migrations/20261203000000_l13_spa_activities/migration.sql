@@ -390,7 +390,7 @@ ALTER TABLE "appointments" ADD CONSTRAINT appointments_treatment_room_no_overlap
 CREATE OR REPLACE FUNCTION hm_appointment_guard() RETURNS trigger
   LANGUAGE plpgsql AS $fn$
 DECLARE
-  settle text[] := ARRAY['guest_id', 'updated_at', 'folio_id', 'settlement', 'settled_at',
+  settle text[] := ARRAY['guest_id', 'updated_at', 'folio_id', 'settlement', 'settled_at', 'stay_id', 'reservation_id',
                          'business_date', 'fee_amount', 'block_start_at', 'block_end_at'];
   reverse text[] := ARRAY['guest_id', 'updated_at', 'reversed_at', 'reversed_by', 'reversal_reason',
                           'block_start_at', 'block_end_at'];
