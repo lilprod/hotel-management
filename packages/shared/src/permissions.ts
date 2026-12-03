@@ -35,6 +35,11 @@ export const PERMISSION_CATALOG = {
     'tables.manage',
     'reservations.manage',
     'menu.manage',
+    // L11: dedicated, audited permissions (not covered by the `orders.*` wildcard).
+    'outlets.manage',
+    'discounts.apply',
+    'comps.apply',
+    'reports.read',
   ],
   spa: [
     'appointments.read',
@@ -87,6 +92,8 @@ export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
   'front_desk.override_dirty',
   'front_desk.checkout_with_balance',
   'pos.void',
+  'restaurant.discounts.apply',
+  'restaurant.comps.apply',
   'night_audit.run',
   'loyalty.adjust',
   'spa.records.read',
@@ -227,6 +234,8 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'restaurant.reservations.*',
     'folio.charge_room',
     'pos.pay',
+    // L11: an immediate settlement takes cash on the user's own session.
+    'cash.session',
     'catalog.read',
   ],
   SPA_STAFF: [
