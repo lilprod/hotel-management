@@ -9,7 +9,9 @@ const reason = z.string().trim().min(3).max(200);
 const i18n = z
   .object({ fr: z.string().trim().min(1).max(200), en: z.string().trim().max(200).optional() })
   .strict();
-const timeRange = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM-HH:MM');
+const timeRange = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM-HH:MM');
 
 // ───────────────────────────── outlets ─────────────────────────────
 
@@ -41,7 +43,12 @@ export const residentPrioritySchema = z.object({
   publicAdvanceDays: z.number().int().min(0).max(365).default(7),
   /** QUOTA: share of the covers of a slot kept for residents until `quotaReleaseMinutes` before it. */
   quotaPercent: z.number().int().min(0).max(100).default(30),
-  quotaReleaseMinutes: z.number().int().min(0).max(24 * 60).default(120),
+  quotaReleaseMinutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60)
+    .default(120),
 });
 
 export const reservationConfigSchema = z.object({
@@ -290,7 +297,10 @@ const paymentLine = z.object({
   method: z.enum(['CASH', 'CARD', 'MIXX', 'MOOV_MONEY', 'BANK_TRANSFER', 'LOYALTY_POINTS']),
   amount: money.optional(),
   tenderedAmount: money.optional(),
-  tenderedCurrency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  tenderedCurrency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
   reference: z.string().trim().max(120).optional(),
   points: z.number().int().min(1).optional(),
   guestId: uuid.optional(),

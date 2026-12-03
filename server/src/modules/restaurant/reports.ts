@@ -55,11 +55,20 @@ export async function salesReport(ctx: Ctx, q: z.infer<typeof salesQuery>) {
     include: {
       outlet: { select: { id: true, name: true } },
       waiter: { select: { id: true, name: true } },
-      orderItems: { include: { menuItem: { select: { categoryId: true, category: { select: { id: true, nameI18n: true } } } } } },
+      orderItems: {
+        include: {
+          menuItem: {
+            select: { categoryId: true, category: { select: { id: true, nameI18n: true } } },
+          },
+        },
+      },
     },
   });
 
-  const specs = await specsOf(ctx.db, orders.flatMap((o) => o.orderItems));
+  const specs = await specsOf(
+    ctx.db,
+    orders.flatMap((o) => o.orderItems),
+  );
   const days = new Map<string, Bucket>();
   const outlets = new Map<string, Bucket>();
   const waiters = new Map<string, Bucket>();
@@ -95,7 +104,12 @@ export async function salesReport(ctx: Ctx, q: z.infer<typeof salesQuery>) {
       c.net += num(m.net);
       c.tax += num(m.tax);
       c.total += num(m.total);
-      for (const b of [total, get(days, date, date), get(outlets, o.outletId, o.outlet.name), get(waiters, o.waiterId ?? 'none', o.waiter?.name ?? '')])
+      for (const b of [
+        total,
+        get(days, date, date),
+        get(outlets, o.outletId, o.outlet.name),
+        get(waiters, o.waiterId ?? 'none', o.waiter?.name ?? ''),
+      ])
         b.quantity += i.qty;
     }
   }
@@ -104,7 +118,12 @@ export async function salesReport(ctx: Ctx, q: z.infer<typeof salesQuery>) {
   const folioIds = orders.flatMap((o) => (o.status === 'PAID' && o.folioId ? [o.folioId] : []));
   const payments = folioIds.length
     ? await ctx.db.folioPayment.findMany({
-        where: { folioId: { in: folioIds }, reversedAt: null, reversedById: null, amount: { gt: 0 } },
+        where: {
+          folioId: { in: folioIds },
+          reversedAt: null,
+          reversedById: null,
+          amount: { gt: 0 },
+        },
         select: { method: true, amount: true },
       })
     : [];
@@ -175,7 +194,10 @@ export async function adjustmentsReport(ctx: Ctx, q: z.infer<typeof salesQuery>)
   });
   const userIds = [...new Set(rows.flatMap((r) => (r.createdBy ? [r.createdBy] : [])))];
   const users = userIds.length
-    ? await ctx.db.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } })
+    ? await ctx.db.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, name: true },
+      })
     : [];
   const names = new Map(users.map((u) => [u.id, u.name]));
   const summary: Record<string, { count: number; amount: number }> = {};

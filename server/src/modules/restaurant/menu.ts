@@ -40,7 +40,9 @@ export async function stockAvailability(
   outlet: OutletRow,
   items: readonly { id: string; recipeId: string | null }[],
 ): Promise<ReadonlyMap<string, boolean>> {
-  const probes = items.flatMap((i) => (i.recipeId ? [{ menuItemId: i.id, recipeId: i.recipeId }] : []));
+  const probes = items.flatMap((i) =>
+    i.recipeId ? [{ menuItemId: i.id, recipeId: i.recipeId }] : [],
+  );
   if (!provider || !probes.length) return new Map();
   return provider(ctx, outlet, probes);
 }
@@ -70,7 +72,11 @@ export const toItem = (
   price: num(i.price),
   effectivePrice: extra.special ? num(extra.special.specialPrice) : num(i.price),
   special: extra.special
-    ? { id: extra.special.id, price: num(extra.special.specialPrice), toDate: formatDay(extra.special.toDate) }
+    ? {
+        id: extra.special.id,
+        price: num(extra.special.specialPrice),
+        toDate: formatDay(extra.special.toDate),
+      }
     : null,
   taxId: i.taxId,
   departmentCode: i.departmentCode,
@@ -143,7 +149,11 @@ export async function getMenu(ctx: Ctx, outletId: string, q: z.infer<typeof menu
 
 // ───────────────────────────── categories ─────────────────────────────
 
-export async function createCategory(ctx: Ctx, outletId: string, input: z.infer<typeof categoryBody>) {
+export async function createCategory(
+  ctx: Ctx,
+  outletId: string,
+  input: z.infer<typeof categoryBody>,
+) {
   await loadOutlet(ctx, outletId, { active: true });
   const c = await ctx.db.menuCategory.create({
     data: {
@@ -170,7 +180,10 @@ export async function updateCategory(
   input: z.infer<typeof categoryPatch>,
 ) {
   await loadOutlet(ctx, outletId);
-  must(await ctx.db.menuCategory.findFirst({ where: { id, outletId, deletedAt: null } }), 'Category');
+  must(
+    await ctx.db.menuCategory.findFirst({ where: { id, outletId, deletedAt: null } }),
+    'Category',
+  );
   const c = await ctx.db.menuCategory.update({
     where: { id },
     data: {
@@ -190,12 +203,22 @@ export async function updateCategory(
 
 export async function deleteCategory(ctx: Ctx, outletId: string, id: string) {
   await loadOutlet(ctx, outletId);
-  must(await ctx.db.menuCategory.findFirst({ where: { id, outletId, deletedAt: null } }), 'Category');
+  must(
+    await ctx.db.menuCategory.findFirst({ where: { id, outletId, deletedAt: null } }),
+    'Category',
+  );
   await ctx.db.$transaction(async (tx) => {
     await tx.menuItem.updateMany({ where: { categoryId: id }, data: { categoryId: null } });
-    await tx.menuCategory.update({ where: { id }, data: { deletedAt: new Date(), isActive: false } });
+    await tx.menuCategory.update({
+      where: { id },
+      data: { deletedAt: new Date(), isActive: false },
+    });
   });
-  await ctx.audit({ action: 'restaurant.menu.category.delete', entity: 'menu_category', entityId: id });
+  await ctx.audit({
+    action: 'restaurant.menu.category.delete',
+    entity: 'menu_category',
+    entityId: id,
+  });
 }
 
 // ───────────────────────────── items ─────────────────────────────
@@ -230,7 +253,11 @@ async function checkLinks(
   }
 }
 
-export async function createItem(ctx: Ctx, outletId: string, input: z.infer<typeof createItemBody>) {
+export async function createItem(
+  ctx: Ctx,
+  outletId: string,
+  input: z.infer<typeof createItemBody>,
+) {
   const o = await loadOutlet(ctx, outletId, { active: true });
   await checkLinks(ctx, o, input);
   const prop = must(await ctx.db.property.findFirst({ where: { id: o.propertyId } }), 'Property');
@@ -343,7 +370,11 @@ export async function deleteItem(ctx: Ctx, outletId: string, itemId: string) {
 
 // ───────────────────────────── daily specials ─────────────────────────────
 
-export async function createSpecial(ctx: Ctx, outletId: string, input: z.infer<typeof specialBody>) {
+export async function createSpecial(
+  ctx: Ctx,
+  outletId: string,
+  input: z.infer<typeof specialBody>,
+) {
   const o = await loadOutlet(ctx, outletId, { active: true });
   const { i } = await loadItem(ctx, outletId, input.menuItemId);
   const overlap = await ctx.db.dailySpecial.findFirst({

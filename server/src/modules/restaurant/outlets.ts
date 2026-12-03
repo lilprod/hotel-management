@@ -71,12 +71,16 @@ export async function listOutlets(ctx: Ctx, q: z.infer<typeof listOutletsQuery>)
 
 export async function createOutlet(ctx: Ctx, input: z.infer<typeof createOutletBody>) {
   assertPropertyAccess(ctx, input.propertyId);
-  must(await ctx.db.property.findFirst({ where: { id: input.propertyId, deletedAt: null } }), 'Property');
+  must(
+    await ctx.db.property.findFirst({ where: { id: input.propertyId, deletedAt: null } }),
+    'Property',
+  );
   if (input.departmentId) await assertDepartment(ctx, input.propertyId, input.departmentId);
   const dup = await ctx.db.outlet.findFirst({
     where: { propertyId: input.propertyId, name: input.name, deletedAt: null },
   });
-  if (dup) throw conflict('An outlet with this name already exists', { reason: 'DUPLICATE_OUTLET' });
+  if (dup)
+    throw conflict('An outlet with this name already exists', { reason: 'DUPLICATE_OUTLET' });
   const o = await ctx.db.outlet.create({
     data: {
       tenantId: ctx.tenantId,
@@ -151,12 +155,17 @@ export async function listTables(ctx: Ctx, outletId: string) {
 
 async function floorChanged(ctx: Ctx, o: OutletRow, tableId: string | null, action: string) {
   await ctx.db.$transaction(
-    (tx) => publishRestaurantEvent(tx, RESTAURANT_EVENTS.floorChanged, outletRef(o), { tableId, action }),
+    (tx) =>
+      publishRestaurantEvent(tx, RESTAURANT_EVENTS.floorChanged, outletRef(o), { tableId, action }),
     TX_OPTS,
   );
 }
 
-export async function createTable(ctx: Ctx, outletId: string, input: z.infer<typeof createTableBody>) {
+export async function createTable(
+  ctx: Ctx,
+  outletId: string,
+  input: z.infer<typeof createTableBody>,
+) {
   const o = await loadOutlet(ctx, outletId, { active: true });
   const dup = await ctx.db.diningTable.findFirst({ where: { outletId, number: input.number } });
   if (dup) throw conflict('Table number already used', { reason: 'DUPLICATE_TABLE' });
@@ -284,7 +293,7 @@ const RESERVED_LEAD_MIN = 90;
 const RESERVED_GRACE_MIN = 20;
 
 export async function floorView(ctx: Ctx, outletId: string, at: Date = new Date()) {
-  const o = await loadOutlet(ctx, outletId);
+  await loadOutlet(ctx, outletId);
   const from = new Date(at.getTime() - RESERVED_GRACE_MIN * 60_000);
   const to = new Date(at.getTime() + RESERVED_LEAD_MIN * 60_000);
   const [tables, orders, bookings] = await Promise.all([
@@ -309,8 +318,7 @@ export async function floorView(ctx: Ctx, outletId: string, at: Date = new Date(
     }),
   ]);
   const byTable = new Map<string, typeof orders>();
-  for (const ord of orders)
-    byTable.set(ord.tableId!, [...(byTable.get(ord.tableId!) ?? []), ord]);
+  for (const ord of orders) byTable.set(ord.tableId!, [...(byTable.get(ord.tableId!) ?? []), ord]);
   const nextBooking = new Map<string, (typeof bookings)[number]>();
   for (const b of bookings) if (!nextBooking.has(b.tableId!)) nextBooking.set(b.tableId!, b);
 

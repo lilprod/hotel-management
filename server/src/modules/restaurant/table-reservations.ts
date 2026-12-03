@@ -81,7 +81,9 @@ function localMinutes(at: Date, timeZone: string): number {
 
 const parseRange = (r: string) => {
   const m = /^(\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(r);
-  return m ? { from: Number(m[1]) * 60 + Number(m[2]), to: Number(m[3]) * 60 + Number(m[4]) } : null;
+  return m
+    ? { from: Number(m[1]) * 60 + Number(m[2]), to: Number(m[3]) * 60 + Number(m[4]) }
+    : null;
 };
 
 function ranges(o: OutletRow) {
@@ -150,11 +152,20 @@ export function remainingCovers(
     const quota = Math.floor((capacity * cfg.quotaPercent) / 100);
     kept = Math.max(0, quota - load.residents);
   }
-  return { resident: free, public: Math.max(0, free - kept), keptForResidents: Math.min(kept, free) };
+  return {
+    resident: free,
+    public: Math.max(0, free - kept),
+    keptForResidents: Math.min(kept, free),
+  };
 }
 
 /** Resident: in house (checked in, not checked out), by stay or by guest. */
-async function residentStay(ctx: Ctx, propertyId: string, stayId?: string | null, guestId?: string | null) {
+async function residentStay(
+  ctx: Ctx,
+  propertyId: string,
+  stayId?: string | null,
+  guestId?: string | null,
+) {
   if (stayId) {
     const s = await activeStay(ctx.db, { stayId });
     if (!s || s.propertyId !== propertyId)
@@ -193,7 +204,10 @@ async function assertTableFree(
   if (t.status === 'OUT_OF_SERVICE')
     throw conflict('The table is out of service', { reason: 'TABLE_OUT_OF_SERVICE' });
   if (t.capacity < partySize)
-    throw conflict('The table is too small for this party', { reason: 'TABLE_TOO_SMALL', capacity: t.capacity });
+    throw conflict('The table is too small for this party', {
+      reason: 'TABLE_TOO_SMALL',
+      capacity: t.capacity,
+    });
   const clash = await ctx.db.tableReservation.findFirst({
     where: {
       tableId,
@@ -246,7 +260,8 @@ async function checkRules(
   const allowed = input.resident ? left.resident : left.public;
   if (input.partySize > allowed)
     throw conflict('Not enough covers left for this slot', {
-      reason: !input.resident && left.public < left.resident ? 'RESERVED_FOR_RESIDENTS' : 'SLOT_FULL',
+      reason:
+        !input.resident && left.public < left.resident ? 'RESERVED_FOR_RESIDENTS' : 'SLOT_FULL',
       remaining: allowed,
       capacity,
     });
@@ -259,7 +274,7 @@ export async function createTableReservation(
   now: Date = new Date(),
 ) {
   const o = await loadOutlet(ctx, input.outletId, { active: true });
-  if (!input.guestId && !input.guestName)
+  if (!input.guestId && !input.stayId && !input.guestName)
     throw invalid('guestName', 'A guest or a name is required', 'GUEST_REQUIRED');
   if (input.guestId)
     must(await ctx.db.guest.findFirst({ where: { id: input.guestId, deletedAt: null } }), 'Guest');
@@ -280,8 +295,12 @@ export async function createTableReservation(
         guestId: input.guestId ?? stay?.primaryGuestId ?? null,
         stayId: stay?.stayId ?? null,
         reservationId: stay
-          ? (await tx.reservationRoom.findFirst({ where: { id: stay.reservationRoomId }, select: { reservationId: true } }))
-              ?.reservationId ?? null
+          ? ((
+              await tx.reservationRoom.findFirst({
+                where: { id: stay.reservationRoomId },
+                select: { reservationId: true },
+              })
+            )?.reservationId ?? null)
           : null,
         guestName: input.guestName ?? null,
         phone: input.phone ?? null,
@@ -311,7 +330,10 @@ export async function createTableReservation(
 }
 
 async function loadReservation(ctx: Ctx, id: string) {
-  const r = must(await ctx.db.tableReservation.findFirst({ where: { id }, include }), 'Reservation');
+  const r = must(
+    await ctx.db.tableReservation.findFirst({ where: { id }, include }),
+    'Reservation',
+  );
   const o = await loadOutlet(ctx, r.outletId);
   return { r, o };
 }
@@ -323,7 +345,8 @@ export async function updateTableReservation(
   now: Date = new Date(),
 ) {
   const { r, o } = await loadReservation(ctx, id);
-  if (r.status !== 'BOOKED') throw conflict('Only a booked table can change', { reason: 'NOT_BOOKED' });
+  if (r.status !== 'BOOKED')
+    throw conflict('Only a booked table can change', { reason: 'NOT_BOOKED' });
   const start = input.startAt ? new Date(input.startAt) : r.startAt;
   const partySize = input.partySize ?? r.partySize;
   let end = r.endAt;
@@ -379,7 +402,8 @@ export async function setReservationStatus(
   input: z.infer<typeof reservationStatusBody>,
 ) {
   const { r, o } = await loadReservation(ctx, id);
-  if (r.status === input.status) return { reservation: toReservation(r), order: null as OrderDto | null };
+  if (r.status === input.status)
+    return { reservation: toReservation(r), order: null as OrderDto | null };
   if (!(NEXT[r.status] ?? []).includes(input.status))
     throw conflict(`A ${r.status} booking cannot become ${input.status}`, {
       reason: 'BAD_TRANSITION',

@@ -32,7 +32,8 @@ export async function loadOutlet(
     'Outlet',
   );
   assertPropertyAccess(ctx, o.propertyId);
-  if (opts.active && !o.isActive) throw conflict('The outlet is closed', { reason: 'OUTLET_INACTIVE' });
+  if (opts.active && !o.isActive)
+    throw conflict('The outlet is closed', { reason: 'OUTLET_INACTIVE' });
   return o;
 }
 

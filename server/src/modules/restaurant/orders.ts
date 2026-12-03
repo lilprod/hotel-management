@@ -64,10 +64,7 @@ export type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
 export type ItemRow = OrderRow['orderItems'][number];
 
 export async function loadOrder(ctx: Ctx, id: string): Promise<OrderRow> {
-  const o = must(
-    await ctx.db.order.findFirst({ where: { id }, include: orderInclude }),
-    'Order',
-  );
+  const o = must(await ctx.db.order.findFirst({ where: { id }, include: orderInclude }), 'Order');
   assertPropertyAccess(ctx, o.propertyId);
   return o;
 }
@@ -76,8 +73,7 @@ export async function loadOrder(ctx: Ctx, id: string): Promise<OrderRow> {
 export function assertEditable(o: Pick<OrderRow, 'status' | 'folioId'>) {
   if (!isOpen(o.status))
     throw conflict('The order is closed', { reason: 'ORDER_CLOSED', status: o.status });
-  if (o.folioId)
-    throw conflict('The order is being settled', { reason: 'ORDER_BEING_SETTLED' });
+  if (o.folioId) throw conflict('The order is being settled', { reason: 'ORDER_BEING_SETTLED' });
 }
 
 export async function lockOrder(tx: Tx, id: string) {
@@ -153,7 +149,9 @@ export async function recalc(tx: Tx, orderId: string) {
 }
 
 /** Order status derived from its lines. */
-export function statusFromItems(items: readonly Pick<ItemRow, 'status'>[]): 'OPEN' | 'SENT' | 'SERVED' {
+export function statusFromItems(
+  items: readonly Pick<ItemRow, 'status'>[],
+): 'OPEN' | 'SENT' | 'SERVED' {
   const live = items.filter((i) => i.status !== 'VOID');
   if (!live.length) return 'OPEN';
   if (live.every((i) => i.status === 'SERVED')) return 'SERVED';
@@ -209,7 +207,9 @@ export function toItemDto(i: ItemRow, specs: ReadonlyMap<string, FolioTaxSpec>) 
 
 export async function toOrderDto(ctx: Ctx, o: OrderRow) {
   const specs = await specsOf(ctx.db, o.orderItems);
-  const alerts = o.guestId ? alertsOf((await loadAlerts(asTx(ctx.db), [o.guestId])).get(o.guestId)) : null;
+  const alerts = o.guestId
+    ? alertsOf((await loadAlerts(asTx(ctx.db), [o.guestId])).get(o.guestId))
+    : null;
   return {
     id: o.id,
     number: o.number,
@@ -311,7 +311,10 @@ export async function activeStay(
           id: true,
           roomId: true,
           room: { select: { number: true } },
-          reservationGuests: { select: { guestId: true, isPrimary: true }, orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }] },
+          reservationGuests: {
+            select: { guestId: true, isPrimary: true },
+            orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
+          },
         },
       },
     },
@@ -337,7 +340,9 @@ export async function createOrder(ctx: Ctx, input: z.infer<typeof createOrderBod
   if (input.tableId) {
     if (input.type !== 'DINE_IN') throw invalid('tableId', 'A table applies to a dine-in order');
     const t = must(
-      await ctx.db.diningTable.findFirst({ where: { id: input.tableId, outletId: outlet.id, isActive: true } }),
+      await ctx.db.diningTable.findFirst({
+        where: { id: input.tableId, outletId: outlet.id, isActive: true },
+      }),
       'Table',
     );
     if (t.status === 'OUT_OF_SERVICE')
@@ -360,12 +365,17 @@ export async function createOrder(ctx: Ctx, input: z.infer<typeof createOrderBod
   if (input.type === 'ROOM') {
     if (!input.roomId) throw invalid('roomId', 'A room-service order needs a room');
     const room = must(
-      await ctx.db.room.findFirst({ where: { id: input.roomId, propertyId: outlet.propertyId, deletedAt: null } }),
+      await ctx.db.room.findFirst({
+        where: { id: input.roomId, propertyId: outlet.propertyId, deletedAt: null },
+      }),
       'Room',
     );
     stay = await activeStay(ctx.db, { roomId: room.id });
     if (!stay)
-      throw conflict('No guest is in house in this room', { reason: 'NO_ACTIVE_STAY', roomId: room.id });
+      throw conflict('No guest is in house in this room', {
+        reason: 'NO_ACTIVE_STAY',
+        roomId: room.id,
+      });
     roomId = room.id;
     if (guestId && !stay.guestIds.includes(guestId))
       throw conflict('This guest is not staying in this room', { reason: 'GUEST_NOT_IN_STAY' });
@@ -379,7 +389,12 @@ export async function createOrder(ctx: Ctx, input: z.infer<typeof createOrderBod
   const businessDate = await businessDateOf(ctx.db, outlet.propertyId);
   const year = Number(businessDate.slice(0, 4));
   const order = await ctx.db.$transaction(async (tx) => {
-    const seq = await nextSequence(tx, sequenceScope(ctx.tenantId, outlet.propertyId), 'pos_order', { year });
+    const seq = await nextSequence(
+      tx,
+      sequenceScope(ctx.tenantId, outlet.propertyId),
+      'pos_order',
+      { year },
+    );
     const created = await tx.order.create({
       data: {
         tenantId: ctx.tenantId,
@@ -394,12 +409,14 @@ export async function createOrder(ctx: Ctx, input: z.infer<typeof createOrderBod
         waiterId: ctx.userId,
         covers: input.covers ?? null,
         notes: input.notes ?? null,
-        currency: (await tx.property.findFirstOrThrow({ where: { id: outlet.propertyId } })).currency,
+        currency: (await tx.property.findFirstOrThrow({ where: { id: outlet.propertyId } }))
+          .currency,
         createdBy: ctx.userId,
       },
       include: orderInclude,
     });
-    if (tableId) await tx.diningTable.update({ where: { id: tableId }, data: { status: 'OCCUPIED' } });
+    if (tableId)
+      await tx.diningTable.update({ where: { id: tableId }, data: { status: 'OCCUPIED' } });
     await orderEvent(tx, created, 'created', created);
     return created;
   }, TX_OPTS);
@@ -466,8 +483,7 @@ export async function updateOrder(ctx: Ctx, id: string, input: z.infer<typeof up
         throw conflict('This guest is not staying in this room', { reason: 'GUEST_NOT_IN_STAY' });
     }
   }
-  if (input.waiterId)
-    must(await ctx.db.user.findFirst({ where: { id: input.waiterId } }), 'User');
+  if (input.waiterId) must(await ctx.db.user.findFirst({ where: { id: input.waiterId } }), 'User');
   const u = await ctx.db.order.update({
     where: { id },
     data: {
@@ -509,7 +525,8 @@ function resolveModifiers(groups: Group[], picks: ModifierPick[], itemId: string
   for (const p of picks) {
     const g = groups.find((x) => x.code === p.group);
     const opt = g?.options.find((x) => x.code === p.code);
-    if (!g || !opt) throw invalid('modifiers', `Unknown option ${p.group}/${p.code}`, 'UNKNOWN_OPTION');
+    if (!g || !opt)
+      throw invalid('modifiers', `Unknown option ${p.group}/${p.code}`, 'UNKNOWN_OPTION');
     if (chosen.some((c) => c.group === p.group && c.code === p.code)) continue;
     chosen.push({ group: g.code, code: opt.code, name: opt.name, priceDelta: opt.priceDelta });
   }
@@ -535,9 +552,15 @@ export async function addItems(ctx: Ctx, id: string, input: z.infer<typeof addIt
   const stock = await stockAvailability(ctx, o.outlet, menu);
   for (const m of menu) {
     if (!m.isAvailable)
-      throw conflict(`${i18nName(m.nameI18n)} is sold out`, { reason: 'ITEM_UNAVAILABLE', menuItemId: m.id });
+      throw conflict(`${i18nName(m.nameI18n)} is sold out`, {
+        reason: 'ITEM_UNAVAILABLE',
+        menuItemId: m.id,
+      });
     if (stock.get(m.id) === false)
-      throw conflict(`${i18nName(m.nameI18n)} is out of stock`, { reason: 'ITEM_OUT_OF_STOCK', menuItemId: m.id });
+      throw conflict(`${i18nName(m.nameI18n)} is out of stock`, {
+        reason: 'ITEM_OUT_OF_STOCK',
+        menuItemId: m.id,
+      });
   }
   const businessDate = await businessDateOf(ctx.db, o.propertyId);
   const specials = await ctx.db.dailySpecial.findMany({
@@ -550,7 +573,8 @@ export async function addItems(ctx: Ctx, id: string, input: z.infer<typeof addIt
     orderBy: { createdAt: 'desc' },
   });
   const special = new Map<string, bigint>();
-  for (const s of specials) if (!special.has(s.menuItemId)) special.set(s.menuItemId, s.specialPrice);
+  for (const s of specials)
+    if (!special.has(s.menuItemId)) special.set(s.menuItemId, s.specialPrice);
 
   // EX-44: the allergies of the linked guest against the allergens of each item.
   const allergies = await guestAllergies(ctx, o.guestId);
@@ -580,7 +604,8 @@ export async function addItems(ctx: Ctx, id: string, input: z.infer<typeof addIt
         line.modifiers,
         m.id,
       );
-      const unit = (special.get(m.id) ?? m.price) + BigInt(mods.reduce((s, x) => s + x.priceDelta, 0));
+      const unit =
+        (special.get(m.id) ?? m.price) + BigInt(mods.reduce((s, x) => s + x.priceDelta, 0));
       if (unit < 0n) throw invalid('modifiers', 'Negative price');
       const alerts = allergyConflicts(allergies, m.allergens);
       await tx.orderItem.create({
@@ -624,7 +649,10 @@ export async function addItems(ctx: Ctx, id: string, input: z.infer<typeof addIt
 
 async function loadLine(ctx: Ctx, orderId: string, itemId: string) {
   const o = await loadOrder(ctx, orderId);
-  const i = must(o.orderItems.find((x) => x.id === itemId), 'Order item');
+  const i = must(
+    o.orderItems.find((x) => x.id === itemId),
+    'Order item',
+  );
   return { o, i };
 }
 
@@ -637,9 +665,13 @@ export async function updateLine(
   const { o, i } = await loadLine(ctx, orderId, itemId);
   assertEditable(o);
   if (i.status !== 'PENDING')
-    throw conflict('Only an item not yet sent to the kitchen can be edited', { reason: 'ITEM_SENT' });
+    throw conflict('Only an item not yet sent to the kitchen can be edited', {
+      reason: 'ITEM_SENT',
+    });
   if (i.discountAmount > 0n && input.qty !== undefined && input.qty !== i.qty)
-    throw conflict('Remove the discount before changing the quantity', { reason: 'ITEM_DISCOUNTED' });
+    throw conflict('Remove the discount before changing the quantity', {
+      reason: 'ITEM_DISCOUNTED',
+    });
   await ctx.db.$transaction(async (tx) => {
     await lockOrder(tx, orderId);
     await tx.orderItem.update({
@@ -676,7 +708,12 @@ export async function voidLine(
     await lockOrder(tx, orderId);
     await tx.orderItem.update({
       where: { id: itemId },
-      data: { status: 'VOID', voidReason: input.reason, voidedAt: new Date(), voidedBy: ctx.userId },
+      data: {
+        status: 'VOID',
+        voidReason: input.reason,
+        voidedAt: new Date(),
+        voidedBy: ctx.userId,
+      },
     });
     await tx.orderAdjustment.create({
       data: {
@@ -699,7 +736,10 @@ export async function voidLine(
         status: 'VOID',
         station: i.station,
       });
-    const fresh = await tx.order.findFirstOrThrow({ where: { id: orderId }, include: orderInclude });
+    const fresh = await tx.order.findFirstOrThrow({
+      where: { id: orderId },
+      include: orderInclude,
+    });
     await orderEvent(tx, fresh, 'item_voided', fresh);
   }, TX_OPTS);
   await ctx.audit({
@@ -741,10 +781,13 @@ export { freeTableIfIdle };
 export async function transferOrder(ctx: Ctx, id: string, input: z.infer<typeof transferBody>) {
   const o = await loadOrder(ctx, id);
   if (!isOpen(o.status)) throw conflict('The order is closed', { reason: 'ORDER_CLOSED' });
-  if (o.type !== 'DINE_IN') throw conflict('Only a dine-in order has a table', { reason: 'NOT_DINE_IN' });
+  if (o.type !== 'DINE_IN')
+    throw conflict('Only a dine-in order has a table', { reason: 'NOT_DINE_IN' });
   if (o.tableId === input.tableId) return toOrderDto(ctx, o);
   const target = must(
-    await ctx.db.diningTable.findFirst({ where: { id: input.tableId, outletId: o.outletId, isActive: true } }),
+    await ctx.db.diningTable.findFirst({
+      where: { id: input.tableId, outletId: o.outletId, isActive: true },
+    }),
     'Table',
   );
   if (target.status === 'OUT_OF_SERVICE')
@@ -753,7 +796,11 @@ export async function transferOrder(ctx: Ctx, id: string, input: z.infer<typeof 
     where: { tableId: target.id, status: { in: [...OPEN_STATUSES] } },
     select: { id: true },
   });
-  if (busy) throw conflict('The table already has an open order', { reason: 'TABLE_HAS_OPEN_ORDER', orderId: busy.id });
+  if (busy)
+    throw conflict('The table already has an open order', {
+      reason: 'TABLE_HAS_OPEN_ORDER',
+      orderId: busy.id,
+    });
   const from = o.tableId;
   await ctx.db.$transaction(async (tx) => {
     await lockOrder(tx, id);
@@ -791,8 +838,12 @@ export async function splitOrder(ctx: Ctx, id: string, input: z.infer<typeof spl
   const ids = input.lines.map((l) => l.itemId);
   if (new Set(ids).size !== ids.length) throw invalid('lines', 'Duplicate line');
   const picks = input.lines.map((l) => {
-    const i = must(o.orderItems.find((x) => x.id === l.itemId), 'Order item');
-    if (i.status === 'VOID') throw conflict('A cancelled line cannot move', { reason: 'ITEM_VOID' });
+    const i = must(
+      o.orderItems.find((x) => x.id === l.itemId),
+      'Order item',
+    );
+    if (i.status === 'VOID')
+      throw conflict('A cancelled line cannot move', { reason: 'ITEM_VOID' });
     if (l.qty > i.qty) throw invalid('lines', 'Quantity above the line quantity');
     return { i, qty: l.qty };
   });
@@ -808,7 +859,9 @@ export async function splitOrder(ctx: Ctx, id: string, input: z.infer<typeof spl
   const year = Number(businessDate.slice(0, 4));
   const childId = await ctx.db.$transaction(async (tx) => {
     await lockOrder(tx, id);
-    const seq = await nextSequence(tx, sequenceScope(ctx.tenantId, o.propertyId), 'pos_order', { year });
+    const seq = await nextSequence(tx, sequenceScope(ctx.tenantId, o.propertyId), 'pos_order', {
+      year,
+    });
     const child = await tx.order.create({
       data: {
         tenantId: ctx.tenantId,
@@ -870,7 +923,10 @@ export async function splitOrder(ctx: Ctx, id: string, input: z.infer<typeof spl
     await recalc(tx, child.id);
     await syncStatus(tx, id);
     await syncStatus(tx, child.id);
-    const fresh = await tx.order.findFirstOrThrow({ where: { id: child.id }, include: orderInclude });
+    const fresh = await tx.order.findFirstOrThrow({
+      where: { id: child.id },
+      include: orderInclude,
+    });
     await orderEvent(tx, fresh, 'split', fresh);
     return child.id;
   }, TX_OPTS);

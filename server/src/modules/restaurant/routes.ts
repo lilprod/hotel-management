@@ -5,9 +5,41 @@ import { propertyFromRequest } from '../property/common.js';
 import { withRCtx } from '../reservations/context.js';
 import { applyComp, applyDiscount } from './adjustments.js';
 import { kitchenBoard, orderTicket, sendToKitchen, serveAll, setItemStatus } from './kitchen.js';
-import { createCategory, createItem, createSpecial, deleteCategory, deleteItem, deleteSpecial, getMenu, setAvailability, updateCategory, updateItem } from './menu.js';
-import { addItems, createOrder, getOrder, listOrders, requestBill, splitOrder, transferOrder, updateLine, updateOrder, voidLine } from './orders.js';
-import { createOutlet, createTable, deleteTable, floorView, listOutlets, listTables, saveLayout, updateOutlet, updateTable } from './outlets.js';
+import {
+  createCategory,
+  createItem,
+  createSpecial,
+  deleteCategory,
+  deleteItem,
+  deleteSpecial,
+  getMenu,
+  setAvailability,
+  updateCategory,
+  updateItem,
+} from './menu.js';
+import {
+  addItems,
+  createOrder,
+  getOrder,
+  listOrders,
+  requestBill,
+  splitOrder,
+  transferOrder,
+  updateLine,
+  updateOrder,
+  voidLine,
+} from './orders.js';
+import {
+  createOutlet,
+  createTable,
+  deleteTable,
+  floorView,
+  listOutlets,
+  listTables,
+  saveLayout,
+  updateOutlet,
+  updateTable,
+} from './outlets.js';
 import { adjustmentsReport, salesReport } from './reports.js';
 import {
   addItemsBody,
@@ -97,7 +129,8 @@ export const restaurantRouter = createModuleRouter()
     summary: 'Update an outlet (hours, department, kitchen stations, reservation rules)',
     middleware: [can('restaurant.outlets.manage'), feature],
     request: { params: idParams, body: updateOutletBody },
-    handler: (req) => withRCtx(req, (ctx) => updateOutlet(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => updateOutlet(ctx, req.valid.params.id, req.valid.body)),
   })
   // ───────────── tables and floor ─────────────
   .route({
@@ -117,8 +150,7 @@ export const restaurantRouter = createModuleRouter()
     middleware: [can('restaurant.tables.manage'), feature],
     request: { params: idParams, body: createTableBody },
     status: 201,
-    handler: (req) =>
-      withRCtx(req, (ctx) => createTable(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) => withRCtx(req, (ctx) => createTable(ctx, req.valid.params.id, req.valid.body)),
   })
   .route({
     method: 'put',
@@ -168,8 +200,7 @@ export const restaurantRouter = createModuleRouter()
     summary: 'Menu: categories, items (allergens, modifiers, availability) and specials of the day',
     middleware: [read, feature],
     request: { params: idParams, query: menuQuery },
-    handler: (req) =>
-      withRCtx(req, (ctx) => getMenu(ctx, req.valid.params.id, req.valid.query)),
+    handler: (req) => withRCtx(req, (ctx) => getMenu(ctx, req.valid.params.id, req.valid.query)),
   })
   .route({
     method: 'post',
@@ -202,9 +233,7 @@ export const restaurantRouter = createModuleRouter()
     middleware: [can('restaurant.menu.manage'), feature],
     request: { params: categoryParams },
     handler: (req) =>
-      withRCtx(req, (ctx) =>
-        deleteCategory(ctx, req.valid.params.id, req.valid.params.categoryId),
-      ),
+      withRCtx(req, (ctx) => deleteCategory(ctx, req.valid.params.id, req.valid.params.categoryId)),
   })
   .route({
     method: 'post',
@@ -269,9 +298,7 @@ export const restaurantRouter = createModuleRouter()
     middleware: [can('restaurant.menu.manage'), feature],
     request: { params: specialParams },
     handler: (req) =>
-      withRCtx(req, (ctx) =>
-        deleteSpecial(ctx, req.valid.params.id, req.valid.params.specialId),
-      ),
+      withRCtx(req, (ctx) => deleteSpecial(ctx, req.valid.params.id, req.valid.params.specialId)),
   })
   // ───────────── kitchen ─────────────
   .route({
@@ -386,7 +413,8 @@ export const restaurantRouter = createModuleRouter()
     summary: 'Send pending lines to the kitchen (one ticket per station)',
     middleware: [orders.update, feature],
     request: { params: idParams, body: sendBody },
-    handler: (req) => withRCtx(req, (ctx) => sendToKitchen(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => sendToKitchen(ctx, req.valid.params.id, req.valid.body)),
   })
   .route({
     method: 'post',
@@ -423,7 +451,8 @@ export const restaurantRouter = createModuleRouter()
     summary: 'Move the order to another table',
     middleware: [orders.update, feature],
     request: { params: idParams, body: transferBody },
-    handler: (req) => withRCtx(req, (ctx) => transferOrder(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => transferOrder(ctx, req.valid.params.id, req.valid.body)),
   })
   .route({
     method: 'post',
@@ -442,7 +471,8 @@ export const restaurantRouter = createModuleRouter()
     summary: 'Discount on a line or the order (restaurant.discounts.apply, reason)',
     middleware: [can('restaurant.discounts.apply'), feature],
     request: { params: idParams, body: discountBody },
-    handler: (req) => withRCtx(req, (ctx) => applyDiscount(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => applyDiscount(ctx, req.valid.params.id, req.valid.body)),
   })
   .route({
     method: 'post',

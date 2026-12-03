@@ -120,12 +120,7 @@ const ALLERGEN_KEYWORDS: Record<Allergen, readonly string[]> = {
 };
 
 const normalize = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/œ/g, 'oe')
-    .trim();
+  s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe').trim();
 
 /**
  * Allergens named by the free-text allergies of a guest ("arachides", "Lactose", "PEANUTS",

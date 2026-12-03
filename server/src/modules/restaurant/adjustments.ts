@@ -22,12 +22,21 @@ import type { compBody, discountBody } from './schemas.js';
  * an order-wide discount is shared over the lines in proportion to what they still charge.
  */
 export async function applyDiscount(ctx: Ctx, id: string, input: z.infer<typeof discountBody>) {
-  requirePermission(ctx, 'restaurant.discounts.apply', 'Applying a discount needs restaurant.discounts.apply');
+  requirePermission(
+    ctx,
+    'restaurant.discounts.apply',
+    'Applying a discount needs restaurant.discounts.apply',
+  );
   const o = await loadOrder(ctx, id);
   assertEditable(o);
   const live = o.orderItems.filter((i) => i.status !== 'VOID' && !i.isComplimentary);
   const targets = input.itemId
-    ? [must(live.find((i) => i.id === input.itemId), 'Order item')]
+    ? [
+        must(
+          live.find((i) => i.id === input.itemId),
+          'Order item',
+        ),
+      ]
     : live;
   const open = targets
     .map((i) => ({ i, left: fullOf(i) - i.discountAmount }))
@@ -105,11 +114,19 @@ export async function applyDiscount(ctx: Ctx, id: string, input: z.infer<typeof 
 }
 
 /** Offers a line (`restaurant.comps.apply`, reason): it stays on the order at no charge. */
-export async function applyComp(ctx: Ctx, orderId: string, itemId: string, input: z.infer<typeof compBody>) {
+export async function applyComp(
+  ctx: Ctx,
+  orderId: string,
+  itemId: string,
+  input: z.infer<typeof compBody>,
+) {
   requirePermission(ctx, 'restaurant.comps.apply', 'Offering an item needs restaurant.comps.apply');
   const o = await loadOrder(ctx, orderId);
   assertEditable(o);
-  const i = must(o.orderItems.find((x) => x.id === itemId), 'Order item');
+  const i = must(
+    o.orderItems.find((x) => x.id === itemId),
+    'Order item',
+  );
   if (i.status === 'VOID') throw conflict('The line is cancelled', { reason: 'ITEM_VOID' });
   if (i.isComplimentary) return getOrder(ctx, orderId);
   const specs = await specsOf(ctx.db, [i]);
@@ -138,7 +155,10 @@ export async function applyComp(ctx: Ctx, orderId: string, itemId: string, input
       },
     });
     await recalc(tx, orderId);
-    const fresh = await tx.order.findFirstOrThrow({ where: { id: orderId }, include: orderInclude });
+    const fresh = await tx.order.findFirstOrThrow({
+      where: { id: orderId },
+      include: orderInclude,
+    });
     await orderEvent(tx, fresh, 'comp', fresh);
   }, TX_OPTS);
   await ctx.audit({

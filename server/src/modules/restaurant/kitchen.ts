@@ -25,7 +25,8 @@ const RANK: Record<string, number> = { SENT: 1, PREPARING: 2, READY: 3, SERVED: 
 
 type AllergyAlert = { allergen: Allergen; allergy: string };
 const alertsOf = (i: ItemRow) => (i.allergyAlerts as AllergyAlert[] | null) ?? [];
-const modsOf = (i: ItemRow) => ((i.modifiers as { name: string }[] | null) ?? []).map((m) => m.name);
+const modsOf = (i: ItemRow) =>
+  ((i.modifiers as { name: string }[] | null) ?? []).map((m) => m.name);
 
 function wrap(text: string, width: number, indent = ''): string[] {
   const out: string[] = [];
@@ -41,7 +42,8 @@ function wrap(text: string, width: number, indent = ''): string[] {
   return out;
 }
 
-const center = (s: string) => ' '.repeat(Math.max(0, Math.floor((TICKET_WIDTH - s.length) / 2))) + s;
+const center = (s: string) =>
+  ' '.repeat(Math.max(0, Math.floor((TICKET_WIDTH - s.length) / 2))) + s;
 const rule = (c = '-') => c.repeat(TICKET_WIDTH);
 
 /** Kitchen ticket of some lines of an order, laid out for an 80 mm printer (plain text). */
@@ -77,7 +79,13 @@ export function kitchenTicket(
     for (const m of modsOf(i)) lines.push(...wrap(`+ ${m}`, TICKET_WIDTH, '   '));
     if (i.note) lines.push(...wrap(`> ${i.note}`, TICKET_WIDTH, '   '));
     for (const a of alertsOf(i))
-      lines.push(...wrap(`!! ALLERGIE ${ALLERGEN_LABELS[a.allergen].fr.toUpperCase()} (${a.allergy})`, TICKET_WIDTH, '   '));
+      lines.push(
+        ...wrap(
+          `!! ALLERGIE ${ALLERGEN_LABELS[a.allergen].fr.toUpperCase()} (${a.allergy})`,
+          TICKET_WIDTH,
+          '   ',
+        ),
+      );
   }
   if (o.notes) lines.push(rule(), ...wrap(`NOTE: ${o.notes}`, TICKET_WIDTH));
   lines.push(rule('='));
@@ -165,7 +173,10 @@ export async function setItemStatus(
   const o = await loadOrder(ctx, orderId);
   if (!(OPEN_STATUSES as readonly string[]).includes(o.status))
     throw conflict('The order is closed', { reason: 'ORDER_CLOSED' });
-  const i = must(o.orderItems.find((x) => x.id === itemId), 'Order item');
+  const i = must(
+    o.orderItems.find((x) => x.id === itemId),
+    'Order item',
+  );
   if (i.status === input.status) return getOrder(ctx, orderId);
   if (i.status === 'PENDING' || i.status === 'VOID')
     throw conflict('The line is not in the kitchen', { reason: 'ITEM_NOT_SENT', status: i.status });
@@ -179,9 +190,15 @@ export async function setItemStatus(
       data: {
         status: input.status,
         ...(input.status === 'PREPARING' ? { preparingAt: at } : {}),
-        ...(input.status === 'READY' ? { readyAt: at, ...(i.preparingAt ? {} : { preparingAt: at }) } : {}),
+        ...(input.status === 'READY'
+          ? { readyAt: at, ...(i.preparingAt ? {} : { preparingAt: at }) }
+          : {}),
         ...(input.status === 'SERVED'
-          ? { servedAt: at, ...(i.readyAt ? {} : { readyAt: at }), ...(i.preparingAt ? {} : { preparingAt: at }) }
+          ? {
+              servedAt: at,
+              ...(i.readyAt ? {} : { readyAt: at }),
+              ...(i.preparingAt ? {} : { preparingAt: at }),
+            }
           : {}),
       },
     });
@@ -196,7 +213,10 @@ export async function setItemStatus(
       roomNumber: o.room?.number ?? null,
       label: i.label,
     });
-    const fresh = await tx.order.findFirstOrThrow({ where: { id: orderId }, include: kitchenInclude });
+    const fresh = await tx.order.findFirstOrThrow({
+      where: { id: orderId },
+      include: kitchenInclude,
+    });
     await orderEvent(tx, fresh, 'item_status', fresh);
   }, TX_OPTS);
   return getOrder(ctx, orderId);

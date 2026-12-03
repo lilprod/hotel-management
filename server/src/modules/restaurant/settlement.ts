@@ -1,6 +1,12 @@
 import type { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
-import { assertOpen, folioSums, loadProperty, lockFolio, refreshBalance } from '../folio/repository.js';
+import {
+  assertOpen,
+  folioSums,
+  loadProperty,
+  lockFolio,
+  refreshBalance,
+} from '../folio/repository.js';
 import { publishFolioChanged } from '../folio/events.js';
 import { recordPayment, reversePayment } from '../folio/payments.js';
 import {
@@ -106,14 +112,12 @@ export async function chargeToRoom(ctx: Ctx, id: string, input: z.infer<typeof r
     if (o.status === 'CHARGED_TO_ROOM') return { replay: true as const, order: o };
     if (o.status === 'PAID' || o.status === 'VOID')
       throw conflict('The order is closed', { reason: 'ORDER_CLOSED', status: o.status });
-    if (o.folioId)
-      throw conflict('The order is being settled', { reason: 'ORDER_BEING_SETTLED' });
+    if (o.folioId) throw conflict('The order is being settled', { reason: 'ORDER_BEING_SETTLED' });
     noPending(o);
     if (!o.orderItems.some((i) => i.status !== 'VOID'))
       throw conflict('The order is empty', { reason: 'EMPTY_ORDER' });
     const stayId = input.stayId ?? o.stayId;
-    if (!stayId)
-      throw invalid('stayId', 'A stay is required to charge a room', 'STAY_REQUIRED');
+    if (!stayId) throw invalid('stayId', 'A stay is required to charge a room', 'STAY_REQUIRED');
     const stay = await activeStay(tx, { stayId });
     if (!stay || stay.propertyId !== o.propertyId)
       throw conflict('The guest is not in house', { reason: 'NO_ACTIVE_STAY', stayId });
@@ -156,7 +160,8 @@ export async function chargeToRoom(ctx: Ctx, id: string, input: z.infer<typeof r
  */
 export async function payOrder(ctx: Ctx, id: string, input: z.infer<typeof payBody>) {
   requirePermission(ctx, 'pos.pay', 'Taking a payment needs pos.pay');
-  if (input.invoice) requirePermission(ctx, 'invoices.issue', 'Issuing an invoice needs invoices.issue');
+  if (input.invoice)
+    requirePermission(ctx, 'invoices.issue', 'Issuing an invoice needs invoices.issue');
   const o0 = await loadOrder(ctx, id);
   if (o0.status === 'PAID')
     return { order: await getOrder(ctx, id), folioId: o0.folioId, remaining: 0, alreadyPaid: true };
@@ -192,7 +197,12 @@ export async function payOrder(ctx: Ctx, id: string, input: z.infer<typeof payBo
     return { alreadyPaid: false as const, folioId };
   }, TX_OPTS);
   if (prep.alreadyPaid)
-    return { order: await getOrder(ctx, id), folioId: prep.folioId, remaining: 0, alreadyPaid: true };
+    return {
+      order: await getOrder(ctx, id),
+      folioId: prep.folioId,
+      remaining: 0,
+      alreadyPaid: true,
+    };
   const folioId = prep.folioId!;
 
   for (const p of input.payments) {
@@ -201,7 +211,8 @@ export async function payOrder(ctx: Ctx, id: string, input: z.infer<typeof payBo
       throw conflict('The order is already settled', { reason: 'ALREADY_SETTLED' });
     if (p.amount !== undefined && BigInt(p.amount) > sums.balance)
       throw invalid('amount', 'The payment exceeds the amount due', 'TOO_LARGE');
-    const guestId = p.method === 'LOYALTY_POINTS' ? (p.guestId ?? o0.guestId ?? undefined) : undefined;
+    const guestId =
+      p.method === 'LOYALTY_POINTS' ? (p.guestId ?? o0.guestId ?? undefined) : undefined;
     if (p.method === 'LOYALTY_POINTS' && !guestId)
       throw invalid('guestId', 'A member is required to pay with points', 'MEMBER_REQUIRED');
     await recordPayment(ctx, folioId, {
@@ -218,7 +229,12 @@ export async function payOrder(ctx: Ctx, id: string, input: z.infer<typeof payBo
 
   const remaining = (await folioSums(ctx.db as unknown as Tx, folioId)).balance;
   if (remaining > 0n)
-    return { order: await getOrder(ctx, id), folioId, remaining: num(remaining), alreadyPaid: false };
+    return {
+      order: await getOrder(ctx, id),
+      folioId,
+      remaining: num(remaining),
+      alreadyPaid: false,
+    };
 
   await ctx.db.$transaction(async (tx) => {
     const o = await lockOrder(tx, id);
@@ -227,7 +243,10 @@ export async function payOrder(ctx: Ctx, id: string, input: z.infer<typeof payBo
     const prop = await loadProperty(tx, o.propertyId);
     await closeOrder(ctx, tx, o, 'PAID', { folioId, businessDate: prop.businessDate });
     if (!input.invoice) {
-      await tx.folio.update({ where: { id: folio.id }, data: { status: 'CLOSED', closedAt: new Date() } });
+      await tx.folio.update({
+        where: { id: folio.id },
+        data: { status: 'CLOSED', closedAt: new Date() },
+      });
       await publishFolioChanged(tx, folio, 'settled', { orderId: o.id });
     }
     await ctx.audit({
@@ -272,7 +291,10 @@ export async function voidOrder(ctx: Ctx, id: string, input: z.infer<typeof void
       throw conflict('The order was invoiced: issue a credit note', { reason: 'ORDER_INVOICED' });
     const folio0 = await ctx.db.folio.findFirstOrThrow({ where: { id: folioId } });
     if (o0.status === 'PAID' && folio0.status === 'CLOSED')
-      await ctx.db.folio.update({ where: { id: folioId }, data: { status: 'OPEN', closedAt: null } });
+      await ctx.db.folio.update({
+        where: { id: folioId },
+        data: { status: 'OPEN', closedAt: null },
+      });
     const payments = await ctx.db.folioPayment.findMany({
       where: { folioId, status: 'CONFIRMED', amount: { gt: 0n }, reversedById: null },
       orderBy: { createdAt: 'asc' },
@@ -305,7 +327,10 @@ export async function voidOrder(ctx: Ctx, id: string, input: z.infer<typeof void
       }
       await finishPosting(ctx, tx, folio, 'line_reversed', { orderId: id });
       if (folio.kind === 'OTHER')
-        await tx.folio.update({ where: { id: folio.id }, data: { status: 'CLOSED', closedAt: new Date() } });
+        await tx.folio.update({
+          where: { id: folio.id },
+          data: { status: 'CLOSED', closedAt: new Date() },
+        });
       await refreshBalance(tx, folio.id);
     }, TX_OPTS);
   }
@@ -315,7 +340,12 @@ export async function voidOrder(ctx: Ctx, id: string, input: z.infer<typeof void
     if (o.status === 'VOID') return;
     await tx.order.update({
       where: { id },
-      data: { status: 'VOID', voidReason: input.reason, voidedAt: new Date(), voidedBy: ctx.userId },
+      data: {
+        status: 'VOID',
+        voidReason: input.reason,
+        voidedAt: new Date(),
+        voidedBy: ctx.userId,
+      },
     });
     await tx.orderAdjustment.create({
       data: {
