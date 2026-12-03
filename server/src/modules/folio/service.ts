@@ -211,6 +211,20 @@ export async function ensureCompanyFolio(ctx: FCtx, tx: Tx, companyId: string, p
   });
 }
 
+/** Walk-in folio (kind OTHER) carrying a POS order settled on the spot (L11). */
+export async function createStandaloneFolio(
+  ctx: FCtx,
+  tx: Tx,
+  propertyId: string,
+): Promise<FolioRow> {
+  assertPropertyAccess(ctx, propertyId);
+  return createFolio(ctx, tx, {
+    propertyId,
+    number: await nextNumber(ctx, tx, propertyId, 'folio'),
+    kind: 'OTHER',
+  });
+}
+
 export const companyAccountWhere = (companyId?: string, propertyId?: string) => ({
   kind: 'COMPANY' as const,
   ...(companyId ? { companyId } : {}),
@@ -404,7 +418,7 @@ export async function listFolios(ctx: FCtx, q: ListFoliosQuery) {
 
 // ───────────────────────────── postings ─────────────────────────────
 
-interface ChargeSpec {
+export interface ChargeSpec {
   type: FolioLineType;
   label: string;
   departmentCode: string | null;
@@ -417,6 +431,8 @@ interface ChargeSpec {
   productId?: string | null;
   sourceType: string;
   sourceId?: string | null;
+  /** POS order the line belongs to (`folio_lines.order_id`). */
+  orderId?: string | null;
   businessDate: string;
 }
 
@@ -432,7 +448,7 @@ function taxFailure(e: unknown): never {
 }
 
 /** Writes a charge line and its tax lines (one line per tax, linked by `source_id`). */
-async function insertCharge(
+export async function insertCharge(
   ctx: FCtx,
   tx: Tx,
   folio: FolioRow,
@@ -456,6 +472,7 @@ async function insertCharge(
       propertyId: folio.propertyId,
       folioId: folio.id,
       productId: spec.productId ?? null,
+      orderId: spec.orderId ?? null,
       businessDate: day,
       type: spec.type,
       departmentCode: spec.departmentCode,
@@ -486,6 +503,7 @@ async function insertCharge(
         unitAmount: t.unitAmount,
         amount: t.amount,
         sourceType: SRC.tax,
+        orderId: spec.orderId ?? null,
         sourceId: base.id,
         createdBy: ctx.actorId,
       },
@@ -493,7 +511,7 @@ async function insertCharge(
   return base;
 }
 
-async function taxSpecs(
+export async function taxSpecs(
   db: Pick<Db, 'tax'>,
   where: Prisma.TaxWhereInput,
 ): Promise<{ specs: FolioTaxSpec[]; childrenExempt: Set<string> }> {
@@ -520,7 +538,7 @@ async function taxSpecs(
   };
 }
 
-async function finishPosting(
+export async function finishPosting(
   ctx: FCtx,
   tx: Tx,
   folio: FolioRow,

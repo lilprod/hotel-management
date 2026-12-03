@@ -24,6 +24,7 @@ import { invoicingModule } from './invoicing/index.js';
 import { legalModule } from './legal/index.js';
 import { lookupsModule } from './lookups/index.js';
 import { lostFoundModule } from './lost-found/index.js';
+import { restaurantModule } from './restaurant/index.js';
 import { maintenanceModule } from './maintenance/index.js';
 import { loyaltyModule } from './loyalty/index.js';
 import { nightAuditModule } from './night-audit/index.js';
@@ -93,6 +94,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   housekeepingModule,
   maintenanceModule,
   lostFoundModule,
+  restaurantModule,
   folioModule,
   businessDateModule,
   cashierModule,
