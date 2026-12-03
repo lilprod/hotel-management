@@ -13,6 +13,7 @@ import enLoyalty from './locales/en/loyalty.json';
 import enNav from './locales/en/nav.json';
 import enNightAudit from './locales/en/nightAudit.json';
 import enReservations from './locales/en/reservations.json';
+import enRestaurant from './locales/en/restaurant.json';
 import enOnboarding from './locales/en/onboarding.json';
 import enOperations from './locales/en/operations.json';
 import enSecurity from './locales/en/security.json';
@@ -29,6 +30,7 @@ import frLoyalty from './locales/fr/loyalty.json';
 import frNav from './locales/fr/nav.json';
 import frNightAudit from './locales/fr/nightAudit.json';
 import frReservations from './locales/fr/reservations.json';
+import frRestaurant from './locales/fr/restaurant.json';
 import frOnboarding from './locales/fr/onboarding.json';
 import frOperations from './locales/fr/operations.json';
 import frSecurity from './locales/fr/security.json';
@@ -52,6 +54,7 @@ void i18n.use(initReactI18next).init({
       onboarding: frOnboarding,
       operations: frOperations,
       reservations: frReservations,
+      restaurant: frRestaurant,
       security: frSecurity,
       signup: frSignup,
       settings: frSettings,
@@ -71,6 +74,7 @@ void i18n.use(initReactI18next).init({
       onboarding: enOnboarding,
       operations: enOperations,
       reservations: enReservations,
+      restaurant: enRestaurant,
       security: enSecurity,
       signup: enSignup,
       settings: enSettings,
@@ -92,6 +96,7 @@ void i18n.use(initReactI18next).init({
     'nav',
     'operations',
     'reservations',
+    'restaurant',
     'security',
     'settings',
     'signup',

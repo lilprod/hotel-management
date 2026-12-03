@@ -32,6 +32,7 @@ import { PoliceRegisterPage } from './pages/front-desk/PoliceRegisterPage';
 import { GroupsPage } from './reservations/GroupsPage';
 import { PlanningPage } from './reservations/PlanningPage';
 import { NewReservationPage, ReservationsPage } from './reservations/ReservationsPage';
+import { RestaurantPage } from './restaurant/RestaurantPage';
 import { WaitlistPage } from './reservations/WaitlistPage';
 import { SecurityPage } from './pages/security/SecurityPage';
 import { BillingPage } from './pages/billing/BillingPage';
@@ -95,6 +96,12 @@ function moduleElement(m: (typeof modules)[number]) {
     return (
       <Guard {...guard}>
         <GroupsPage />
+      </Guard>
+    );
+  if (m.key === 'restaurant')
+    return (
+      <Guard {...guard}>
+        <RestaurantPage />
       </Guard>
     );
   if (m.key === 'housekeeping')
