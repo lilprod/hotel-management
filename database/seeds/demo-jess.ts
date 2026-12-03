@@ -1,6 +1,7 @@
 import type { AdminClient } from '../src/index.js';
 import { seedId, SEED_CURRENCY, type Logger } from './common.js';
 import { demoIds, seedDemoTenant, type DemoTenantSpec } from './demo-common.js';
+import { seedRestaurant, TOGO_CATEGORIES, TOGO_ITEMS } from './demo-restaurant.js';
 
 /**
  * Demo tenant "Jess Hôtel" in Lomé: 30 rooms and a restaurant, MEDIUM plan.
@@ -162,9 +163,31 @@ export async function seedDemoJess(
     });
   }
 
+  // Restaurant set-up (L11): completes the existing restaurant, categories and four dishes.
+  const restaurantSeed = await seedRestaurant(admin, {
+    slug,
+    tenantId,
+    propertyId,
+    restaurantId,
+    departmentId: demoIds.department(slug, 'RES'),
+    taxId,
+    categories: TOGO_CATEGORIES,
+    items: TOGO_ITEMS.filter((i) => !['tg-akoume', 'tg-poisson-braise'].includes(i.key)),
+    existingStations: { akoume: 'CUISINE', poulet: 'GRILL', poisson: 'GRILL', salade: 'FROID' },
+    tables: [
+      { number: '1', zone: 'Salle', capacity: 2, x: 60, y: 60, shape: 'SQUARE' },
+      { number: '2', zone: 'Salle', capacity: 4, x: 200, y: 60, shape: 'RECT' },
+      { number: '3', zone: 'Salle', capacity: 4, x: 340, y: 60, shape: 'RECT' },
+      { number: '4', zone: 'Jardin', capacity: 6, x: 60, y: 200, shape: 'ROUND' },
+      { number: '5', zone: 'Jardin', capacity: 4, x: 220, y: 200, shape: 'ROUND' },
+    ],
+    maxCoversPerSlot: 24,
+    residentPriority: { mode: 'ADVANCE_WINDOW', residentAdvanceDays: 14, publicAdvanceDays: 3 },
+  });
+
   return {
     guests: base.guestIds.length,
     rooms: JESS_SPEC.roomTypes.reduce((sum, rt) => sum + rt.count, 0),
-    menuItems: MENU_ITEMS.length,
+    menuItems: MENU_ITEMS.length + restaurantSeed.items,
   };
 }

@@ -80,6 +80,8 @@ async function snapshot(db: AdminClient) {
     outlets: await db.outlet.count({ where: inTenants }),
     menuCategories: await db.menuCategory.count({ where: inTenants }),
     menuItems: await db.menuItem.count({ where: inTenants }),
+    diningTables: await db.diningTable.count({ where: inTenants }),
+    dailySpecials: await db.dailySpecial.count({ where: inTenants }),
     spaServices: await db.spaService.count({ where: inTenants }),
     treatmentRooms: await db.treatmentRoom.count({ where: inTenants }),
     activities: await db.activity.count({ where: inTenants }),
@@ -215,6 +217,36 @@ describe('seeds', () => {
     expect(await admin.outlet.count({ where: { tenantId: KPALIME_ID } })).toBe(0);
     expect(await admin.room.count({ where: { tenantId: LOME_ID } })).toBe(60);
     expect(await admin.room.count({ where: { tenantId: KPALIME_ID } })).toBe(20);
+  });
+
+  it('seeds the restaurant of Lomé and Jess completely, without duplicates, and none for Kpalimé', async () => {
+    const outlets = async (tenantId: string) =>
+      (await admin.outlet.findMany({ where: { tenantId } })).map((o) => o.type).sort();
+    expect(await outlets(LOME_ID)).toEqual(['BAR', 'RESTAURANT', 'ROOM_SERVICE']);
+    // Jess keeps its single restaurant (its 4 original dishes are completed, not duplicated).
+    expect(await outlets(JESS_ID)).toEqual(['RESTAURANT']);
+    expect(await outlets(KPALIME_ID)).toEqual([]);
+    for (const tenantId of [LOME_ID, JESS_ID]) {
+      const items = await admin.menuItem.findMany({ where: { tenantId } });
+      const names = items.map((i) => (i.nameI18n as { fr: string }).fr);
+      expect(new Set(names).size).toBe(names.length);
+      expect(items.every((i) => i.price > 0n && i.currency === 'XOF')).toBe(true);
+      expect(items.some((i) => i.allergens.length > 0)).toBe(true);
+      expect(items.every((i) => i.station)).toBe(true);
+      expect(await admin.diningTable.count({ where: { tenantId } })).toBeGreaterThanOrEqual(5);
+      const restaurant = await admin.outlet.findFirstOrThrow({
+        where: { tenantId, type: 'RESTAURANT' },
+      });
+      expect(restaurant.kitchenConfig).toMatchObject({ screen: true });
+      expect(restaurant.reservationConfig).toMatchObject({ slotMinutes: 90 });
+    }
+    expect(
+      await admin.menuItem.count({
+        where: { tenantId: JESS_ID, id: seedId(`menu-item:${JESS_SLUG}:akoume`) },
+      }),
+    ).toBe(1);
+    expect(await admin.dailySpecial.count({ where: { tenantId: LOME_ID } })).toBe(1);
+    expect(await admin.menuItem.count({ where: { tenantId: KPALIME_ID } })).toBe(0);
   });
 
   it('seeds demo reservations with the expected counts per tenant and status', async () => {

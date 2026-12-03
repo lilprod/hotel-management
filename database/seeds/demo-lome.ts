@@ -1,6 +1,7 @@
 import type { AdminClient } from '../src/index.js';
 import { seedId, SEED_CURRENCY, type Logger } from './common.js';
 import { demoIds, seedDemoTenant, type DemoTenantSpec } from './demo-common.js';
+import { seedRestaurant, TOGO_CATEGORIES, TOGO_ITEMS } from './demo-restaurant.js';
 
 /**
  * Demo tenant "Hôtel 2 Février" in Lomé: 60 units, restaurant, bar, spa and activities, PREMIUM plan.
@@ -348,6 +349,47 @@ export async function seedDemoLome(
     });
   }
 
+  // Restaurant set-up (L11): kitchen stations, floor plan, Togolese menu, special, bar and room service.
+  const restaurantSeed = await seedRestaurant(admin, {
+    slug,
+    tenantId,
+    propertyId,
+    restaurantId,
+    departmentId: restaurantDept,
+    taxId,
+    barId,
+    roomService: true,
+    categories: TOGO_CATEGORIES,
+    items: TOGO_ITEMS,
+    existingStations: {
+      salad: 'FROID',
+      soup: 'CUISINE',
+      prawns: 'GRILL',
+      fish: 'GRILL',
+      yassa: 'CUISINE',
+      peanut: 'CUISINE',
+      skewers: 'GRILL',
+      pineapple: 'FROID',
+      mousse: 'FROID',
+      banana: 'FROID',
+    },
+    tables: [
+      { number: 'S1', zone: 'Salle', capacity: 2, x: 60, y: 60, shape: 'SQUARE' },
+      { number: 'S2', zone: 'Salle', capacity: 4, x: 200, y: 60, shape: 'RECT' },
+      { number: 'S3', zone: 'Salle', capacity: 4, x: 340, y: 60, shape: 'RECT' },
+      { number: 'S4', zone: 'Salle', capacity: 6, x: 60, y: 200, shape: 'ROUND' },
+      { number: 'S5', zone: 'Salle', capacity: 8, x: 220, y: 200, shape: 'RECT' },
+      { number: 'T1', zone: 'Terrasse', capacity: 2, x: 60, y: 360, shape: 'ROUND' },
+      { number: 'T2', zone: 'Terrasse', capacity: 4, x: 200, y: 360, shape: 'ROUND' },
+      { number: 'T3', zone: 'Terrasse', capacity: 4, x: 340, y: 360, shape: 'ROUND' },
+      { number: 'T4', zone: 'Terrasse', capacity: 6, x: 480, y: 360, shape: 'RECT' },
+      { number: 'P1', zone: 'Piscine', capacity: 4, x: 60, y: 520, shape: 'SQUARE' },
+    ],
+    special: { itemKey: 'tg-poisson-braise', price: 6_500 },
+    maxCoversPerSlot: 40,
+    residentPriority: { mode: 'QUOTA', quotaPercent: 30, quotaReleaseMinutes: 120 },
+  });
+
   // Spa: services and two treatment rooms.
   for (const svc of SPA_SERVICES) {
     const id = seedId(`spa-service:${slug}:${svc.key}`);
@@ -417,13 +459,13 @@ export async function seedDemoLome(
   }
 
   options.log(
-    `${slug}: 2 outlets, ${MENU_CATEGORIES.length} menu categories, ${MENU_ITEMS.length} menu items, ${SPA_SERVICES.length} spa services, ${treatmentRooms.length} treatment rooms, 1 activity with ${slotStarts.length} slots`,
+    `${slug}: 3 outlets, ${MENU_CATEGORIES.length + restaurantSeed.categories} menu categories, ${MENU_ITEMS.length + restaurantSeed.items} menu items, ${restaurantSeed.tables} tables, ${SPA_SERVICES.length} spa services, ${treatmentRooms.length} treatment rooms, 1 activity with ${slotStarts.length} slots`,
   );
 
   return {
     guests: base.guestIds.length,
     rooms: LOME_SPEC.roomTypes.reduce((sum, rt) => sum + rt.count, 0),
-    menuItems: MENU_ITEMS.length,
+    menuItems: MENU_ITEMS.length + restaurantSeed.items,
     spaServices: SPA_SERVICES.length,
     slots: slotStarts.length,
   };
