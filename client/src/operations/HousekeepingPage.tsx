@@ -28,6 +28,8 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@hm/ui';
 
 import { useCan } from '../auth/useCan';
+import { ConsumePanel } from '../inventory/MinibarTab';
+import { MinibarCountPanel } from '../inventory/MinibarTab';
 import { PropertySelect, useActiveProperty } from '../reservations/property';
 import { useRealtimeEvents } from '../reservations/realtime';
 import { opsKeys, get, post, qs, todayLocal, useOpsError, PRIORITIES } from './api';
@@ -51,8 +53,9 @@ const HK_EVENTS = ['housekeeping.room_status_changed', 'housekeeping.plan_change
 /** Housekeeping (OP-84): board, plan of the day, agent mobile view. */
 export function HousekeepingPage() {
   const { t } = useTranslation('operations');
-  const { can } = useCan();
+  const { can, has } = useCan();
   const { propertyId } = useActiveProperty();
+  const stock = has('inventory') && can('inventory.consume');
   const [date, setDate] = useState(todayLocal());
   const supervisor = can('housekeeping.assign') || can('housekeeping.inspect');
   const [tab, setTab] = useState<string>(
@@ -80,6 +83,20 @@ export function HousekeepingPage() {
             key: 'mine',
             label: t('hk.tabs.mine'),
             children: <MineTab propertyId={propertyId} date={date} />,
+          },
+        ]
+      : []),
+    ...(stock && propertyId
+      ? [
+          {
+            key: 'amenities',
+            label: t('hk.tabs.amenities'),
+            children: (
+              <>
+                <ConsumePanel propertyId={propertyId} />
+                <MinibarCountPanel propertyId={propertyId} />
+              </>
+            ),
           },
         ]
       : []),

@@ -28,7 +28,12 @@
   "hk": {
     "title": "Ménage",
     "subtitle": "État des chambres, plan du jour et inspections.",
-    "tabs": { "board": "Tableau des chambres", "plan": "Plan du jour", "mine": "Mes chambres" },
+    "tabs": {
+      "board": "Tableau des chambres",
+      "plan": "Plan du jour",
+      "mine": "Mes chambres",
+      "amenities": "Consommables et minibar"
+    },
     "status": {
       "DIRTY": "Sale",
       "IN_PROGRESS": "En cours",

@@ -28,7 +28,12 @@
   "hk": {
     "title": "Housekeeping",
     "subtitle": "Room status, plan of the day and inspections.",
-    "tabs": { "board": "Room board", "plan": "Plan of the day", "mine": "My rooms" },
+    "tabs": {
+      "board": "Room board",
+      "plan": "Plan of the day",
+      "mine": "My rooms",
+      "amenities": "Amenities and minibar"
+    },
     "status": {
       "DIRTY": "Dirty",
       "IN_PROGRESS": "In progress",
