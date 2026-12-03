@@ -75,6 +75,14 @@ async function snapshot(db: AdminClient) {
     loyaltyTiers: await db.loyaltyTier.count({ where: inTenants }),
     loyaltyAccounts: await db.loyaltyAccount.count({ where: inTenants }),
     loyaltyTransactions: await db.loyaltyTransaction.count({ where: inTenants }),
+    warehouses: await db.warehouse.count({ where: inTenants }),
+    inventoryItems: await db.inventoryItem.count({ where: inTenants }),
+    stockLevels: await db.stockLevel.count({ where: inTenants }),
+    stockMovements: await db.stockMovement.count({ where: inTenants }),
+    suppliers: await db.supplier.count({ where: inTenants }),
+    recipes: await db.recipe.count({ where: inTenants }),
+    purchaseOrders: await db.purchaseOrder.count({ where: inTenants }),
+    minibarTemplates: await db.minibarTemplate.count({ where: inTenants }),
     companies: await db.company.count({ where: inTenants }),
     products: await db.product.count({ where: inTenants }),
     outlets: await db.outlet.count({ where: inTenants }),
@@ -421,6 +429,51 @@ describe('seeds', () => {
       orderBy: { at: 'desc' },
     });
     expect(latest.granted).toBe(false);
+  });
+
+  it('seeds stock only where the plan includes it: stores, items, recipes, suppliers, one purchase order, minibar', async () => {
+    // PREMIUM (Lomé) and MEDIUM (Jess), not STANDARD (Kpalimé)
+    expect(first.warehouses).toBe(12);
+    expect(first.suppliers).toBe(4);
+    expect(first.purchaseOrders).toBe(2);
+    expect(first.inventoryItems).toBe(42); // 21 items x 2 tenants
+    expect(first.recipes).toBeGreaterThanOrEqual(8);
+    expect(first.minibarTemplates).toBeGreaterThanOrEqual(2);
+    expect(await admin.warehouse.count({ where: { tenantId: KPALIME_ID } })).toBe(0);
+    expect(await admin.inventoryItem.count({ where: { tenantId: KPALIME_ID } })).toBe(0);
+    for (const tenantId of [LOME_ID, JESS_ID]) {
+      const kinds = await admin.warehouse.findMany({ where: { tenantId }, select: { kind: true } });
+      expect(kinds.map((k) => k.kind).sort()).toEqual(
+        ['BAR', 'HOUSEKEEPING', 'KITCHEN', 'MAINTENANCE', 'MINIBAR', 'STORE'],
+      );
+      // Every level equals the sum of its movements, and every cost is an integer (bigint).
+      const levels = await admin.stockLevel.findMany({ where: { tenantId } });
+      for (const l of levels) {
+        const moves = await admin.stockMovement.findMany({
+          where: { tenantId, itemId: l.itemId, warehouseId: l.warehouseId },
+        });
+        const sum = moves.reduce((s, m) => s + Math.round(Number(m.qty) * 1000), 0);
+        expect(sum).toBe(Math.round(Number(l.qty) * 1000));
+      }
+      const items = await admin.inventoryItem.findMany({ where: { tenantId } });
+      for (const i of items) expect(typeof i.avgCost).toBe('bigint');
+      // A recipe feeds a menu item, in consumption units.
+      const recipe = await admin.recipe.findFirstOrThrow({
+        where: { tenantId },
+        include: { recipeLines: true, menuItems: true },
+      });
+      expect(recipe.recipeLines.length).toBeGreaterThan(0);
+      expect(recipe.menuItems.length).toBe(1);
+      const po = await admin.purchaseOrder.findFirstOrThrow({
+        where: { tenantId },
+        include: { purchaseOrderLines: true },
+      });
+      expect(po.number).toMatch(/^BC-\d{4}-00001$/);
+      expect(po.total).toBe(po.purchaseOrderLines.reduce((s, l) => s + l.amount, 0n));
+      // The gap-free sequence continues after the seeded order.
+      const seq = await admin.sequence.findFirstOrThrow({ where: { tenantId, key: 'purchase_order' } });
+      expect(seq.nextValue).toBe(2n);
+    }
   });
 
   it('seeds loyalty only where the plan includes it: program, three tiers, members with a consistent ledger', async () => {
