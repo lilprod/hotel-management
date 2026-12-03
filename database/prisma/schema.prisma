@@ -278,6 +278,7 @@ model Tenant {
   minibarCounts           MinibarCount[]
   lostFoundItems          LostFoundItem[]
   lostFoundEvents         LostFoundEvent[]
+  orderAdjustments        OrderAdjustment[]
   apiKeys                 ApiKey[]
   webhookSubscriptions    WebhookSubscription[]
   webhookDeliveries       WebhookDelivery[]
@@ -1190,6 +1191,7 @@ model Tax {
   updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
   products    Product[]
   menuItems   MenuItem[]
+  orderItems  OrderItem[]
   spaServices SpaService[]
 
   @@unique([tenantId, propertyId, code])
@@ -1345,6 +1347,7 @@ model Guest {
   consents          Consent[]
   loyaltyAccounts   LoyaltyAccount[]
   tableReservations TableReservation[]
+  orders            Order[]
   appointments      Appointment[]
   treatmentRecords  TreatmentRecord[]
   activityBookings  ActivityBooking[]
@@ -1603,25 +1606,26 @@ model GroupBlock {
 }
 
 model Stay {
-  id                String          @id @default(uuid(7)) @db.Uuid
-  tenantId          String          @map("tenant_id") @db.Uuid
-  tenant            Tenant          @relation(fields: [tenantId], references: [id])
-  propertyId        String          @map("property_id") @db.Uuid
-  property          Property        @relation(fields: [propertyId], references: [id])
-  reservationRoomId String          @unique @map("reservation_room_id") @db.Uuid
-  reservationRoom   ReservationRoom @relation(fields: [reservationRoomId], references: [id])
-  checkedInAt       DateTime        @map("checked_in_at") @db.Timestamptz(6)
-  checkedInBy       String?         @map("checked_in_by") @db.Uuid
-  checkedOutAt      DateTime?       @map("checked_out_at") @db.Timestamptz(6)
-  checkedOutBy      String?         @map("checked_out_by") @db.Uuid
-  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                String             @id @default(uuid(7)) @db.Uuid
+  tenantId          String             @map("tenant_id") @db.Uuid
+  tenant            Tenant             @relation(fields: [tenantId], references: [id])
+  propertyId        String             @map("property_id") @db.Uuid
+  property          Property           @relation(fields: [propertyId], references: [id])
+  reservationRoomId String             @unique @map("reservation_room_id") @db.Uuid
+  reservationRoom   ReservationRoom    @relation(fields: [reservationRoomId], references: [id])
+  checkedInAt       DateTime           @map("checked_in_at") @db.Timestamptz(6)
+  checkedInBy       String?            @map("checked_in_by") @db.Uuid
+  checkedOutAt      DateTime?          @map("checked_out_at") @db.Timestamptz(6)
+  checkedOutBy      String?            @map("checked_out_by") @db.Uuid
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
   policeRecords     PoliceRecord[]
   stayEvents        StayEvent[]
   folios            Folio[]
   guestRequests     GuestRequest[]
   orders            Order[]
   minibarCounts     MinibarCount[]
+  tableReservations TableReservation[]
 
   @@index([tenantId])
   @@index([propertyId])
@@ -2010,6 +2014,10 @@ model Outlet {
   type              OutletType
   name              String
   openingHours      Json?              @map("opening_hours")
+  /// Kitchen set-up: `{ stations: [{ code, name, printer? }], screen, printer? }` (L11).
+  kitchenConfig     Json?              @map("kitchen_config")
+  /// Table reservations: slot length, covers per slot, resident priority (L11).
+  reservationConfig Json?              @map("reservation_config")
   isActive          Boolean            @default(true) @map("is_active")
   deletedAt         DateTime?          @map("deleted_at") @db.Timestamptz(6)
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -2788,6 +2796,12 @@ model MenuItem {
   dietaryTags     String[]       @map("dietary_tags")
   allergens       String[]
   photoFileId     String?        @map("photo_file_id") @db.Uuid
+  /// Kitchen station that prepares the item (code of `outlets.kitchen_config.stations`).
+  station         String?
+  /// Option groups: `[{ code, name, required, multiple, options: [{ code, name, priceDelta }] }]`.
+  modifierGroups  Json           @default("[]") @map("modifier_groups")
+  sort            Int            @default(0)
+  /// Manual sold-out switch. Stock-driven availability is a hook for the stock lot (L12).
   isAvailable     Boolean        @default(true) @map("is_available")
   deletedAt       DateTime?      @map("deleted_at") @db.Timestamptz(6)
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -2825,41 +2839,61 @@ model DailySpecial {
 }
 
 model Order {
-  id            String         @id @default(uuid(7)) @db.Uuid
-  tenantId      String         @map("tenant_id") @db.Uuid
-  tenant        Tenant         @relation(fields: [tenantId], references: [id])
-  propertyId    String         @map("property_id") @db.Uuid
-  property      Property       @relation(fields: [propertyId], references: [id])
-  outletId      String         @map("outlet_id") @db.Uuid
-  outlet        Outlet         @relation(fields: [outletId], references: [id])
-  tableId       String?        @map("table_id") @db.Uuid
-  table         DiningTable?   @relation(fields: [tableId], references: [id])
-  roomId        String?        @map("room_id") @db.Uuid
-  room          Room?          @relation(fields: [roomId], references: [id])
-  stayId        String?        @map("stay_id") @db.Uuid
-  stay          Stay?          @relation(fields: [stayId], references: [id])
-  folioId       String?        @map("folio_id") @db.Uuid
-  folio         Folio?         @relation(fields: [folioId], references: [id])
-  waiterId      String?        @map("waiter_id") @db.Uuid
-  waiter        User?          @relation(fields: [waiterId], references: [id])
-  number        String
-  type          OrderType
-  status        OrderStatus    @default(OPEN)
-  covers        Int?
-  currency      String         @default("XOF") @db.Char(3)
-  subtotal      BigInt         @default(0)
-  taxTotal      BigInt         @default(0) @map("tax_total")
-  total         BigInt         @default(0)
-  notes         String?
-  closedAt      DateTime?      @map("closed_at") @db.Timestamptz(6)
-  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy     String?        @map("created_by") @db.Uuid
-  folioLines    FolioLine[]
-  guestRequests GuestRequest[]
-  orderItems    OrderItem[]
+  id              String            @id @default(uuid(7)) @db.Uuid
+  tenantId        String            @map("tenant_id") @db.Uuid
+  tenant          Tenant            @relation(fields: [tenantId], references: [id])
+  propertyId      String            @map("property_id") @db.Uuid
+  property        Property          @relation(fields: [propertyId], references: [id])
+  outletId        String            @map("outlet_id") @db.Uuid
+  outlet          Outlet            @relation(fields: [outletId], references: [id])
+  tableId         String?           @map("table_id") @db.Uuid
+  table           DiningTable?      @relation(fields: [tableId], references: [id])
+  roomId          String?           @map("room_id") @db.Uuid
+  room            Room?             @relation(fields: [roomId], references: [id])
+  stayId          String?           @map("stay_id") @db.Uuid
+  stay            Stay?             @relation(fields: [stayId], references: [id])
+  folioId         String?           @map("folio_id") @db.Uuid
+  folio           Folio?            @relation(fields: [folioId], references: [id])
+  waiterId        String?           @map("waiter_id") @db.Uuid
+  waiter          User?             @relation(fields: [waiterId], references: [id])
+  /// Guest the order is linked to (allergy alerts, loyalty, room charge).
+  guestId         String?           @map("guest_id") @db.Uuid
+  guest           Guest?            @relation(fields: [guestId], references: [id])
+  /// Bill split: the order the items were moved from.
+  parentOrderId   String?           @map("parent_order_id") @db.Uuid
+  parentOrder     Order?            @relation("OrderSplit", fields: [parentOrderId], references: [id])
+  splitOrders     Order[]           @relation("OrderSplit")
+  number          String
+  type            OrderType
+  status          OrderStatus       @default(OPEN)
+  covers          Int?
+  currency        String            @default("XOF") @db.Char(3)
+  subtotal        BigInt            @default(0)
+  taxTotal        BigInt            @default(0) @map("tax_total")
+  total           BigInt            @default(0)
+  /// Total discounts and offered items (TTC), already deducted from the total.
+  discountTotal   BigInt            @default(0) @map("discount_total")
+  notes           String?
+  /// Business date of the sale (set at settlement).
+  businessDate    DateTime?         @map("business_date") @db.Date
+  billRequestedAt DateTime?         @map("bill_requested_at") @db.Timestamptz(6)
+  closedAt        DateTime?         @map("closed_at") @db.Timestamptz(6)
+  closedBy        String?           @map("closed_by") @db.Uuid
+  voidReason      String?           @map("void_reason")
+  voidedAt        DateTime?         @map("voided_at") @db.Timestamptz(6)
+  voidedBy        String?           @map("voided_by") @db.Uuid
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy       String?           @map("created_by") @db.Uuid
+  folioLines      FolioLine[]
+  guestRequests   GuestRequest[]
+  orderItems      OrderItem[]
+  adjustments     OrderAdjustment[]
 
   @@unique([tenantId, propertyId, number])
+  @@index([guestId])
+  @@index([parentOrderId])
+  @@index([tenantId, propertyId, businessDate])
   @@index([tenantId, outletId, status])
   @@index([propertyId])
   @@index([outletId])
@@ -2872,31 +2906,75 @@ model Order {
 }
 
 model OrderItem {
-  id         String          @id @default(uuid(7)) @db.Uuid
-  tenantId   String          @map("tenant_id") @db.Uuid
-  tenant     Tenant          @relation(fields: [tenantId], references: [id])
-  orderId    String          @map("order_id") @db.Uuid
-  order      Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  menuItemId String?         @map("menu_item_id") @db.Uuid
-  menuItem   MenuItem?       @relation(fields: [menuItemId], references: [id])
-  productId  String?         @map("product_id") @db.Uuid
-  product    Product?        @relation(fields: [productId], references: [id])
-  label      String
-  qty        Int
-  currency   String          @default("XOF") @db.Char(3)
-  unitPrice  BigInt          @map("unit_price")
-  modifiers  Json?
-  status     OrderItemStatus @default(PENDING)
-  voidReason String?         @map("void_reason")
-  sentAt     DateTime?       @map("sent_at") @db.Timestamptz(6)
-  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id              String            @id @default(uuid(7)) @db.Uuid
+  tenantId        String            @map("tenant_id") @db.Uuid
+  tenant          Tenant            @relation(fields: [tenantId], references: [id])
+  orderId         String            @map("order_id") @db.Uuid
+  order           Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId      String?           @map("menu_item_id") @db.Uuid
+  menuItem        MenuItem?         @relation(fields: [menuItemId], references: [id])
+  productId       String?           @map("product_id") @db.Uuid
+  product         Product?          @relation(fields: [productId], references: [id])
+  label           String
+  qty             Int
+  currency        String            @default("XOF") @db.Char(3)
+  unitPrice       BigInt            @map("unit_price")
+  /// Chosen options `[{ group, code, name, priceDelta }]` (their price is already in `unit_price`).
+  modifiers       Json?
+  status          OrderItemStatus   @default(PENDING)
+  voidReason      String?           @map("void_reason")
+  taxId           String?           @map("tax_id") @db.Uuid
+  tax             Tax?              @relation(fields: [taxId], references: [id])
+  departmentCode  String?           @map("department_code")
+  station         String?
+  note            String?
+  /// Discount on the line (TTC) and its reason.
+  discountAmount  BigInt            @default(0) @map("discount_amount")
+  discountReason  String?           @map("discount_reason")
+  isComplimentary Boolean           @default(false) @map("is_complimentary")
+  compReason      String?           @map("comp_reason")
+  /// Allergy conflicts raised when the item was added (EX-44): `[{ allergen, allergy }]`.
+  allergyAlerts   Json?             @map("allergy_alerts")
+  sentAt          DateTime?         @map("sent_at") @db.Timestamptz(6)
+  preparingAt     DateTime?         @map("preparing_at") @db.Timestamptz(6)
+  readyAt         DateTime?         @map("ready_at") @db.Timestamptz(6)
+  servedAt        DateTime?         @map("served_at") @db.Timestamptz(6)
+  voidedAt        DateTime?         @map("voided_at") @db.Timestamptz(6)
+  voidedBy        String?           @map("voided_by") @db.Uuid
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  adjustments     OrderAdjustment[]
 
+  @@index([taxId])
   @@index([tenantId])
   @@index([orderId])
   @@index([menuItemId])
   @@index([productId])
   @@map("order_items")
+}
+
+/// Append-only trail of discounts, offered items and cancellations of an order (OP-54).
+model OrderAdjustment {
+  id           String              @id @default(uuid(7)) @db.Uuid
+  tenantId     String              @map("tenant_id") @db.Uuid
+  tenant       Tenant              @relation(fields: [tenantId], references: [id])
+  orderId      String              @map("order_id") @db.Uuid
+  order        Order               @relation(fields: [orderId], references: [id])
+  orderItemId  String?             @map("order_item_id") @db.Uuid
+  orderItem    OrderItem?          @relation(fields: [orderItemId], references: [id])
+  kind         OrderAdjustmentKind
+  /// Value granted or cancelled (TTC, minor units, positive).
+  amount       BigInt
+  percent      Int?
+  reason       String
+  businessDate DateTime            @map("business_date") @db.Date
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy    String?             @map("created_by") @db.Uuid
+
+  @@index([tenantId, businessDate])
+  @@index([orderId])
+  @@index([orderItemId])
+  @@map("order_adjustments")
 }
 
 model TableReservation {
@@ -2911,7 +2989,11 @@ model TableReservation {
   guest         Guest?                 @relation(fields: [guestId], references: [id])
   tableId       String?                @map("table_id") @db.Uuid
   table         DiningTable?           @relation(fields: [tableId], references: [id])
+  /// In-house stay the booking is linked to (resident priority).
+  stayId        String?                @map("stay_id") @db.Uuid
+  stay          Stay?                  @relation(fields: [stayId], references: [id])
   guestName     String?                @map("guest_name")
+  phone         String?
   partySize     Int                    @map("party_size")
   startAt       DateTime               @map("start_at") @db.Timestamptz(6)
   endAt         DateTime               @map("end_at") @db.Timestamptz(6)
@@ -2922,7 +3004,9 @@ model TableReservation {
   updatedAt     DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy     String?                @map("created_by") @db.Uuid
 
+  @@index([stayId])
   @@index([tenantId, guestId])
+  @@index([outletId, startAt])
   @@index([outletId])
   @@index([reservationId])
   @@index([guestId])
@@ -4472,8 +4556,19 @@ enum OrderItemStatus {
   SENT
   SERVED
   VOID
+  PREPARING
+  READY
 
   @@map("order_item_status")
+}
+
+enum OrderAdjustmentKind {
+  DISCOUNT
+  COMP
+  VOID_ITEM
+  VOID_ORDER
+
+  @@map("order_adjustment_kind")
 }
 
 enum TableReservationStatus {

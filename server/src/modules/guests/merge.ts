@@ -27,6 +27,7 @@ export const MERGE_REPOINT: readonly { table: string; column: string }[] = [
   { table: 'consents', column: 'guest_id' },
   { table: 'guest_requests', column: 'guest_id' },
   { table: 'table_reservations', column: 'guest_id' },
+  { table: 'orders', column: 'guest_id' },
   { table: 'appointments', column: 'guest_id' },
   { table: 'treatment_records', column: 'guest_id' },
   { table: 'activity_bookings', column: 'guest_id' },
