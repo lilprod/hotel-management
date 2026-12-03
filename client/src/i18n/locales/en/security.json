@@ -249,6 +249,7 @@
     "appointments_read": "View appointments",
     "appointments_manage": "Manage appointments",
     "records_read": "View client records",
+    "packages_manage": "Manage packages",
     "records_write": "Edit client records",
     "services_manage": "Manage services",
     "bookings_manage": "Manage activity bookings",

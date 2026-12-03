@@ -249,6 +249,7 @@
     "appointments_read": "Voir les rendez-vous",
     "appointments_manage": "Gérer les rendez-vous",
     "records_read": "Voir les fiches clients",
+    "packages_manage": "Gérer les forfaits",
     "records_write": "Modifier les fiches clients",
     "services_manage": "Gérer les services",
     "bookings_manage": "Gérer les réservations d'activité",
