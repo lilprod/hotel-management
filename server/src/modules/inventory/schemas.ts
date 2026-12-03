@@ -34,6 +34,7 @@ export const WAREHOUSE_KINDS = [
   'HOUSEKEEPING',
   'MAINTENANCE',
   'MINIBAR',
+  'SPA',
   'OTHER',
 ] as const;
 export const MOVEMENT_TYPES = ['IN', 'OUT', 'TRANSFER', 'LOSS', 'CONSUMPTION', 'ADJUST'] as const;

@@ -810,4 +810,32 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplateDef[] = [
       },
     },
   },
+  {
+    code: 'spa_appointment_reminder',
+    audience: 'guest',
+    mandatory: false,
+    variables: [...G, 'spa.service', 'spa.date', 'spa.time', 'spa.therapist', 'spa.durationMin'],
+    content: {
+      fr: {
+        subject: 'Rappel : votre soin {{spa.service}} le {{date spa.date}} - {{hotel.name}}',
+        title: 'Votre moment bien-être approche',
+        paragraphs: [
+          'Bonjour {{guest.firstName}},',
+          'Nous vous attendons au spa de {{hotel.name}} le {{date spa.date}} à {{spa.time}} pour votre soin {{spa.service}} ({{spa.durationMin}} min) avec {{spa.therapist}}.',
+          'Merci d’arriver 10 minutes en avance. Pour modifier ou annuler, contactez-nous au {{hotel.phone}}.',
+        ],
+        sms: '{{hotel.name}} : rappel soin {{spa.service}} le {{date spa.date}} a {{spa.time}}. Modification : {{hotel.phone}}',
+      },
+      en: {
+        subject: 'Reminder: your {{spa.service}} treatment on {{date spa.date}} - {{hotel.name}}',
+        title: 'Your wellness moment is coming up',
+        paragraphs: [
+          'Hello {{guest.firstName}},',
+          'We look forward to welcoming you at the spa of {{hotel.name}} on {{date spa.date}} at {{spa.time}} for your {{spa.service}} treatment ({{spa.durationMin}} min) with {{spa.therapist}}.',
+          'Please arrive 10 minutes early. To change or cancel, call us on {{hotel.phone}}.',
+        ],
+        sms: '{{hotel.name}}: reminder {{spa.service}} on {{date spa.date}} at {{spa.time}}. Changes: {{hotel.phone}}',
+      },
+    },
+  },
 ];

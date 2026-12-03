@@ -23,6 +23,7 @@ export const SRC = {
   count: 'stock_count',
   minibar: 'minibar_count',
   manual: 'manual',
+  spaAppointment: 'spa_appointment',
 } as const;
 
 /** Warehouse of the tenant within the caller's property scope. */

@@ -3,6 +3,7 @@ import { setMenuAvailabilityProvider, setOrderStockHook } from '../restaurant/in
 import type { AvailabilityProvider } from '../restaurant/index.js';
 import type { OrderStockHook } from '../restaurant/stock-hook.js';
 import type { RCtx } from '../reservations/context.js';
+import { setSpaStockHook, type SpaStockHook } from '../spa/stock-hook.js';
 import { SRC, decMilli, type Tx } from './common.js';
 import { lineStockMilli } from './recipes.js';
 import { toMilli } from './qty.js';
@@ -181,6 +182,43 @@ export async function consumeParts(
   );
 }
 
+/**
+ * Spa products (L13 x OP-72): a completed treatment whose service has a recipe draws its products
+ * (one portion) from the SPA store of the property (CONSUMPTION, idempotent per appointment).
+ */
+export const spaStock: SpaStockHook = async (ctx, tx, a) => {
+  if (!(await hasInventory(ctx))) return;
+  const service = await tx.spaService.findFirst({ where: { id: a.serviceId }, select: { recipeId: true } });
+  if (!service?.recipeId) return;
+  const wh = await tx.warehouse.findFirst({
+    where: { propertyId: a.propertyId, kind: 'SPA', isActive: true, deletedAt: null },
+    orderBy: { createdAt: 'asc' },
+  });
+  if (!wh) return;
+  const done = await tx.stockMovement.count({ where: { sourceType: SRC.spaAppointment, sourceId: a.id } });
+  if (done) return;
+  const r = await tx.recipe.findFirst({
+    where: { id: service.recipeId },
+    include: { recipeLines: { include: { item: { select: { consumptionFactor: true } } } } },
+  });
+  if (!r) return;
+  const moves: MoveInput[] = [];
+  for (const rl of r.recipeLines) {
+    const q = lineStockMilli(decMilli(rl.qty), decMilli(r.yieldQty), rl.item.consumptionFactor, 1);
+    if (q <= 0n) continue;
+    moves.push({
+      itemId: rl.itemId,
+      warehouseId: wh.id,
+      type: 'CONSUMPTION',
+      qtyMilli: -q,
+      sourceType: SRC.spaAppointment,
+      sourceId: a.id,
+      reason: `Soin ${a.label}`,
+    });
+  }
+  if (moves.length) await applyMany(ctx, tx, moves);
+};
+
 let installed = false;
 /** Plugs the stock lot into the restaurant and maintenance hooks (idempotent). */
 export function installInventoryHooks(): void {
@@ -189,4 +227,5 @@ export function installInventoryHooks(): void {
   setMenuAvailabilityProvider(inventoryAvailability);
   setOrderStockHook(restaurantStock);
   setPartsConsumer(consumeParts);
+  setSpaStockHook(spaStock);
 }

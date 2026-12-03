@@ -302,7 +302,7 @@ export const bookingsQuery = z.object({
   from: dayString.optional(),
   to: dayString.optional(),
 });
-export const bookingCancelBody = z.object({ reason, waiveFee: z.boolean().default(false) });
+export const bookingCancelBody = z.object({ reason });
 
 // ───────────────────────────── reports ─────────────────────────────
 

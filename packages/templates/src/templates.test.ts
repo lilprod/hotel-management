@@ -29,7 +29,7 @@ const data = {
 describe('default templates', () => {
   it('ships every expected code in FR and EN with whitelisted variables only', () => {
     const codes = DEFAULT_TEMPLATES.map((t) => t.code);
-    expect(codes).toHaveLength(24);
+    expect(codes).toHaveLength(25);
     for (const t of DEFAULT_TEMPLATES)
       for (const l of ['fr', 'en'] as const) {
         const c = t.content[l];
@@ -310,6 +310,11 @@ describe('guest and billing notices wired by the modules', () => {
     night_audit_blocked: {
       hotel,
       audit: { businessDate: '2026-11-12', reasons: 'PENDING_ARRIVALS', url: '' },
+    },
+    spa_appointment_reminder: {
+      hotel,
+      guest: { firstName: 'Kossi' },
+      spa: { service: 'Hammam', date: '2026-12-02', time: '10:30', therapist: 'Akossiwa', durationMin: 60 },
     },
     low_stock_alert: {
       hotel,

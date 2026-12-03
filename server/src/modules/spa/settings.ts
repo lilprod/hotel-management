@@ -47,18 +47,4 @@ export const spaSettings = {
     scopes,
     description: 'Channels of the spa appointment reminder',
   }),
-  activityFreeCancellationHours: defineSetting({
-    key: 'activities.free_cancellation_hours',
-    schema: z.number().int().min(0).max(720),
-    default: 24,
-    scopes,
-    description: 'An activity booking cancelled at least this many hours ahead costs nothing',
-  }),
-  activityLateCancellationFeePercent: defineSetting({
-    key: 'activities.late_cancellation_fee_percent',
-    schema: z.number().int().min(0).max(100),
-    default: 100,
-    scopes,
-    description: 'Fee of a late activity cancellation, in percent of the booking amount',
-  }),
 };
