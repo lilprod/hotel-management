@@ -7,7 +7,7 @@ const tenantOnly = ['PLATFORM', 'TENANT'] as const;
 export const DEPOSIT_METHODS = ['MIXX', 'MOOV_MONEY', 'BANK_TRANSFER'] as const;
 export type DepositMethodCode = (typeof DEPOSIT_METHODS)[number];
 
-const i18nText = z.record(z.enum(['fr', 'en']), z.string().max(2000));
+const i18nText = z.partialRecord(z.enum(['fr', 'en']), z.string().max(2000));
 
 /**
  * Customer portal settings (L15). Nothing is hard-coded: deposit policy, hold duration, erasure
@@ -37,7 +37,7 @@ export const portalSettings = {
   }),
   depositInstructions: defineSetting({
     key: 'portal.deposit_instructions',
-    schema: z.record(z.enum(DEPOSIT_METHODS), z.string().max(500)),
+    schema: z.partialRecord(z.enum(DEPOSIT_METHODS), z.string().max(500)),
     default: {} as Partial<Record<DepositMethodCode, string>>,
     scopes,
     description: 'Where to send the deposit, per method (merchant number, IBAN...)',

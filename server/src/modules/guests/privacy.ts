@@ -247,6 +247,17 @@ export async function anonymizeGuest(ctx: RCtx, guestId: string) {
       });
     await tx.waitlistEntry.updateMany({ where: byGuest, data: { notes: null } });
     await tx.guestRequest.updateMany({ where: byGuest, data: { details: null } });
+    await tx.bookingRequest.updateMany({
+      where: byGuest,
+      data: {
+        firstName: '[anonymisé]',
+        lastName: '[anonymisé]',
+        email: 'anonymized@invalid.example',
+        phone: null,
+        message: null,
+      },
+    });
+    await tx.guestDataRequest.updateMany({ where: byGuest, data: { note: null } });
     await tx.consent.createMany({
       data: CONSENT_PURPOSES.map((purpose) => ({
         tenantId: ctx.tenantId,

@@ -259,7 +259,7 @@ export async function createBooking(req: Request, body: Booking) {
 
   // The deposit is only known once the server priced the dossier: validated before the write
   // from the quotes of the availability search, recomputed from the stored totals inside it.
-  let declared: { id: string; amount: number } | null = null;
+  let declared: { id: string; amount: number; status: string } | null = null;
   const created = await createReservation(
     ctx,
     {
@@ -302,7 +302,7 @@ export async function createBooking(req: Request, body: Booking) {
           body.payment.deposit,
           attachment,
         );
-        declared = { id: d.id, amount };
+        declared = { id: d.id, amount, status: d.status };
       },
     },
   );
