@@ -21,6 +21,7 @@ import enOperations from './locales/en/operations.json';
 import enSecurity from './locales/en/security.json';
 import enSpa from './locales/en/spa.json';
 import enStaff from './locales/en/staff.json';
+import enPortalDesk from './locales/en/portalDesk.json';
 import enTasks from './locales/en/tasks.json';
 import enSignup from './locales/en/signup.json';
 import enSettings from './locales/en/settings.json';
@@ -43,6 +44,7 @@ import frOperations from './locales/fr/operations.json';
 import frSecurity from './locales/fr/security.json';
 import frSpa from './locales/fr/spa.json';
 import frStaff from './locales/fr/staff.json';
+import frPortalDesk from './locales/fr/portalDesk.json';
 import frTasks from './locales/fr/tasks.json';
 import frSignup from './locales/fr/signup.json';
 import frSettings from './locales/fr/settings.json';
@@ -72,6 +74,7 @@ void i18n.use(initReactI18next).init({
       spa: frSpa,
       staff: frStaff,
       tasks: frTasks,
+      portalDesk: frPortalDesk,
       settings: frSettings,
       subscription: frSubscription,
     },
@@ -97,6 +100,7 @@ void i18n.use(initReactI18next).init({
       spa: enSpa,
       staff: enStaff,
       tasks: enTasks,
+      portalDesk: enPortalDesk,
       settings: enSettings,
       subscription: enSubscription,
     },
@@ -116,6 +120,7 @@ void i18n.use(initReactI18next).init({
     'loyalty',
     'nav',
     'operations',
+    'portalDesk',
     'reservations',
     'restaurant',
     'security',

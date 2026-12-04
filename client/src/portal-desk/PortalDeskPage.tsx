@@ -1,0 +1,589 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Badge, Button, Form, Input, Modal, Space, Table, Tabs, Tag, Typography, message } from 'antd';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { PageHeader } from '@hm/ui';
+
+import { useApiError } from '../auth/useApiError';
+import { useCan } from '../auth/useCan';
+import { formatMoney } from '../pages/settings/util';
+import { useRealtimeEvents } from '../reservations/realtime';
+import { QueryState } from '../staff/common';
+import { PORTAL_EVENT_TYPES, pKeys, pget, ppatch, ppost } from './api';
+import type {
+  BookingRequestRow,
+  DataRequestRow,
+  DepositRow,
+  DeskSummary,
+  GuestRequestRow,
+  PortalBooking,
+} from './api';
+
+const STATUS_COLOR: Record<string, string> = {
+  PENDING: 'gold',
+  SUBMITTED: 'gold',
+  CONFIRMED: 'green',
+  APPROVED: 'green',
+  CONVERTED: 'green',
+  DONE: 'green',
+  OPEN: 'gold',
+  IN_PROGRESS: 'blue',
+  CANCELLED: 'default',
+  DECLINED: 'default',
+  REJECTED: 'red',
+};
+
+const fullName = (g: { firstName: string; lastName: string } | null | undefined) =>
+  g ? `${g.firstName} ${g.lastName}`.trim() : '—';
+
+/**
+ * Customer portal desk (L15): reservations booked online, declared deposits to validate, storefront
+ * requests (Standard plan), in-stay guest requests and erasure requests. Counters and lists refresh
+ * live when the portal sends something to the reception.
+ */
+export function PortalDeskPage() {
+  const { t } = useTranslation('portalDesk');
+  const { can, has } = useCan();
+  const qc = useQueryClient();
+  useRealtimeEvents(PORTAL_EVENT_TYPES, () => void qc.invalidateQueries({ queryKey: pKeys.all }));
+  const summary = useQuery({
+    queryKey: pKeys.summary,
+    queryFn: () => pget<DeskSummary>('/summary'),
+  });
+  const online = has('portal.booking');
+  const count = (n: number | undefined) => <Badge count={n ?? 0} size="small" offset={[6, -2]} />;
+
+  const items = [
+    ...(online
+      ? [
+          {
+            key: 'bookings',
+            label: (
+              <span>
+                {t('tabs.bookings')}
+                {count(summary.data?.bookings)}
+              </span>
+            ),
+            children: <BookingsTab />,
+          },
+          {
+            key: 'deposits',
+            label: (
+              <span>
+                {t('tabs.deposits')}
+                {count(summary.data?.deposits)}
+              </span>
+            ),
+            children: <DepositsTab />,
+          },
+        ]
+      : []),
+    {
+      key: 'requests',
+      label: (
+        <span>
+          {t('tabs.requests')}
+          {count(summary.data?.requests)}
+        </span>
+      ),
+      children: <RequestsTab />,
+    },
+    {
+      key: 'guest-requests',
+      label: (
+        <span>
+          {t('tabs.guestRequests')}
+          {count(summary.data?.guestRequests)}
+        </span>
+      ),
+      children: <GuestRequestsTab />,
+    },
+    ...(can('guests.anonymize')
+      ? [
+          {
+            key: 'erasure',
+            label: (
+              <span>
+                {t('tabs.erasure')}
+                {count(summary.data?.dataRequests)}
+              </span>
+            ),
+            children: <ErasureTab />,
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <>
+      <PageHeader title={t('title')} subtitle={t('subtitle')} />
+      <Tabs items={items} destroyInactiveTabPane aria-label={t('title')} />
+    </>
+  );
+}
+
+/** One queue: query + refresh + mutation helpers shared by the tabs. */
+function useQueue<T>(name: string, path: string) {
+  const qc = useQueryClient();
+  const toMessage = useApiError();
+  const query = useQuery({
+    queryKey: pKeys.list(name),
+    queryFn: () => pget<{ items: T[] }>(path),
+  });
+  const refresh = () => void qc.invalidateQueries({ queryKey: pKeys.all });
+  const fail = (err: unknown) => void message.error(toMessage(err));
+  return { query, refresh, fail };
+}
+
+function StatusTag({ status, label }: { status: string; label: string }) {
+  return <Tag color={STATUS_COLOR[status] ?? 'default'}>{label}</Tag>;
+}
+
+/** Asks for a reason (3 to 500 characters) before a destructive staff action. */
+function ReasonModal({
+  open,
+  title,
+  okText,
+  loading,
+  onCancel,
+  onOk,
+}: {
+  open: boolean;
+  title: string;
+  okText: string;
+  loading: boolean;
+  onCancel: () => void;
+  onOk: (reason: string) => void;
+}) {
+  const { t } = useTranslation('portalDesk');
+  const [form] = Form.useForm<{ reason: string }>();
+  return (
+    <Modal
+      open={open}
+      title={title}
+      okText={okText}
+      cancelText={t('cancel')}
+      okButtonProps={{ danger: true, loading }}
+      onCancel={onCancel}
+      onOk={() =>
+        void form
+          .validateFields()
+          .then((v) => onOk(v.reason.trim()))
+          .catch(() => undefined)
+      }
+      afterClose={() => form.resetFields()}
+      destroyOnClose
+    >
+      <Form form={form} layout="vertical">
+        <Form.Item
+          name="reason"
+          label={t('reason')}
+          rules={[
+            { required: true, whitespace: true, message: t('reasonRequired') },
+            { min: 3, message: t('reasonRequired') },
+          ]}
+        >
+          <Input.TextArea rows={3} maxLength={500} showCount />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+function BookingsTab() {
+  const { t } = useTranslation('portalDesk');
+  const { can } = useCan();
+  const { query, refresh, fail } = useQueue<PortalBooking>('bookings', '/bookings');
+  const [declining, setDeclining] = useState<PortalBooking | null>(null);
+  const confirm = useMutation({
+    mutationFn: (id: string) => ppost(`/bookings/${id}/confirm`, { notifyGuest: true }),
+    onSuccess: () => {
+      void message.success(t('confirmed'));
+      refresh();
+    },
+    onError: fail,
+  });
+  const decline = useMutation({
+    mutationFn: (v: { id: string; reason: string }) =>
+      ppost(`/bookings/${v.id}/decline`, { reason: v.reason, notifyGuest: true }),
+    onSuccess: () => {
+      setDeclining(null);
+      void message.success(t('declined'));
+      refresh();
+    },
+    onError: fail,
+  });
+  const manage = can('portal.manage');
+  return (
+    <QueryState
+      loading={query.isLoading}
+      error={query.error}
+      onRetry={() => void query.refetch()}
+      empty={!query.data?.items.length}
+      emptyText={t('empty.bookings')}
+    >
+      <Table<PortalBooking>
+        rowKey="id"
+        dataSource={query.data?.items ?? []}
+        pagination={false}
+        scroll={{ x: 'max-content' }}
+        columns={[
+          { title: t('col.number'), dataIndex: 'number' },
+          { title: t('col.guest'), render: (_: unknown, r) => fullName(r.guest) },
+          { title: t('col.stay'), render: (_: unknown, r) => `${r.arrival} → ${r.departure}` },
+          { title: t('col.rooms'), render: (_: unknown, r) => r.rooms.join(', ') },
+          {
+            title: t('col.total'),
+            align: 'right',
+            render: (_: unknown, r) => formatMoney(r.total, r.currency),
+          },
+          {
+            title: t('col.deposit'),
+            render: (_: unknown, r) =>
+              r.deposits.length ? (
+                <StatusTag
+                  status={r.deposits[0]!.status}
+                  label={`${formatMoney(r.deposits[0]!.amount, r.deposits[0]!.currency)} · ${t(`deposit.${r.deposits[0]!.status}`)}`}
+                />
+              ) : (
+                t('atHotel')
+              ),
+          },
+          {
+            title: t('col.status'),
+            render: (_: unknown, r) => <StatusTag status={r.status} label={t(`status.${r.status}`)} />,
+          },
+          {
+            title: t('col.actions'),
+            render: (_: unknown, r) =>
+              manage && r.status === 'PENDING' && !r.deposits.some((d) => d.status === 'SUBMITTED') ? (
+                <Space>
+                  <Button
+                    size="small"
+                    type="primary"
+                    loading={confirm.isPending && confirm.variables === r.id}
+                    onClick={() => confirm.mutate(r.id)}
+                  >
+                    {t('confirm')}
+                  </Button>
+                  <Button size="small" danger onClick={() => setDeclining(r)}>
+                    {t('decline')}
+                  </Button>
+                </Space>
+              ) : null,
+          },
+        ]}
+      />
+      <ReasonModal
+        open={!!declining}
+        title={t('declineTitle', { number: declining?.number ?? '' })}
+        okText={t('decline')}
+        loading={decline.isPending}
+        onCancel={() => setDeclining(null)}
+        onOk={(reason) => declining && decline.mutate({ id: declining.id, reason })}
+      />
+    </QueryState>
+  );
+}
+
+function DepositsTab() {
+  const { t } = useTranslation('portalDesk');
+  const { can } = useCan();
+  const { query, refresh, fail } = useQueue<DepositRow>('deposits', '/deposits');
+  const [rejecting, setRejecting] = useState<DepositRow | null>(null);
+  const approve = useMutation({
+    mutationFn: (id: string) => ppost(`/deposits/${id}/approve`),
+    onSuccess: () => {
+      void message.success(t('depositApproved'));
+      refresh();
+    },
+    onError: fail,
+  });
+  const reject = useMutation({
+    mutationFn: (v: { id: string; reason: string }) =>
+      ppost(`/deposits/${v.id}/reject`, { reason: v.reason }),
+    onSuccess: () => {
+      setRejecting(null);
+      void message.success(t('depositRejected'));
+      refresh();
+    },
+    onError: fail,
+  });
+  const manage = can('portal.manage') && can('folio.pay');
+  return (
+    <QueryState
+      loading={query.isLoading}
+      error={query.error}
+      onRetry={() => void query.refetch()}
+      empty={!query.data?.items.length}
+      emptyText={t('empty.deposits')}
+    >
+      <Table<DepositRow>
+        rowKey="id"
+        dataSource={query.data?.items ?? []}
+        pagination={false}
+        scroll={{ x: 'max-content' }}
+        columns={[
+          { title: t('col.number'), render: (_: unknown, r) => r.reservation.number },
+          { title: t('col.guest'), render: (_: unknown, r) => fullName(r.reservation.guest) },
+          {
+            title: t('col.amount'),
+            align: 'right',
+            render: (_: unknown, r) => formatMoney(r.amount, r.currency),
+          },
+          { title: t('col.method'), render: (_: unknown, r) => t(`method.${r.method}`) },
+          { title: t('col.reference'), dataIndex: 'reference' },
+          {
+            title: t('col.receipt'),
+            render: (_: unknown, r) =>
+              r.attachmentUrl ? (
+                <a href={r.attachmentUrl} target="_blank" rel="noreferrer">
+                  {t('openReceipt')}
+                </a>
+              ) : (
+                '—'
+              ),
+          },
+          {
+            title: t('col.status'),
+            render: (_: unknown, r) => (
+              <StatusTag status={r.status} label={t(`deposit.${r.status}`)} />
+            ),
+          },
+          {
+            title: t('col.actions'),
+            render: (_: unknown, r) =>
+              manage && r.status === 'SUBMITTED' ? (
+                <Space>
+                  <Button
+                    size="small"
+                    type="primary"
+                    loading={approve.isPending && approve.variables === r.id}
+                    onClick={() => approve.mutate(r.id)}
+                  >
+                    {t('validate')}
+                  </Button>
+                  <Button size="small" danger onClick={() => setRejecting(r)}>
+                    {t('reject')}
+                  </Button>
+                </Space>
+              ) : null,
+          },
+        ]}
+      />
+      <ReasonModal
+        open={!!rejecting}
+        title={t('rejectTitle', { number: rejecting?.reservation.number ?? '' })}
+        okText={t('reject')}
+        loading={reject.isPending}
+        onCancel={() => setRejecting(null)}
+        onOk={(reason) => rejecting && reject.mutate({ id: rejecting.id, reason })}
+      />
+    </QueryState>
+  );
+}
+
+function RequestsTab() {
+  const { t } = useTranslation('portalDesk');
+  const { can } = useCan();
+  const { query, refresh, fail } = useQueue<BookingRequestRow>('requests', '/booking-requests');
+  const handle = useMutation({
+    mutationFn: (v: { id: string; action: 'CONVERT' | 'DECLINE' }) =>
+      ppost(`/booking-requests/${v.id}/handle`, { action: v.action }),
+    onSuccess: () => {
+      void message.success(t('handled'));
+      refresh();
+    },
+    onError: fail,
+  });
+  return (
+    <QueryState
+      loading={query.isLoading}
+      error={query.error}
+      onRetry={() => void query.refetch()}
+      empty={!query.data?.items.length}
+      emptyText={t('empty.requests')}
+    >
+      <Table<BookingRequestRow>
+        rowKey="id"
+        dataSource={query.data?.items ?? []}
+        pagination={false}
+        scroll={{ x: 'max-content' }}
+        columns={[
+          { title: t('col.guest'), render: (_: unknown, r) => fullName(r) },
+          {
+            title: t('col.contact'),
+            render: (_: unknown, r) => (
+              <Typography.Text>
+                {r.phone ?? '—'} · {r.email}
+              </Typography.Text>
+            ),
+          },
+          { title: t('col.stay'), render: (_: unknown, r) => `${r.arrival} → ${r.departure}` },
+          {
+            title: t('col.guests'),
+            render: (_: unknown, r) => t('persons', { adults: r.adults, children: r.children }),
+          },
+          { title: t('col.message'), dataIndex: 'message', ellipsis: true },
+          {
+            title: t('col.actions'),
+            render: (_: unknown, r) =>
+              can('portal.manage') && r.status === 'PENDING' ? (
+                <Space>
+                  <Button
+                    size="small"
+                    type="primary"
+                    onClick={() => handle.mutate({ id: r.id, action: 'CONVERT' })}
+                  >
+                    {t('markConverted')}
+                  </Button>
+                  <Button
+                    size="small"
+                    onClick={() => handle.mutate({ id: r.id, action: 'DECLINE' })}
+                  >
+                    {t('decline')}
+                  </Button>
+                </Space>
+              ) : (
+                <StatusTag status={r.status} label={t(`status.${r.status}`)} />
+              ),
+          },
+        ]}
+      />
+    </QueryState>
+  );
+}
+
+function GuestRequestsTab() {
+  const { t } = useTranslation('portalDesk');
+  const { can } = useCan();
+  const { query, refresh, fail } = useQueue<GuestRequestRow>('guest-requests', '/guest-requests');
+  const setStatus = useMutation({
+    mutationFn: (v: { id: string; status: 'IN_PROGRESS' | 'DONE' | 'CANCELLED' }) =>
+      ppatch(`/guest-requests/${v.id}`, { status: v.status }),
+    onSuccess: refresh,
+    onError: fail,
+  });
+  return (
+    <QueryState
+      loading={query.isLoading}
+      error={query.error}
+      onRetry={() => void query.refetch()}
+      empty={!query.data?.items.length}
+      emptyText={t('empty.guestRequests')}
+    >
+      <Table<GuestRequestRow>
+        rowKey="id"
+        dataSource={query.data?.items ?? []}
+        pagination={false}
+        scroll={{ x: 'max-content' }}
+        columns={[
+          { title: t('col.room'), dataIndex: 'roomNumber' },
+          { title: t('col.guest'), dataIndex: 'guestName' },
+          { title: t('col.type'), render: (_: unknown, r) => t(`type.${r.type}`) },
+          { title: t('col.details'), dataIndex: 'details', ellipsis: true },
+          {
+            title: t('col.status'),
+            render: (_: unknown, r) => (
+              <StatusTag status={r.status} label={t(`guestStatus.${r.status}`)} />
+            ),
+          },
+          {
+            title: t('col.actions'),
+            render: (_: unknown, r) =>
+              can('portal.manage') ? (
+                <Space>
+                  {r.status === 'OPEN' ? (
+                    <Button
+                      size="small"
+                      onClick={() => setStatus.mutate({ id: r.id, status: 'IN_PROGRESS' })}
+                    >
+                      {t('start')}
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="small"
+                    type="primary"
+                    onClick={() => setStatus.mutate({ id: r.id, status: 'DONE' })}
+                  >
+                    {t('finish')}
+                  </Button>
+                </Space>
+              ) : null,
+          },
+        ]}
+      />
+    </QueryState>
+  );
+}
+
+function ErasureTab() {
+  const { t } = useTranslation('portalDesk');
+  const { query, refresh, fail } = useQueue<DataRequestRow>(
+    'erasure',
+    '/data-requests?status=PENDING',
+  );
+  const [deciding, setDeciding] = useState<{ row: DataRequestRow; action: 'APPROVE' | 'REJECT' } | null>(
+    null,
+  );
+  const decide = useMutation({
+    mutationFn: (v: { id: string; action: 'APPROVE' | 'REJECT'; note?: string }) =>
+      ppost(`/data-requests/${v.id}/decision`, { action: v.action, note: v.note }),
+    onSuccess: () => {
+      setDeciding(null);
+      void message.success(t('handled'));
+      refresh();
+    },
+    onError: fail,
+  });
+  return (
+    <QueryState
+      loading={query.isLoading}
+      error={query.error}
+      onRetry={() => void query.refetch()}
+      empty={!query.data?.items.length}
+      emptyText={t('empty.erasure')}
+    >
+      <Table<DataRequestRow>
+        rowKey="id"
+        dataSource={query.data?.items ?? []}
+        pagination={false}
+        columns={[
+          { title: t('col.guest'), dataIndex: 'guestName' },
+          { title: t('col.message'), dataIndex: 'note', ellipsis: true },
+          { title: t('col.date'), render: (_: unknown, r) => r.createdAt.slice(0, 10) },
+          {
+            title: t('col.actions'),
+            render: (_: unknown, r) => (
+              <Space>
+                <Button size="small" danger onClick={() => setDeciding({ row: r, action: 'APPROVE' })}>
+                  {t('anonymize')}
+                </Button>
+                <Button size="small" onClick={() => setDeciding({ row: r, action: 'REJECT' })}>
+                  {t('refuse')}
+                </Button>
+              </Space>
+            ),
+          },
+        ]}
+      />
+      <Modal
+        open={!!deciding}
+        title={deciding?.action === 'APPROVE' ? t('anonymizeTitle') : t('refuseTitle')}
+        okText={deciding?.action === 'APPROVE' ? t('anonymize') : t('refuse')}
+        cancelText={t('cancel')}
+        okButtonProps={{ danger: deciding?.action === 'APPROVE', loading: decide.isPending }}
+        onCancel={() => setDeciding(null)}
+        onOk={() => deciding && decide.mutate({ id: deciding.row.id, action: deciding.action })}
+        destroyOnClose
+      >
+        <Typography.Paragraph>
+          {deciding?.action === 'APPROVE'
+            ? t('anonymizeWarning', { name: deciding.row.guestName })
+            : t('refuseText', { name: deciding?.row.guestName ?? '' })}
+        </Typography.Paragraph>
+      </Modal>
+    </QueryState>
+  );
+}

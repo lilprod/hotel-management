@@ -1,0 +1,94 @@
+{
+  "title": "Portail client",
+  "subtitle": "Réservations en ligne, acomptes déclarés, demandes et requêtes des clients",
+  "tabs": {
+    "bookings": "Réservations du portail",
+    "deposits": "Acomptes déclarés",
+    "requests": "Demandes de séjour",
+    "guestRequests": "Requêtes en séjour",
+    "erasure": "Effacement de données"
+  },
+  "empty": {
+    "bookings": "Aucune réservation du portail en attente",
+    "deposits": "Aucun acompte à valider",
+    "requests": "Aucune demande de séjour en attente",
+    "guestRequests": "Aucune requête en cours",
+    "erasure": "Aucune demande d'effacement"
+  },
+  "col": {
+    "number": "Réservation",
+    "guest": "Client",
+    "stay": "Séjour",
+    "rooms": "Chambres",
+    "total": "Total",
+    "deposit": "Paiement",
+    "status": "Statut",
+    "actions": "Actions",
+    "amount": "Montant",
+    "method": "Moyen",
+    "reference": "Référence",
+    "receipt": "Justificatif",
+    "contact": "Contact",
+    "guests": "Personnes",
+    "message": "Message",
+    "room": "Chambre",
+    "type": "Type",
+    "details": "Détail",
+    "date": "Date"
+  },
+  "atHotel": "À l'hôtel",
+  "persons": "{{adults}} adulte(s), {{children}} enfant(s)",
+  "status": {
+    "PENDING": "En attente",
+    "CONFIRMED": "Confirmée",
+    "CANCELLED": "Annulée",
+    "CONVERTED": "Convertie",
+    "DECLINED": "Refusée"
+  },
+  "deposit": {
+    "SUBMITTED": "À valider",
+    "APPROVED": "Validé",
+    "REJECTED": "Rejeté"
+  },
+  "method": {
+    "MIXX": "Mixx by Yas",
+    "MOOV_MONEY": "Moov Money",
+    "BANK_TRANSFER": "Virement"
+  },
+  "type": {
+    "ROOM_SERVICE": "Room service",
+    "AMENITY": "Équipement",
+    "MAINTENANCE": "Maintenance",
+    "OTHER": "Autre"
+  },
+  "guestStatus": {
+    "OPEN": "Ouverte",
+    "IN_PROGRESS": "En cours",
+    "DONE": "Terminée",
+    "CANCELLED": "Annulée"
+  },
+  "confirm": "Confirmer",
+  "decline": "Refuser",
+  "declineTitle": "Refuser la réservation {{number}}",
+  "confirmed": "Réservation confirmée",
+  "declined": "Réservation refusée",
+  "validate": "Valider",
+  "reject": "Rejeter",
+  "rejectTitle": "Rejeter l'acompte de {{number}}",
+  "depositApproved": "Acompte validé : paiement enregistré et réservation confirmée",
+  "depositRejected": "Acompte rejeté, le client est prévenu",
+  "openReceipt": "Ouvrir",
+  "reason": "Motif (communiqué au client)",
+  "reasonRequired": "Indiquez un motif d'au moins 3 caractères",
+  "cancel": "Annuler",
+  "markConverted": "Marquer convertie",
+  "handled": "Traité",
+  "start": "Démarrer",
+  "finish": "Terminer",
+  "anonymize": "Anonymiser",
+  "anonymizeTitle": "Anonymiser ce client ?",
+  "anonymizeWarning": "Les données personnelles de {{name}} seront effacées définitivement. Cette action est irréversible.",
+  "refuse": "Refuser",
+  "refuseTitle": "Refuser la demande d'effacement",
+  "refuseText": "La demande de {{name}} sera clôturée sans effacement."
+}
