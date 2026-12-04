@@ -376,3 +376,27 @@ describe('ResourceTimeline performance (TR-04: 150 units x 31 days < 1 s)', () =
     expect(elapsed).toBeLessThan(1000);
   });
 });
+
+describe('hourly header', () => {
+  it('draws one time label per hour (not one per 15-minute cell) and ellipsizes resource names', () => {
+    const { container } = render(
+      <ResourceTimeline
+        resources={[{ id: 'r1', label: 'Akossiwa Ahadji' }]}
+        segments={[]}
+        from="2026-03-03"
+        to="2026-03-04"
+        slotsPerDay={96}
+        cellWidth={16}
+        width={1600}
+        height={200}
+      />,
+    );
+    const texts = Array.from(container.querySelectorAll('[data-tl-header] div'))
+      .map((d) => d.textContent ?? '')
+      .filter((t) => /^\d\d:\d\d$/.test(t));
+    expect(texts.length).toBeGreaterThan(0);
+    expect(texts.every((t) => t.endsWith(':00'))).toBe(true);
+    expect(new Set(texts).size).toBe(texts.length);
+    expect(screen.getByTitle('Akossiwa Ahadji')).toHaveStyle({ textOverflow: 'ellipsis' });
+  });
+});

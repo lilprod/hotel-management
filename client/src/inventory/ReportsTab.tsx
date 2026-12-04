@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Card, Col, Flex, Input, Row, Statistic, Table, Tag } from 'antd';
+import { Card, Col, Flex, Row, Statistic, Table, Tag } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -12,6 +12,7 @@ import type {
   Valuation,
 } from './api';
 import { NoProperty, QueryState } from './common';
+import { DateInput } from '../components/DateInput';
 
 /** Stock value, movements, consumption per department, losses and restaurant food cost. */
 export function ReportsTab({ propertyId }: { propertyId: string | null }) {
@@ -53,21 +54,19 @@ export function ReportsTab({ propertyId }: { propertyId: string | null }) {
       <Flex gap={12} wrap align="center" style={{ marginBottom: 16 }}>
         <label>
           {t('report.from')}{' '}
-          <Input
-            type="date"
+          <DateInput
             aria-label={t('report.from')}
             value={from}
-            onChange={(e) => e.target.value && setFrom(e.target.value)}
+            onChange={(v: string) => v && setFrom(v)}
             style={{ width: 160 }}
           />
         </label>
         <label>
           {t('report.to')}{' '}
-          <Input
-            type="date"
+          <DateInput
             aria-label={t('report.to')}
             value={to}
-            onChange={(e) => e.target.value && setTo(e.target.value)}
+            onChange={(v: string) => v && setTo(v)}
             style={{ width: 160 }}
           />
         </label>

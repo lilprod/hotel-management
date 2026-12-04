@@ -125,6 +125,7 @@ export function TeamTab({ propertyId }: { propertyId: string | null }) {
                     <Button
                       size="small"
                       onClick={() => {
+                        form.resetFields();
                         form.setFieldsValue({
                           days: x.hours.map((h) => h.weekday),
                           start: x.hours[0]?.start ?? '09:00',
@@ -229,7 +230,7 @@ export function TeamTab({ propertyId }: { propertyId: string | null }) {
         okButtonProps={{ loading: save.isPending }}
         destroyOnHidden
       >
-        <Form form={form} layout="vertical" preserve={false}>
+        <Form form={form} layout="vertical">
           {dialog === 'therapist' ? (
             <>
               <Form.Item name="firstName" label={t('team.firstName')} rules={[{ required: true, message: t('required') }]}>

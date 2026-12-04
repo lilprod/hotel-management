@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Card, Input, Select, Space, Table, Timeline } from 'antd';
+import { Alert, Card, Select, Space, Table, Timeline } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,6 +8,7 @@ import { AppointmentDrawer } from './AppointmentDrawer';
 import { APPOINTMENT_STATUSES, qs, sKeys, sget } from './api';
 import type { Appointment, AppointmentStatus, TreatmentRecord } from './api';
 import { GuestSelect, NoProperty, QueryState, StatusTag, addDays, money, today, useSpaError } from './common';
+import { DateInput } from '../components/DateInput';
 
 /** Appointments of a period, filterable by client / status, and the client treatment file (OP-64). */
 export function HistoryTab({ propertyId }: { propertyId: string | null }) {
@@ -34,8 +35,8 @@ export function HistoryTab({ propertyId }: { propertyId: string | null }) {
   return (
     <>
       <Space wrap style={{ marginBottom: 12 }}>
-        <Input type="date" aria-label={t('from')} value={from} onChange={(e) => e.target.value && setFrom(e.target.value)} />
-        <Input type="date" aria-label={t('to')} value={to} onChange={(e) => e.target.value && setTo(e.target.value)} />
+        <DateInput aria-label={t('from')} value={from} onChange={(v: string) => v && setFrom(v)} />
+        <DateInput aria-label={t('to')} value={to} onChange={(v: string) => v && setTo(v)} />
         <div style={{ minWidth: 220 }}>
           <GuestSelect value={guestId} onChange={setGuestId} />
         </div>

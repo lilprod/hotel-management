@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +13,7 @@ import i18n from '../i18n';
 import { usePropertyStore } from '../reservations/property';
 import { TasksPage } from '../tasks/TasksPage';
 import type { Task } from '../tasks/api';
-import { ME, json, signIn, signOut } from '../test-utils';
+import { ME, json, signIn, signOut, typeDate } from '../test-utils';
 import type { Employee, Leave, MyClock, RosterItem, Schedule, Shift } from './api';
 import { addDays, mondayOf, today } from './common';
 import { EmployeesTab } from './EmployeesTab';
@@ -170,15 +171,16 @@ const problem = (
   meta: Record<string, unknown> = {},
 ) => json(status, { title: reason, status, code, meta: { reason, ...meta } });
 
-function wrap(ui: ReactElement) {
+function wrap(ui: ReactElement, strict = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const tree = (
     <HmThemeProvider>
       <QueryClientProvider client={qc}>
         <MemoryRouter>{ui}</MemoryRouter>
       </QueryClientProvider>
-    </HmThemeProvider>,
+    </HmThemeProvider>
   );
+  return render(strict ? <StrictMode>{tree}</StrictMode> : tree);
 }
 
 beforeEach(async () => {
@@ -428,6 +430,20 @@ describe('employees', () => {
     expect(await screen.findByText(/250\D?000 XOF/)).toBeInTheDocument();
   });
 
+  it('pre-fills the edit form with the employee data', async () => {
+    const user = userEvent.setup();
+    signIn({ permissions: ['hr.read', 'hr.manage'], features: ['*'] });
+    mockApi([base]);
+    // StrictMode (as in main.tsx) remounts the form fields: values set beforehand must survive.
+    wrap(<EmployeesTab propertyId="p1" />, true);
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }));
+    expect(await screen.findByText("Modifier l'employé")).toBeInTheDocument();
+    expect(screen.getByLabelText('Prénom')).toHaveValue('Kossi');
+    expect(screen.getByLabelText('Nom')).toHaveValue('Agbodjan');
+    expect(screen.getByLabelText('Matricule')).toHaveValue('L-001');
+    expect(screen.getByLabelText('Poste')).toHaveValue('Chef de réception');
+  });
+
   it('creates an employee with a numeric salary and a PIN, and shows the server reason on a duplicate number', async () => {
     const user = userEvent.setup();
     signIn({ permissions: ['hr.read', 'hr.manage', 'hr.sensitive.read'], features: ['*'] });
@@ -571,8 +587,8 @@ describe('leaves', () => {
     await user.click(await screen.findByRole('button', { name: /Demander un congé/ }));
     await user.click(screen.getByLabelText('Type'));
     await user.click(await screen.findByTitle('Congé annuel'));
-    await user.type(screen.getByLabelText('Du'), '2027-03-10');
-    await user.type(screen.getByLabelText('Au'), '2027-03-05');
+    await typeDate(screen.getByLabelText('Du'), '2027-03-10');
+    await typeDate(screen.getByLabelText('Au'), '2027-03-05');
     await user.click(screen.getByRole('button', { name: 'Envoyer la demande' }));
     expect(await screen.findByText('La fin précède le début')).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'POST')).toBe(false);

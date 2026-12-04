@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -261,6 +261,10 @@ describe('floor plan and order taking', () => {
     expect(screen.getByText(/Allergies déclarées : poisson/)).toBeInTheDocument();
     // the sold-out dish cannot be ordered
     expect(screen.getByRole('button', { name: 'Fufu' })).toBeDisabled();
+    // allergens are shown translated (a tag), never as the raw English code
+    const dish = screen.getByRole('button', { name: 'Poisson braisé' });
+    expect(within(dish).getByText('Poisson')).toBeInTheDocument();
+    expect(within(dish).queryByText('FISH')).not.toBeInTheDocument();
   });
 
   it('opens a new order on a free table', async () => {

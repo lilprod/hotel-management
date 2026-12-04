@@ -9,7 +9,7 @@ import { HmThemeProvider } from '@hm/ui';
 import { useMeStore } from '../auth/session';
 import i18n from '../i18n';
 import { usePropertyStore } from '../reservations/property';
-import { ME, json, signIn, signOut } from '../test-utils';
+import { ME, json, signIn, signOut, typeDate } from '../test-utils';
 import { HousekeepingPage } from './HousekeepingPage';
 import { LostFoundPage } from './LostFoundPage';
 import { MaintenancePage } from './MaintenancePage';
@@ -463,7 +463,7 @@ describe('MaintenancePage', () => {
     );
     await userEvent.click(await screen.findByRole('combobox', { name: 'Chambre' }));
     await userEvent.click(await screen.findByTitle('101'));
-    await userEvent.type(screen.getByLabelText("Jusqu'au (exclu)"), '2026-12-10');
+    await typeDate(screen.getByLabelText("Jusqu'au (exclu)"), '2026-12-10');
     await userEvent.type(screen.getByLabelText('Intitulé'), 'Peinture');
     await userEvent.click(screen.getByRole('button', { name: 'Mettre hors service' }));
     const list = await screen.findByRole('list', { name: 'Réservations à déplacer' });

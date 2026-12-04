@@ -10,6 +10,14 @@ import type { Branding } from './branding';
 import { useUiStore } from './store';
 import type { Language, ThemeMode } from './store';
 
+/** antd locale packs are CJS: depending on the bundler the pack may arrive wrapped in `{ default }`. */
+const unwrap = <T extends object>(pack: T): T =>
+  'default' in pack && typeof (pack as { default?: unknown }).default === 'object'
+    ? ((pack as { default: T }).default)
+    : pack;
+const EN_US = unwrap(enUS);
+const FR_FR = unwrap(frFR);
+
 const DARK_SURFACE = '#141414';
 
 export function buildThemeConfig(branding: Branding, mode: ThemeMode): ThemeConfig {
@@ -74,7 +82,7 @@ export function HmThemeProvider({
   return (
     <ConfigProvider
       theme={buildThemeConfig(branding, mode)}
-      locale={language === 'en' ? enUS : frFR}
+      locale={language === 'en' ? EN_US : FR_FR}
     >
       <AntApp>{children}</AntApp>
     </ConfigProvider>

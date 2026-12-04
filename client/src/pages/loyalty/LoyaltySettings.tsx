@@ -546,7 +546,7 @@ function TierModal({ tier, onClose }: { tier: Tier | 'new'; onClose: () => void 
       cancelText={t('common.cancel')}
       okButtonProps={{ disabled: !parsed.success, loading: save.isPending }}
       onOk={() => save.mutate()}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form layout="vertical">
         <Row gutter={12}>

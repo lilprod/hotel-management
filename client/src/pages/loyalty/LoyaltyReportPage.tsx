@@ -1,16 +1,4 @@
-import {
-  Alert,
-  Button,
-  Card,
-  Col,
-  Flex,
-  Input,
-  Radio,
-  Row,
-  Skeleton,
-  Statistic,
-  Table,
-} from 'antd';
+import { Alert, Button, Card, Col, Flex, Radio, Row, Skeleton, Statistic, Table } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -20,6 +8,7 @@ import { useApiError } from '../../auth/useApiError';
 import { money } from '../billing/model';
 import { useReport } from './api';
 import type { Report } from './api';
+import { DateInput } from '../../components/DateInput';
 
 const TYPES = ['EARN', 'REDEEM', 'EXPIRE', 'ADJUST', 'REVERSAL'] as const;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -43,19 +32,17 @@ export function LoyaltyReportPage() {
     <>
       <PageHeader title={t('report.title')} subtitle={t('report.subtitle')} />
       <Flex gap={12} wrap style={{ marginBottom: 16 }}>
-        <Input
-          type="date"
+        <DateInput
           aria-label={t('report.from')}
           value={from}
-          onChange={(e) => setFrom(e.target.value)}
+          onChange={(v: string) => setFrom(v)}
           style={{ width: 170 }}
           status={valid ? undefined : 'error'}
         />
-        <Input
-          type="date"
+        <DateInput
           aria-label={t('report.to')}
           value={to}
-          onChange={(e) => setTo(e.target.value)}
+          onChange={(v: string) => setTo(v)}
           style={{ width: 170 }}
           status={valid ? undefined : 'error'}
         />

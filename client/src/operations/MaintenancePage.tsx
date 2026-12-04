@@ -60,6 +60,7 @@ import type {
   WorkOrder,
 } from './api';
 import { NoProperty, PriorityTag, QueryState, fmtDateTime, useRooms } from './common';
+import { DateInput } from '../components/DateInput';
 
 const MT_EVENTS = [
   'maintenance.urgent',
@@ -1005,20 +1006,14 @@ export function OutageModal({
         </Form.Item>
         <Flex gap={12} wrap>
           <Form.Item label={t('mt.from')} required>
-            <Input
-              type="date"
+            <DateInput
               aria-label={t('mt.from')}
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(v: string) => setFrom(v)}
             />
           </Form.Item>
           <Form.Item label={t('mt.to')} required extra={t('mt.toHelp')}>
-            <Input
-              type="date"
-              aria-label={t('mt.to')}
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
+            <DateInput aria-label={t('mt.to')} value={to} onChange={(v: string) => setTo(v)} />
           </Form.Item>
         </Flex>
         <Form.Item label={t('mt.reason')}>
@@ -1398,11 +1393,10 @@ function PlanModal({
               />
             </Form.Item>
             <Form.Item label={t('mt.plans.firstDue')}>
-              <Input
-                type="date"
+              <DateInput
                 aria-label={t('mt.plans.firstDue')}
                 value={first}
-                onChange={(e) => setFirst(e.target.value)}
+                onChange={(v: string) => setFirst(v)}
               />
             </Form.Item>
           </>

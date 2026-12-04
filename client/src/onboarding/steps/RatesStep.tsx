@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { apiClient } from '../../auth/session';
 import { useApiError } from '../../auth/useApiError';
 import { roomTypesKey, type Items, type RoomTypeDto, type StepProps } from './common';
+import { DateInput } from '../../components/DateInput';
 
 interface Plan {
   id: string;
@@ -246,20 +247,10 @@ export function RatesStep({ propertyId, saveRef }: StepProps) {
                   htmlFor="season-from"
                   style={{ flex: '1 1 150px' }}
                 >
-                  <Input
-                    id="season-from"
-                    type="date"
-                    value={from}
-                    onChange={(e) => setFrom(e.target.value)}
-                  />
+                  <DateInput id="season-from" value={from} onChange={(v: string) => setFrom(v)} />
                 </Form.Item>
                 <Form.Item label={t('rates.to')} htmlFor="season-to" style={{ flex: '1 1 150px' }}>
-                  <Input
-                    id="season-to"
-                    type="date"
-                    value={to}
-                    onChange={(e) => setTo(e.target.value)}
-                  />
+                  <DateInput id="season-to" value={to} onChange={(v: string) => setTo(v)} />
                 </Form.Item>
               </Flex>
               <Flex vertical gap={8}>

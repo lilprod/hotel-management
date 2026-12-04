@@ -23,6 +23,7 @@ import { ApiError } from '@hm/ui';
 import { sKeys, sget, spost, qs } from './api';
 import type { Appointment, Gender, Slot, SpaAlert } from './api';
 import { GuestSelect, money, today, useServices, useSpaError } from './common';
+import { DateInput } from '../components/DateInput';
 
 interface Prefill {
   date?: string;
@@ -189,7 +190,7 @@ export function BookingModal({
             <GuestSelect />
           </Form.Item>
           <Form.Item name="date" label={t('date')} rules={[{ required: true }]}>
-            <Input type="date" aria-label={t('date')} />
+            <DateInput aria-label={t('date')} />
           </Form.Item>
           <Form.Item name="gender" label={t('preferredGender')}>
             <Radio.Group

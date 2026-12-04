@@ -14,6 +14,7 @@ import { useBusinessDate } from '../../reservations/refs';
 import { fdKeys } from './api';
 import type { PoliceRecord, PolicePage } from './api';
 import { useFdError } from './useFdError';
+import { DateInput } from '../../components/DateInput';
 
 /**
  * Registre des voyageurs (OP-25, doc 09 §4): police records of a period, printable and exportable
@@ -82,19 +83,17 @@ export function PoliceRegisterPage() {
       />
       <Flex gap={12} wrap align="flex-end" style={{ marginBottom: 12 }}>
         <Form.Item label={t('police.from')} style={{ marginBottom: 0 }}>
-          <Input
-            type="date"
+          <DateInput
             aria-label={t('police.from')}
             value={from}
-            onChange={(e) => setFromInput(e.target.value)}
+            onChange={(v: string) => setFromInput(v)}
           />
         </Form.Item>
         <Form.Item label={t('police.to')} style={{ marginBottom: 0 }}>
-          <Input
-            type="date"
+          <DateInput
             aria-label={t('police.to')}
             value={to}
-            onChange={(e) => setToInput(e.target.value)}
+            onChange={(v: string) => setToInput(v)}
           />
         </Form.Item>
         <Input.Search

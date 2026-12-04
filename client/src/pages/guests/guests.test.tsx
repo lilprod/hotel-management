@@ -660,7 +660,7 @@ describe('companies', () => {
     expect(await screen.findByText('CL-001')).toBeInTheDocument();
     expect(screen.getByText('Réservations : 3 (en cours : 1)')).toBeInTheDocument();
     expect(await screen.findByText('RES-1')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'Fermer' }));
 
     await user.click(screen.getByRole('button', { name: /Nouvelle société/ }));
     await user.type(await screen.findByLabelText('Raison sociale'), 'Agro Savanes');

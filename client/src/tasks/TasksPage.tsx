@@ -320,7 +320,7 @@ export function TasksPage() {
         }
         destroyOnHidden
       >
-        <Form form={form} layout="vertical" preserve={false}>
+        <Form form={form} layout="vertical">
           <Form.Item
             name="title"
             label={t('titleLabel')}

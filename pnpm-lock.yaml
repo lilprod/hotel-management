@@ -141,6 +141,9 @@ importers:
       antd:
         specifier: ^5.29.3
         version: 5.29.3(luxon@3.7.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      dayjs:
+        specifier: 1.11.23
+        version: 1.11.23
       i18next:
         specifier: ^27.1.1
         version: 27.1.1(typescript@6.0.3)

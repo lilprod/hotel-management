@@ -13,7 +13,6 @@ import {
   Checkbox,
   Col,
   Descriptions,
-  Input,
   Modal,
   Popconfirm,
   Radio,
@@ -40,6 +39,7 @@ import { useRealtimeEvent } from '../../reservations/realtime';
 import { money } from '../billing/model';
 import { defaultDecisions, naKeys, stepStatuses, STEPS, useHistory, usePrecheck } from './api';
 import type { Audit, Check, CheckItem, Decision, Precheck, Progress, RunResult, Step } from './api';
+import { DateInput } from '../../components/DateInput';
 
 const { Text, Paragraph } = Typography;
 
@@ -659,12 +659,11 @@ export function NightAuditPage() {
         onOk={() => extendStay.mutate()}
         onCancel={() => setExtend(null)}
       >
-        <Input
-          type="date"
+        <DateInput
           aria-label={t('actions.newDeparture')}
           value={departure}
           min={extend?.departure ? addDays(extend.departure, 1) : undefined}
-          onChange={(e) => setDeparture(e.target.value)}
+          onChange={(v: string) => setDeparture(v)}
         />
       </Modal>
     </>

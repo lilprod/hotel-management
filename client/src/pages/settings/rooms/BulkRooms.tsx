@@ -57,7 +57,7 @@ export function BulkRooms({ roomTypes }: { roomTypes: { value: string; label: st
         cancelText={t('cancel')}
         confirmLoading={run.isPending}
         onOk={form.handleSubmit((v) => run.mutate(v))}
-        destroyOnClose
+        destroyOnHidden
       >
         {error && <Alert type="error" message={error} style={{ marginBottom: 12 }} />}
         <Form layout="vertical" component={false}>

@@ -11,7 +11,7 @@ import type { Banner, BannersResponse } from './billing/common';
 import { useSuspendedStore } from './billing/suspended';
 import { BillingBanners } from './components/BillingBanners';
 import i18n from './i18n';
-import { json, renderApp, signIn, signOut, stubApi } from './test-utils';
+import { json, renderApp, signIn, signOut, stubApi, typeDate } from './test-utils';
 
 beforeEach(async () => {
   window.localStorage.clear();
@@ -285,9 +285,7 @@ describe('payment declaration form', () => {
     const amount = screen.getByLabelText(/Montant payé/);
     expect(amount).toHaveValue('25000');
     await user.clear(amount);
-    fireEvent.change(screen.getByLabelText(/Date du paiement/), {
-      target: { value: '2999-01-01' },
-    });
+    await typeDate(screen.getByLabelText(/Date du paiement/), '2999-01-01');
     await user.click(screen.getByRole('button', { name: 'Envoyer la déclaration' }));
     expect(
       await screen.findByText('Saisissez un montant entier supérieur à 0.'),
@@ -307,9 +305,7 @@ describe('payment declaration form', () => {
     // valid form
     expect(amount).toHaveValue('');
     fireEvent.change(amount, { target: { value: '25000' } });
-    fireEvent.change(screen.getByLabelText(/Date du paiement/), {
-      target: { value: '2026-01-05' },
-    });
+    await typeDate(screen.getByLabelText(/Date du paiement/), '2026-01-05');
     await user.type(screen.getByLabelText(/Référence de la transaction/), 'MV-998877');
     await user.click(screen.getByRole('button', { name: 'Envoyer la déclaration' }));
     await waitFor(() =>

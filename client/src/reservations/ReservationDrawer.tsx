@@ -43,6 +43,7 @@ import type { AuditEntry, Reservation, ReservationRoom } from './api';
 import { AlertTags } from '../pages/guests/AlertTags';
 import { useCustomFieldDefs, useLabel, useLookup, useRoomTypes } from './refs';
 import { ReservationStatusTag } from './status';
+import { DateInput } from '../components/DateInput';
 
 const { Text } = Typography;
 
@@ -635,12 +636,7 @@ function DatesModal({
     >
       <label>
         <div>{t('dates.newDeparture')}</div>
-        <Input
-          type="date"
-          value={departure}
-          min={r.arrival}
-          onChange={(e) => setDeparture(e.target.value)}
-        />
+        <DateInput value={departure} min={r.arrival} onChange={(v: string) => setDeparture(v)} />
       </label>
       <p style={{ marginTop: 8 }}>
         {t('dates.current', {

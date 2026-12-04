@@ -28,6 +28,7 @@ import type { Group } from './api';
 import { PropertySelect, useActiveProperty } from './property';
 import { useRatePlans, useRoomTypes } from './refs';
 import { ReservationStatusTag } from './status';
+import { DateInput } from '../components/DateInput';
 
 interface GroupRow {
   id: string;
@@ -176,27 +177,24 @@ function CreateGroupModal({
         </Form.Item>
         <Flex gap={12} wrap>
           <Form.Item label={t('wizard.arrival')}>
-            <Input
-              type="date"
+            <DateInput
               aria-label={t('wizard.arrival')}
               value={arrival}
-              onChange={(e) => setArrival(e.target.value)}
+              onChange={(v: string) => setArrival(v)}
             />
           </Form.Item>
           <Form.Item label={t('wizard.departure')}>
-            <Input
-              type="date"
+            <DateInput
               aria-label={t('wizard.departure')}
               value={departure}
-              onChange={(e) => setDeparture(e.target.value)}
+              onChange={(v: string) => setDeparture(v)}
             />
           </Form.Item>
           <Form.Item label={t('groups.releaseDate')} extra={t('groups.releaseHelp')}>
-            <Input
-              type="date"
+            <DateInput
               aria-label={t('groups.releaseDate')}
               value={release}
-              onChange={(e) => setRelease(e.target.value)}
+              onChange={(v: string) => setRelease(v)}
             />
           </Form.Item>
         </Flex>

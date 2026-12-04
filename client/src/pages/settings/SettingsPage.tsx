@@ -74,7 +74,7 @@ export function SettingsPage() {
         defaultActiveKey={
           initialTab && tabs.some((x) => x.key === initialTab) ? initialTab : undefined
         }
-        destroyInactiveTabPane
+        destroyOnHidden
       />
     </PropertyContext.Provider>
   );

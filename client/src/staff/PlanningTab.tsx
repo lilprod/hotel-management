@@ -11,6 +11,7 @@ import { useCan } from '../auth/useCan';
 import { hKeys, hdel, hget, hpatch, hpost, minutesLabel, qs } from './api';
 import type { Schedule, ScheduleWarning, Shift } from './api';
 import { QueryState, addDays, mondayOf, today, useDepartments, useStaffError } from './common';
+import { DateInput } from '../components/DateInput';
 
 interface ConflictLine {
   kind: string;
@@ -185,6 +186,7 @@ export function PlanningTab({ propertyId }: { propertyId: string | null }) {
   };
   const openShift = (sh: Shift) => {
     const emp = q.data?.employees.find((x) => x.id === sh.employeeId);
+    form.resetFields();
     form.setFieldsValue({
       templateId: sh.shiftTemplateId ?? undefined,
       startTime: sh.localStart.slice(11, 16),
@@ -231,11 +233,10 @@ export function PlanningTab({ propertyId }: { propertyId: string | null }) {
           icon={<LeftOutlined />}
           onClick={() => setWeek(addDays(week, -7))}
         />
-        <Input
-          type="date"
+        <DateInput
           aria-label={t('planning.week')}
           value={week}
-          onChange={(e) => e.target.value && setWeek(mondayOf(e.target.value))}
+          onChange={(v: string) => v && setWeek(mondayOf(v))}
           style={{ width: 160 }}
         />
         <Button
@@ -376,7 +377,7 @@ export function PlanningTab({ propertyId }: { propertyId: string | null }) {
             }
           />
         ) : null}
-        <Form form={form} layout="vertical" preserve={false}>
+        <Form form={form} layout="vertical">
           <Form.Item name="templateId" label={t('planning.template')}>
             <Select
               allowClear

@@ -132,6 +132,12 @@ export interface ResourceTimelineProps {
   rowHeight?: number;
   groupHeight?: number;
   labelWidth?: number;
+  /**
+   * With `slotsPerDay > 1`: a time label is drawn every N slots (the other slot headers are
+   * plain ticks). Defaults to one label per hour when the cells are wide enough, else the
+   * smallest whole number of hours that leaves ~36px per label.
+   */
+  slotLabelEvery?: number;
   /** Viewport size used until the container is measured (and in tests). */
   height?: number;
   width?: number;
@@ -797,9 +803,16 @@ export function ResourceTimeline(props: ResourceTimelineProps) {
       );
   }
   const slotCells: ReactNode[] = [];
+  const slotsPerHour = slotsPerDay / 24;
+  const labelEvery =
+    props.slotLabelEvery ??
+    (Number.isInteger(slotsPerHour) && slotsPerHour >= 1
+      ? slotsPerHour * Math.max(1, Math.ceil(36 / (slotsPerHour * cellWidth)))
+      : Math.max(1, Math.ceil(36 / cellWidth)));
   if (slotsPerDay > 1)
     for (let i = firstSlot; i < lastSlot; i++) {
-      const label = toValue(i).slice(11);
+      const labelled = i % slotsPerDay % labelEvery === 0;
+      const label = labelled ? toValue(i).slice(11, 16) : '';
       slotCells.push(
         <div
           key={i}
@@ -812,10 +825,15 @@ export function ResourceTimeline(props: ResourceTimelineProps) {
             borderInlineStart: '1px solid var(--tl-border)',
             borderBlockEnd: '1px solid var(--tl-border)',
             fontSize: 10,
-            textAlign: 'center',
+            lineHeight: `${SLOT_ROW - 1}px`,
+            textAlign: 'start',
+            paddingInlineStart: 3,
+            whiteSpace: 'nowrap',
             color: 'var(--tl-muted)',
             background: 'var(--tl-bg)',
             boxSizing: 'border-box',
+            ...(labelled ? { zIndex: 1 } : {}),
+            ...(labelled && labelEvery > 1 ? { borderInlineStart: '1px solid var(--tl-muted)' } : {}),
           }}
         >
           {label}
@@ -933,9 +951,22 @@ export function ResourceTimeline(props: ResourceTimelineProps) {
             overflow: 'hidden',
           }}
         >
-          <span style={{ fontWeight: 600 }}>{res.label}</span>
+          <span
+            title={typeof res.label === 'string' ? res.label : res.ariaLabel}
+            style={{
+              fontWeight: 600,
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {res.label}
+          </span>
           {res.sublabel ? (
-            <span style={{ color: 'var(--tl-muted)', fontSize: 11 }}>{res.sublabel}</span>
+            <span style={{ color: 'var(--tl-muted)', fontSize: 11, flexShrink: 0, whiteSpace: 'nowrap' }}>
+              {res.sublabel}
+            </span>
           ) : null}
         </div>
         {ownBlocks.map((b) => {

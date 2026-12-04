@@ -27,6 +27,7 @@ import { addDays, formatDayShort, get, keys, post, qs } from './api';
 import type { WaitlistEntry } from './api';
 import { PropertySelect, useActiveProperty } from './property';
 import { useRatePlans, useRoomTypes } from './refs';
+import { DateInput } from '../components/DateInput';
 
 const STATUSES = ['WAITING', 'OFFERED', 'ACCEPTED', 'EXPIRED', 'CANCELLED'] as const;
 const COLORS: Record<string, string> = {
@@ -262,19 +263,17 @@ function CreateEntryModal({
       <Form layout="vertical">
         <Flex gap={12} wrap>
           <Form.Item label={t('wizard.arrival')}>
-            <Input
-              type="date"
+            <DateInput
               aria-label={t('wizard.arrival')}
               value={arrival}
-              onChange={(e) => setArrival(e.target.value)}
+              onChange={(v: string) => setArrival(v)}
             />
           </Form.Item>
           <Form.Item label={t('wizard.departure')}>
-            <Input
-              type="date"
+            <DateInput
               aria-label={t('wizard.departure')}
               value={departure}
-              onChange={(e) => setDeparture(e.target.value)}
+              onChange={(v: string) => setDeparture(v)}
             />
           </Form.Item>
           <Form.Item label={t('wizard.adults')}>

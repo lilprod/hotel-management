@@ -158,7 +158,7 @@ function NewGuestModal({ open, onClose }: { open: boolean; onClose: () => void }
       cancelText={t('common.cancel')}
       confirmLoading={create.isPending}
       onOk={() => void form.validateFields().then((v) => create.mutate(v))}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form form={form} layout="vertical" requiredMark={false}>
         <Form.Item

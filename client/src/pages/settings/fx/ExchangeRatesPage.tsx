@@ -8,6 +8,7 @@ import { useApiError } from '../../../auth/useApiError';
 import { useCan } from '../../../auth/useCan';
 import { bkKeys } from '../../billing/api';
 import type { ExchangeRate } from '../../billing/api';
+import { DateInput } from '../../../components/DateInput';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -62,11 +63,10 @@ export function ExchangeRatesPage() {
             style={{ width: 160 }}
             inputMode="decimal"
           />
-          <Input
+          <DateInput
             aria-label={t('fx.validOn')}
-            type="date"
             value={day}
-            onChange={(e) => setDay(e.target.value)}
+            onChange={(v: string) => setDay(v)}
             style={{ width: 160 }}
           />
           <Button

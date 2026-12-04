@@ -23,6 +23,7 @@ import { useCan } from '../auth/useCan';
 import { formatXof, rKeys, rget, rpost, rpatch, put, useRestaurantError } from './api';
 import type { Menu, MenuItem } from './api';
 import { NoProperty, OutletSelect, QueryState, useActiveOutlet } from './common';
+import { DateInput } from '../components/DateInput';
 
 interface ItemForm {
   nameFr: string;
@@ -274,9 +275,9 @@ export function MenuTab({ propertyId }: { propertyId: string | null }) {
         okText={t('confirm')}
         cancelText={t('cancel')}
         okButtonProps={{ loading: save.isPending }}
-        destroyOnClose
+        destroyOnHidden
       >
-        <Form form={form} layout="vertical" preserve={false}>
+        <Form form={form} layout="vertical">
           <Form.Item name="nameFr" label={t('menu.nameFr')} rules={[{ required: true }]}>
             <Input maxLength={120} />
           </Form.Item>
@@ -328,7 +329,7 @@ export function MenuTab({ propertyId }: { propertyId: string | null }) {
         okText={t('confirm')}
         cancelText={t('cancel')}
         okButtonProps={{ disabled: !category?.trim(), loading: addCategory.isPending }}
-        destroyOnClose
+        destroyOnHidden
       >
         <Input
           aria-label={t('menu.nameFr')}
@@ -350,7 +351,7 @@ export function MenuTab({ propertyId }: { propertyId: string | null }) {
           disabled: !special?.itemId || !special.from || !special.to || !special.price,
           loading: addSpecial.isPending,
         }}
-        destroyOnClose
+        destroyOnHidden
       >
         {special ? (
           <Space direction="vertical" style={{ width: '100%' }}>
@@ -366,18 +367,16 @@ export function MenuTab({ propertyId }: { propertyId: string | null }) {
             />
             <label>
               {t('menu.from')}{' '}
-              <Input
-                type="date"
+              <DateInput
                 value={special.from}
-                onChange={(e) => setSpecial({ ...special, from: e.target.value })}
+                onChange={(v: string) => setSpecial({ ...special, from: v })}
               />
             </label>
             <label>
               {t('menu.to')}{' '}
-              <Input
-                type="date"
+              <DateInput
                 value={special.to}
-                onChange={(e) => setSpecial({ ...special, to: e.target.value })}
+                onChange={(v: string) => setSpecial({ ...special, to: v })}
               />
             </label>
             <InputNumber

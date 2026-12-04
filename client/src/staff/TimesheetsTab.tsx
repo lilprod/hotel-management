@@ -10,6 +10,7 @@ import type { Timesheet, TimesheetRow, TimeEntry } from './api';
 import { QueryState, addDays, today, useDepartments, useStaffError } from './common';
 import { EntryTags } from './TimeclockTab';
 import { apiClient } from '../auth/session';
+import { DateInput } from '../components/DateInput';
 
 const monthStart = () => `${today().slice(0, 8)}01`;
 
@@ -68,6 +69,7 @@ export function TimesheetsTab({ propertyId }: { propertyId: string | null }) {
   };
 
   const openFix = (e: TimeEntry) => {
+    form.resetFields();
     form.setFieldsValue({ clockIn: e.localIn, clockOut: e.localOut ?? undefined, reason: '' });
     setFix(e);
   };
@@ -80,19 +82,17 @@ export function TimesheetsTab({ propertyId }: { propertyId: string | null }) {
   return (
     <>
       <Space wrap style={{ marginBottom: 12 }}>
-        <Input
-          type="date"
+        <DateInput
           aria-label={t('timesheets.from')}
           value={from}
-          onChange={(e) => e.target.value && setFrom(e.target.value)}
+          onChange={(v: string) => v && setFrom(v)}
           style={{ width: 160 }}
         />
-        <Input
-          type="date"
+        <DateInput
           aria-label={t('timesheets.to')}
           value={to}
           max={addDays(today(), 366)}
-          onChange={(e) => e.target.value && setTo(e.target.value)}
+          onChange={(v: string) => v && setTo(v)}
           style={{ width: 160 }}
         />
         <Select
@@ -254,7 +254,7 @@ export function TimesheetsTab({ propertyId }: { propertyId: string | null }) {
         }
       >
         <p>{t('timesheets.correctHelp')}</p>
-        <Form form={form} layout="vertical" preserve={false}>
+        <Form form={form} layout="vertical">
           <Form.Item
             name="clockIn"
             label={t('timesheets.clockIn')}

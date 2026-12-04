@@ -144,7 +144,7 @@ export function ResourceManager<Row extends { id: string }>(p: ResourceManagerPr
         cancelText={t('cancel')}
         confirmLoading={save.isPending}
         onOk={form.handleSubmit((v) => save.mutate(v))}
-        destroyOnClose
+        destroyOnHidden
       >
         {error && <Alert type="error" message={error} style={{ marginBottom: 12 }} />}
         <Form layout="vertical" component={false}>

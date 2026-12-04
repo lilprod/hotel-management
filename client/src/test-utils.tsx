@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
@@ -101,4 +102,15 @@ export function renderApp(path = '/dashboard') {
 export function renderWithQuery(ui: ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+}
+
+/** Types an ISO date (`YYYY-MM-DD`) into a `DateInput` (DD/MM/YYYY in French, MM/DD/YYYY in English). */
+export async function typeDate(input: HTMLElement, iso: string, lang = 'fr') {
+  const [y, m, d] = iso.split('-');
+  const text = lang === 'en' ? `${m}/${d}/${y}` : `${d}/${m}/${y}`;
+  const user = userEvent.setup();
+  await user.click(input);
+  await user.clear(input);
+  await user.type(input, text);
+  await user.tab();
 }

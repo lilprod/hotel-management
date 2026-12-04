@@ -23,6 +23,7 @@ import { useCan } from '../auth/useCan';
 import { hKeys, hget, hpost, qs } from './api';
 import type { Leave, LeaveBalanceLine, LeaveStatus, LeaveType } from './api';
 import { QueryState, useMyEmployee, useStaffError } from './common';
+import { DateInput } from '../components/DateInput';
 
 const COLORS: Record<LeaveStatus, string> = {
   REQUESTED: 'gold',
@@ -280,7 +281,7 @@ export function LeavesTab() {
               label={t('leaves.from')}
               rules={[{ required: true, message: t('required') }]}
             >
-              <Input type="date" />
+              <DateInput />
             </Form.Item>
             <Form.Item
               name="toDate"
@@ -296,7 +297,7 @@ export function LeavesTab() {
                 }),
               ]}
             >
-              <Input type="date" />
+              <DateInput />
             </Form.Item>
           </Space>
           <Form.Item name="reason" label={t('leaves.reason')}>

@@ -7,7 +7,7 @@ import {
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { Alert, App as AntApp, Button, Drawer, Flex, Input, Select, Space, Spin } from 'antd';
+import { Alert, App as AntApp, Button, Drawer, Flex, Select, Space, Spin } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -37,6 +37,7 @@ import type { PlanningOp } from './planning-model';
 import { PropertySelect, useActiveProperty } from './property';
 import { usePlanningRealtime } from './realtime';
 import { StatusLegend, usePlanningColors } from './status';
+import { DateInput } from '../components/DateInput';
 
 const todayLocal = () => {
   const d = new Date();
@@ -463,11 +464,10 @@ export function PlanningPage() {
             {t('nav.nextMonth')}
           </Button>
         </Space.Compact>
-        <Input
-          type="date"
+        <DateInput
           aria-label={t('nav.from')}
           value={from}
-          onChange={(e) => e.target.value && setFrom(e.target.value)}
+          onChange={(v: string) => v && setFrom(v)}
           style={{ width: 150 }}
         />
         <Select

@@ -174,6 +174,7 @@ export function SetupTab({ propertyId }: { propertyId: string | null }) {
                   <Button
                     size="small"
                     onClick={() => {
+                      outletForm.resetFields();
                       outletForm.setFieldsValue({
                         name: o.name,
                         type: o.type as OutletForm['type'],
@@ -247,6 +248,7 @@ export function SetupTab({ propertyId }: { propertyId: string | null }) {
                     <Button
                       size="small"
                       onClick={() => {
+                        tableForm.resetFields();
                         tableForm.setFieldsValue({
                           number: r.number,
                           zone: r.zone ?? undefined,
@@ -278,9 +280,9 @@ export function SetupTab({ propertyId }: { propertyId: string | null }) {
         okText={t('setup.save')}
         cancelText={t('cancel')}
         okButtonProps={{ loading: saveOutlet.isPending }}
-        destroyOnClose
+        destroyOnHidden
       >
-        <Form form={outletForm} layout="vertical" preserve={false}>
+        <Form form={outletForm} layout="vertical">
           <Form.Item name="name" label={t('setup.name')} rules={[{ required: true }]}>
             <Input maxLength={120} />
           </Form.Item>
@@ -311,9 +313,9 @@ export function SetupTab({ propertyId }: { propertyId: string | null }) {
         okText={t('setup.save')}
         cancelText={t('cancel')}
         okButtonProps={{ loading: saveTable.isPending }}
-        destroyOnClose
+        destroyOnHidden
       >
-        <Form form={tableForm} layout="vertical" preserve={false}>
+        <Form form={tableForm} layout="vertical">
           <Form.Item name="number" label={t('setup.number')} rules={[{ required: true }]}>
             <Input maxLength={20} />
           </Form.Item>

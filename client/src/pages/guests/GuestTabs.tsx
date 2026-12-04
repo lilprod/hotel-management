@@ -42,6 +42,7 @@ import {
   useStays,
 } from './api';
 import type { Communication, CommunicationKind, Guest, Preference, Profile, Stay } from './api';
+import { DateInput } from '../../components/DateInput';
 
 const { Text, Paragraph } = Typography;
 
@@ -132,7 +133,7 @@ function EditGuestModal({
       cancelText={t('common.cancel')}
       confirmLoading={save.isPending}
       onOk={() => void form.validateFields().then((v) => save.mutate(v))}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form
         form={form}
@@ -191,7 +192,7 @@ function EditGuestModal({
             <Input />
           </Form.Item>
           <Form.Item name="birthDate" label={t('fields.birthDate')} style={{ flex: '1 1 160px' }}>
-            <Input type="date" />
+            <DateInput />
           </Form.Item>
         </Flex>
         <Form.Item name="tags" label={t('fields.tags')}>
@@ -873,7 +874,7 @@ export function PrivacyTab({ guest }: { guest: Guest }) {
           loading: anonymize.isPending,
         }}
         onOk={() => anonymize.mutate()}
-        destroyOnClose
+        destroyOnHidden
       >
         <Paragraph>{t('privacy.confirmText')}</Paragraph>
         <Input

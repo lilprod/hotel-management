@@ -86,7 +86,7 @@ function BlacklistModal({
       cancelText={t('common.cancel')}
       okButtonProps={{ danger: true, disabled: reason.trim().length < 3, loading: save.isPending }}
       onOk={() => save.mutate()}
-      destroyOnClose
+      destroyOnHidden
     >
       <Text>{t('blacklist.hint')}</Text>
       <Input.TextArea

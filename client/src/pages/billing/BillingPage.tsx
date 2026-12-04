@@ -412,7 +412,7 @@ export function BillingPage() {
         items={tabs}
         activeKey={params.get('tab') ?? tabs[0]?.key}
         onChange={(k) => setParams({ tab: k })}
-        destroyInactiveTabPane
+        destroyOnHidden
       />
     </>
   );

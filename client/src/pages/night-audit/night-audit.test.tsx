@@ -252,7 +252,7 @@ describe('night audit screen', () => {
       }),
     );
     const input = await screen.findByLabelText('Nouvelle date de départ');
-    expect(input).toHaveValue('2026-11-13');
+    expect(input).toHaveValue('13/11/2026');
     await user.click(screen.getByRole('button', { name: 'Valider' }));
     await waitFor(() =>
       expect(

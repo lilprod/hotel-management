@@ -17,6 +17,7 @@ import type { Page, Reservation } from './api';
 import { PropertySelect, useActiveProperty } from './property';
 import { useLabel, useLookup } from './refs';
 import { ReservationStatusTag } from './status';
+import { DateInput } from '../components/DateInput';
 
 const { Text } = Typography;
 
@@ -88,19 +89,17 @@ export function ReservationsPage() {
       />
       <Flex wrap gap={12} align="center" style={{ marginBottom: 16 }}>
         <PropertySelect />
-        <Input
-          type="date"
+        <DateInput
           aria-label={t('filters.from')}
           value={from}
-          onChange={(e) => setFrom(e.target.value)}
+          onChange={(v: string) => setFrom(v)}
           style={{ width: 150 }}
         />
-        <Input
-          type="date"
+        <DateInput
           aria-label={t('filters.to')}
           value={to}
           min={from || undefined}
-          onChange={(e) => setTo(e.target.value)}
+          onChange={(v: string) => setTo(v)}
           style={{ width: 150 }}
         />
         <Select

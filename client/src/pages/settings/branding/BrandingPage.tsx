@@ -16,5 +16,5 @@ export function BrandingPage() {
       ? [{ key: 'domain', label: t('tabs.domain'), children: <DomainPanel domain={domain.data} /> }]
       : []),
   ];
-  return <Tabs items={tabs} destroyInactiveTabPane />;
+  return <Tabs items={tabs} destroyOnHidden />;
 }

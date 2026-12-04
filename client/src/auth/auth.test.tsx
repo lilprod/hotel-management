@@ -7,7 +7,7 @@ import { HmThemeProvider, useUiStore } from '@hm/ui';
 import i18n from '../i18n';
 import { PermissionMatrix } from '../pages/security/PermissionMatrix';
 import { ME, json, renderApp, signIn, signOut, stubApi } from '../test-utils';
-import { useMeStore } from './session';
+import { bootstrapSession, useMeStore } from './session';
 
 beforeEach(async () => {
   window.localStorage.clear();
@@ -18,6 +18,28 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 const TOKENS = { accessToken: 'at-1', tokenType: 'Bearer', expiresIn: 900, csrfToken: 'c1' };
+
+describe('silent session restore', () => {
+  it('does not call /auth/refresh when nothing hints at a previous session (no 403 noise)', async () => {
+    const calls = stubApi({ 'POST /auth/refresh': () => json(403, { code: 'FORBIDDEN' }) });
+    await bootstrapSession();
+    expect(calls.some((c) => c.url.endsWith('/auth/refresh'))).toBe(false);
+  });
+
+  it('still refreshes when the CSRF cookie of a previous session exists', async () => {
+    document.cookie = 'hm_csrf=abc; path=/';
+    const calls = stubApi({
+      'POST /auth/refresh': () => json(200, TOKENS),
+      'GET /auth/me': () => json(200, ME),
+    });
+    try {
+      await bootstrapSession();
+      expect(calls.some((c) => c.url.endsWith('/auth/refresh'))).toBe(true);
+    } finally {
+      document.cookie = 'hm_csrf=; path=/; max-age=0';
+    }
+  });
+});
 
 describe('login', () => {
   it('goes password → MFA step → session', async () => {

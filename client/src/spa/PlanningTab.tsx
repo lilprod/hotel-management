@@ -1,6 +1,6 @@
 import { LeftOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Input, Space, Tag, message } from 'antd';
+import { Button, Space, Tag, message } from 'antd';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -13,6 +13,7 @@ import { BookingModal } from './BookingModal';
 import { qs, sKeys, sget, spost } from './api';
 import type { Appointment, Planning } from './api';
 import { NoProperty, QueryState, addDays, instantOf, today, useSpaError } from './common';
+import { DateInput } from '../components/DateInput';
 
 const SLOTS = 96; // 15-minute cells
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -111,11 +112,10 @@ export function PlanningTab({ propertyId }: { propertyId: string | null }) {
     <>
       <Space wrap style={{ marginBottom: 12 }}>
         <Button aria-label={t('prevDay')} icon={<LeftOutlined />} onClick={() => setDate(addDays(date, -1))} />
-        <Input
-          type="date"
+        <DateInput
           aria-label={t('date')}
           value={date}
-          onChange={(e) => e.target.value && setDate(e.target.value)}
+          onChange={(v: string) => v && setDate(v)}
           style={{ width: 160 }}
         />
         <Button aria-label={t('nextDay')} icon={<RightOutlined />} onClick={() => setDate(addDays(date, 1))} />
@@ -144,7 +144,8 @@ export function PlanningTab({ propertyId }: { propertyId: string | null }) {
               from={date}
               to={addDays(date, 1)}
               slotsPerDay={SLOTS}
-              cellWidth={14}
+              cellWidth={16}
+              labelWidth={200}
               snap={1}
               height={Math.max(240, model.resources.length * 48 + 120)}
               locale={locale}

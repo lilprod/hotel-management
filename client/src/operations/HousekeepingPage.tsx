@@ -47,6 +47,7 @@ import type {
 } from './api';
 import { HkStatusTag, NoProperty, PriorityTag, QueryState } from './common';
 import { DeclareFoundModal } from './LostFoundPage';
+import { DateInput } from '../components/DateInput';
 
 const HK_EVENTS = ['housekeeping.room_status_changed', 'housekeeping.plan_changed'];
 
@@ -107,11 +108,10 @@ export function HousekeepingPage() {
       <PageHeader title={t('hk.title')} subtitle={t('hk.subtitle')} />
       <Flex gap={12} wrap style={{ marginBottom: 16 }}>
         <PropertySelect />
-        <Input
-          type="date"
+        <DateInput
           aria-label={t('date')}
           value={date}
-          onChange={(e) => setDate(e.target.value || todayLocal())}
+          onChange={(v: string) => setDate(v || todayLocal())}
           style={{ width: 160 }}
         />
       </Flex>

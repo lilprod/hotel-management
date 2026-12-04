@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { Card, Col, Input, Progress, Row, Space, Statistic, Table } from 'antd';
+import { Card, Col, Progress, Row, Space, Statistic, Table } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { qs, sKeys, sget } from './api';
 import type { OccupancyReport, RevenueReport } from './api';
 import { NoProperty, QueryState, addDays, money, today } from './common';
+import { DateInput } from '../components/DateInput';
 
 /** Spa reports: revenue by therapist / treatment / day and occupancy of therapists and rooms. */
 export function ReportsTab({ propertyId }: { propertyId: string | null }) {
@@ -29,8 +30,8 @@ export function ReportsTab({ propertyId }: { propertyId: string | null }) {
   return (
     <>
       <Space wrap style={{ marginBottom: 12 }}>
-        <Input type="date" aria-label={t('from')} value={from} onChange={(e) => e.target.value && setFrom(e.target.value)} />
-        <Input type="date" aria-label={t('to')} value={to} onChange={(e) => e.target.value && setTo(e.target.value)} />
+        <DateInput aria-label={t('from')} value={from} onChange={(v: string) => v && setFrom(v)} />
+        <DateInput aria-label={t('to')} value={to} onChange={(v: string) => v && setTo(v)} />
       </Space>
       <QueryState
         loading={revenue.isLoading}

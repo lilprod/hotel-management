@@ -25,6 +25,7 @@ import { useApiError } from '../../auth/useApiError';
 import { Field, a11y, bind } from '../../components/Field';
 import { METHODS, money, todayIso, useFormatDate } from '../../billing/common';
 import type { PaymentInstructions, TenantDeclaration } from '../../billing/common';
+import { DateInput } from '../../components/DateInput';
 
 export const PROOF_MAX_BYTES = 5 * 1024 * 1024;
 const PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
@@ -230,13 +231,10 @@ export function DeclarationForm({
             control={form.control}
             name="paidAt"
             render={({ field }) => (
-              <Input
-                type="date"
-                max={todayIso()}
+              <DateInput
                 {...a11y('decl-paid-at', errors.paidAt)}
                 value={field.value}
                 onChange={field.onChange}
-                onBlur={field.onBlur}
               />
             )}
           />

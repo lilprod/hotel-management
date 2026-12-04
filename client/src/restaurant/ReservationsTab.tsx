@@ -28,6 +28,7 @@ import {
   useActiveOutlet,
   useRestaurantLive,
 } from './common';
+import { DateInput } from '../components/DateInput';
 
 interface DayList {
   items: TableReservation[];
@@ -137,11 +138,10 @@ export function ReservationsTab({ propertyId }: { propertyId: string | null }) {
         <OutletSelect outlets={outlets} value={outletId} onChange={setOutletId} />
         <label>
           {t('booking.date')}{' '}
-          <Input
-            type="date"
+          <DateInput
             aria-label={t('booking.date')}
             value={date}
-            onChange={(e) => e.target.value && setDate(e.target.value)}
+            onChange={(v: string) => v && setDate(v)}
             style={{ width: 160 }}
           />
         </label>
@@ -282,9 +282,9 @@ export function ReservationsTab({ propertyId }: { propertyId: string | null }) {
         okText={t('confirm')}
         cancelText={t('cancel')}
         okButtonProps={{ loading: create.isPending }}
-        destroyOnClose
+        destroyOnHidden
       >
-        <Form form={form} layout="vertical" preserve={false}>
+        <Form form={form} layout="vertical">
           <Form.Item name="guestName" label={t('booking.guestName')}>
             <Input maxLength={120} />
           </Form.Item>

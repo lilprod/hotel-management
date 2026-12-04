@@ -126,7 +126,7 @@ export function MergeDialog({ open, sourceId, targetId, onClose, onMerged }: Mer
       onCancel={onClose}
       width={720}
       style={{ maxWidth: 'calc(100vw - 16px)' }}
-      destroyOnClose
+      destroyOnHidden
       footer={
         <Flex justify="end" gap={8} wrap>
           <Button onClick={onClose}>{t('common.cancel')}</Button>

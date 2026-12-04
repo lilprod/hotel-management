@@ -9,6 +9,7 @@ import { useCustomFieldDefs, useLabel } from '../../reservations/refs';
 import { uploadFdFile } from './api';
 import type { Identity } from './api';
 import type { IdentityErrors } from './model';
+import { DateInput } from '../../components/DateInput';
 
 /** Form parts shared by the check-in and walk-in drawers (police form, uploads, deposit). */
 
@@ -203,11 +204,10 @@ function CustomInput({
       return <Checkbox checked={!!value} onChange={(e) => onChange(e.target.checked)} />;
     case 'DATE':
       return (
-        <Input
-          type="date"
+        <DateInput
           aria-label={label(def.label)}
           value={(value as string) ?? ''}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(v: string) => onChange(v)}
         />
       );
     case 'SELECT':

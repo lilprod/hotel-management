@@ -71,6 +71,11 @@ export interface ApiClient {
   download(path: string, opts?: RequestOptions): Promise<{ blob: Blob; filename: string }>;
   /** Single-flight refresh; resolves with the new token or null (no session). */
   refresh(): Promise<TokenResponse | null>;
+  /**
+   * True when a refresh can possibly succeed: the server requires the double-submit CSRF value
+   * (cookie `hm_csrf`) on /auth/refresh, so without it the call is a guaranteed 403.
+   */
+  hasSessionHint(): boolean;
   setAccessToken(token: string | null, csrfToken?: string | null): void;
   getAccessToken(): string | null;
 }
@@ -215,6 +220,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       return { blob: await res.blob(), filename };
     },
     refresh,
+    hasSessionHint: () => !!(csrf ?? readCsrfCookie()),
     setAccessToken,
     getAccessToken: () => accessToken,
   };

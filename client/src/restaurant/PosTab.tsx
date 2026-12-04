@@ -22,6 +22,8 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ALLERGEN_LABELS } from '@hm/shared';
+
 import { useCan } from '../auth/useCan';
 import { useRooms } from '../operations/common';
 import { allergyConflictsOf, formatXof, rKeys, rget, rpost, useRestaurantError } from './api';
@@ -102,7 +104,7 @@ function ReasonModal({
       okText={t('confirm')}
       cancelText={t('cancel')}
       okButtonProps={{ disabled: !valid, loading }}
-      destroyOnClose
+      destroyOnHidden
       afterClose={() => setReason('')}
     >
       <Space direction="vertical" style={{ width: '100%' }}>
@@ -247,10 +249,18 @@ export function PosTab({ propertyId }: { propertyId: string | null }) {
                   data-status={tb.status}
                   style={{
                     minHeight: 84,
-                    padding: 8,
-                    textAlign: 'left',
+                    padding: tb.shape === 'ROUND' ? '12px 22px' : 8,
+                    textAlign: tb.shape === 'ROUND' ? 'center' : 'left',
+                    ...(tb.shape === 'ROUND'
+                      ? {
+                          display: 'flex',
+                          flexDirection: 'column' as const,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }
+                      : {}),
                     cursor: tb.status === 'OUT_OF_SERVICE' ? 'not-allowed' : 'pointer',
-                    borderRadius: tb.shape === 'ROUND' ? 42 : 8,
+                    borderRadius: tb.shape === 'ROUND' ? 999 : 8,
                     border: `2px solid ${STATUS_COLORS[tb.status]}`,
                     background: 'transparent',
                     color: 'inherit',
@@ -314,7 +324,7 @@ export function PosTab({ propertyId }: { propertyId: string | null }) {
         okText={t('confirm')}
         cancelText={t('cancel')}
         okButtonProps={{ loading: open.isPending, disabled: opening?.type === 'ROOM' && !roomId }}
-        destroyOnClose
+        destroyOnHidden
       >
         <Space direction="vertical" style={{ width: '100%' }}>
           {opening?.type === 'DINE_IN' ? (
@@ -361,6 +371,7 @@ function OrderPanel({
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation('restaurant');
+  const lang = i18n.language === 'en' ? 'en' : 'fr';
   const toMessage = useRestaurantError();
   const { message, modal } = AntApp.useApp();
   const { can } = useCan();
@@ -561,23 +572,43 @@ function OrderPanel({
                 style={{ height: 'auto', minHeight: 56, whiteSpace: 'normal', textAlign: 'left' }}
                 aria-label={it.name.fr}
               >
-                <div>{it.name.fr}</div>
-                <div>
-                  {formatXof(it.effectivePrice, i18n.language)}
-                  {it.special ? (
-                    <Tag color="gold" style={{ marginLeft: 4 }}>
-                      {t('menu.special')}
-                    </Tag>
+                <span
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 2,
+                    alignItems: 'flex-start',
+                    width: '100%',
+                  }}
+                >
+                  <span style={{ fontWeight: 500 }}>{it.name[lang] ?? it.name.fr}</span>
+                  <span>
+                    {formatXof(it.effectivePrice, i18n.language)}
+                    {it.special ? (
+                      <Tag color="gold" style={{ marginLeft: 4 }}>
+                        {t('menu.special')}
+                      </Tag>
+                    ) : null}
+                    {!it.available ? (
+                      <Tag color="red" style={{ marginLeft: 4 }}>
+                        {t('menu.soldOut')}
+                      </Tag>
+                    ) : null}
+                  </span>
+                  {it.allergens.length ? (
+                    <span style={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+                      {it.allergens.map((a) => (
+                        <Tag
+                          key={a}
+                          color="orange"
+                          style={{ margin: 0, fontSize: 11, lineHeight: '16px' }}
+                        >
+                          {ALLERGEN_LABELS[a as keyof typeof ALLERGEN_LABELS]?.[lang] ?? a}
+                        </Tag>
+                      ))}
+                    </span>
                   ) : null}
-                  {!it.available ? (
-                    <Tag color="red" style={{ marginLeft: 4 }}>
-                      {t('menu.soldOut')}
-                    </Tag>
-                  ) : null}
-                </div>
-                {it.allergens.length ? (
-                  <div style={{ fontSize: 11 }}>{it.allergens.join(' · ')}</div>
-                ) : null}
+                </span>
               </Button>
             ))}
           </div>
@@ -876,7 +907,7 @@ function PayDialog({
       okText={t('order.pay')}
       cancelText={t('cancel')}
       okButtonProps={{ loading: pay.isPending }}
-      destroyOnClose
+      destroyOnHidden
     >
       <Space direction="vertical" style={{ width: '100%' }}>
         <Typography.Text strong>
@@ -939,7 +970,7 @@ function TransferDialog({
       okText={t('confirm')}
       cancelText={t('cancel')}
       okButtonProps={{ disabled: !tableId }}
-      destroyOnClose
+      destroyOnHidden
     >
       <Select
         aria-label={t('order.tableTo')}
@@ -984,7 +1015,7 @@ function ModifierDialog({
       okText={t('confirm')}
       cancelText={t('cancel')}
       okButtonProps={{ disabled: missing }}
-      destroyOnClose
+      destroyOnHidden
     >
       <Space direction="vertical" style={{ width: '100%' }}>
         {groups.map((g) => (

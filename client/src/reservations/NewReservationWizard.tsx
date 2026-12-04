@@ -38,6 +38,7 @@ import type {
 } from './api';
 import { useActiveProperty } from './property';
 import { localizeTypes, useCustomFieldDefs, useLabel, useLookup } from './refs';
+import { DateInput } from '../components/DateInput';
 
 const { Text } = Typography;
 
@@ -321,24 +322,21 @@ export function NewReservationWizard({
         <Form layout="vertical" style={{ maxWidth: 520 }}>
           <Flex gap={12} wrap>
             <Form.Item label={t('wizard.arrival')}>
-              <Input
-                type="date"
+              <DateInput
                 aria-label={t('wizard.arrival')}
                 value={arrival}
-                onChange={(e) => {
-                  const v = e.target.value;
+                onChange={(v: string) => {
                   setArrival(v);
                   if (v && departure <= v) setDeparture(addDays(v, 1));
                 }}
               />
             </Form.Item>
             <Form.Item label={t('wizard.departure')}>
-              <Input
-                type="date"
+              <DateInput
                 aria-label={t('wizard.departure')}
                 value={departure}
                 min={addDays(arrival, 1)}
-                onChange={(e) => setDeparture(e.target.value)}
+                onChange={(v: string) => setDeparture(v)}
               />
             </Form.Item>
           </Flex>
@@ -830,11 +828,10 @@ function CustomInput({
       return <Checkbox checked={!!value} onChange={(e) => onChange(e.target.checked)} />;
     case 'DATE':
       return (
-        <Input
-          type="date"
+        <DateInput
           aria-label={label(def.label)}
           value={(value as string) ?? ''}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(v: string) => onChange(v)}
         />
       );
     case 'SELECT':

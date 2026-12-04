@@ -238,6 +238,14 @@ describe('spa planning', () => {
 });
 
 describe('booking', () => {
+  it('labels the modal buttons in French (no antd default "Cancel")', async () => {
+    mockApi([base]);
+    openBooking();
+    await screen.findByText('Réserver un soin');
+    expect(await screen.findByRole('button', { name: 'Annuler' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+  });
+
   it('lists proposals with therapist, room and gender mismatch, then books the picked slot', async () => {
     const user = userEvent.setup();
     const calls = mockApi([

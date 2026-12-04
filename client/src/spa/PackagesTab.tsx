@@ -22,6 +22,7 @@ import { BookingModal } from './BookingModal';
 import { qs, sKeys, sget, spost } from './api';
 import type { Package, PackageBooking } from './api';
 import { GuestSelect, NoProperty, QueryState, money, today, useServices, useSpaError } from './common';
+import { DateInput } from '../components/DateInput';
 
 const TYPES = ['ROOM_NIGHT', 'SPA', 'MEAL', 'ACTIVITY'] as const;
 
@@ -284,7 +285,7 @@ export function PackagesTab({ propertyId }: { propertyId: string | null }) {
               </Form.Item>
               <Space wrap>
                 <Form.Item name="arrival" label={t('packages.arrival')} initialValue={today()} rules={[{ required: true }]}>
-                  <Input type="date" />
+                  <DateInput />
                 </Form.Item>
                 <Form.Item name="adults" label={t('packages.adults')} initialValue={2}>
                   <InputNumber min={1} max={10} precision={0} />

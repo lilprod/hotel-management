@@ -22,6 +22,7 @@ import { useCan } from '../auth/useCan';
 import { formatQty, formatXof, iKeys, iget, ipatch, ipost, qs, useInventoryError } from './api';
 import type { Page, PoStatus, PurchaseOrder, Supplier } from './api';
 import { NoProperty, QueryState, useItems, useWarehouses } from './common';
+import { DateInput } from '../components/DateInput';
 
 const PO_COLOR: Record<PoStatus, string> = {
   DRAFT: 'default',
@@ -350,7 +351,7 @@ function PoCreateModal({ propertyId, onClose }: { propertyId: string; onClose: (
             />
           </Form.Item>
           <Form.Item name="expectedAt" label={t('po.expected')} style={{ minWidth: 150 }}>
-            <Input type="date" />
+            <DateInput />
           </Form.Item>
         </Flex>
         <Form.List name="lines">

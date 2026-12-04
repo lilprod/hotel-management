@@ -155,7 +155,7 @@ function CompanyFormModal({
       cancelText={t('common.cancel')}
       confirmLoading={save.isPending}
       onOk={() => void form.validateFields().then((v) => save.mutate(v))}
-      destroyOnClose
+      destroyOnHidden
       width={640}
       style={{ maxWidth: 'calc(100vw - 16px)' }}
     >

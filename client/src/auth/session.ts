@@ -141,9 +141,11 @@ let booting: Promise<void> | null = null;
 /** First load: support hand-off or silent refresh from the cookie, then `/auth/me`. */
 export function bootstrapSession(): Promise<void> {
   booting ??= (async () => {
+    await Promise.resolve(); // `booting` must be assigned before the (possibly synchronous) body ends
     try {
       const handed = consumeImpersonationHandoff();
-      if (!handed && !(await apiClient.refresh())) {
+      // No CSRF cookie = no previous session: skip the silent refresh (it would only log a 403).
+      if (!handed && !(apiClient.hasSessionHint() && (await apiClient.refresh()))) {
         useSessionStore.getState().clearSession();
         return;
       }

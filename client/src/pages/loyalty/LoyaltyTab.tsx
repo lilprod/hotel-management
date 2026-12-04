@@ -79,7 +79,7 @@ function AdjustModal({ account, onClose }: { account: Account; onClose: () => vo
       cancelText={t('common.cancel')}
       okButtonProps={{ disabled: !valid, loading: save.isPending }}
       onOk={() => save.mutate()}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form layout="vertical">
         <Form.Item
@@ -138,7 +138,7 @@ function ReverseModal({ tx, onClose }: { tx: LoyaltyTx; onClose: () => void }) {
       cancelText={t('common.cancel')}
       okButtonProps={{ danger: true, disabled: reason.trim().length < 3, loading: save.isPending }}
       onOk={() => save.mutate()}
-      destroyOnClose
+      destroyOnHidden
     >
       <Text type="secondary">{t('reverse.hint')}</Text>
       <Input.TextArea

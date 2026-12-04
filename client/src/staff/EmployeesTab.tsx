@@ -20,6 +20,7 @@ import { useCan } from '../auth/useCan';
 import { hKeys, hdel, hget, hpatch, hpost, hput, qs } from './api';
 import type { Employee } from './api';
 import { QueryState, useDepartments, useStaffError } from './common';
+import { DateInput } from '../components/DateInput';
 
 interface FormValues {
   firstName: string;
@@ -266,7 +267,7 @@ export function EmployeesTab({ propertyId }: { propertyId: string | null }) {
         }
         destroyOnHidden
       >
-        <Form form={form} layout="vertical" preserve={false}>
+        <Form form={form} layout="vertical">
           <Space align="start" wrap style={{ width: '100%' }}>
             <Form.Item
               name="firstName"
@@ -311,7 +312,7 @@ export function EmployeesTab({ propertyId }: { propertyId: string | null }) {
           </Space>
           <Space align="start" wrap>
             <Form.Item name="hireDate" label={t('employees.hireDate')}>
-              <Input type="date" />
+              <DateInput />
             </Form.Item>
             <Form.Item name="contractType" label={t('employees.contract')}>
               <Input />

@@ -29,6 +29,7 @@ import { PAYMENT_METHODS } from '../spa/api';
 import { GuestSelect, NoProperty, QueryState, addDays, instantOf, money, today, useSpaError } from '../spa/common';
 import { ACTIVITY_CATEGORIES, ACTIVITY_EVENT_TYPES, aKeys, aget, apost, qs } from './api';
 import type { ActivitiesReport, Activity, ActivityBooking, ActivitySlot } from './api';
+import { DateInput } from '../components/DateInput';
 
 /** Activities (L13, OP-65): catalogue, slots with capacity, bookings per participant, reports. */
 export function ActivitiesPage() {
@@ -200,8 +201,8 @@ function SlotsTab({ propertyId }: { propertyId: string | null }) {
   return (
     <>
       <Space wrap style={{ marginBottom: 12 }}>
-        <Input type="date" aria-label={t('from')} value={from} onChange={(e) => e.target.value && setFrom(e.target.value)} />
-        <Input type="date" aria-label={t('to')} value={to} onChange={(e) => e.target.value && setTo(e.target.value)} />
+        <DateInput aria-label={t('from')} value={from} onChange={(v: string) => v && setFrom(v)} />
+        <DateInput aria-label={t('to')} value={to} onChange={(v: string) => v && setTo(v)} />
         {can('activities.manage') ? (
           <Button icon={<PlusOutlined />} onClick={() => setDialog('slot')}>
             {t('newSlot')}
@@ -315,8 +316,8 @@ function BookingsTab({ propertyId }: { propertyId: string | null }) {
   return (
     <>
       <Space wrap style={{ marginBottom: 12 }}>
-        <Input type="date" aria-label={t('from')} value={from} onChange={(e) => e.target.value && setFrom(e.target.value)} />
-        <Input type="date" aria-label={t('to')} value={to} onChange={(e) => e.target.value && setTo(e.target.value)} />
+        <DateInput aria-label={t('from')} value={from} onChange={(v: string) => v && setFrom(v)} />
+        <DateInput aria-label={t('to')} value={to} onChange={(v: string) => v && setTo(v)} />
       </Space>
       <QueryState loading={q.isLoading} error={q.error} onRetry={() => void q.refetch()} empty={!q.data?.length} emptyText={t('noBooking')}>
         <Table<ActivityBooking>
@@ -414,8 +415,8 @@ function ReportsTab({ propertyId }: { propertyId: string | null }) {
   return (
     <>
       <Space wrap style={{ marginBottom: 12 }}>
-        <Input type="date" aria-label={t('from')} value={from} onChange={(e) => e.target.value && setFrom(e.target.value)} />
-        <Input type="date" aria-label={t('to')} value={to} onChange={(e) => e.target.value && setTo(e.target.value)} />
+        <DateInput aria-label={t('from')} value={from} onChange={(v: string) => v && setFrom(v)} />
+        <DateInput aria-label={t('to')} value={to} onChange={(v: string) => v && setTo(v)} />
       </Space>
       <QueryState loading={q.isLoading} error={q.error} onRetry={() => void q.refetch()} empty={!r} emptyText="">
         {r ? (

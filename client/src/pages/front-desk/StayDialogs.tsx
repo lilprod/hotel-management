@@ -21,6 +21,7 @@ import { fdKeys, useAvailableRooms } from './api';
 import type { DayRow } from './api';
 import { sortRooms } from './model';
 import { useFdError } from './useFdError';
+import { DateInput } from '../../components/DateInput';
 
 interface DialogProps {
   row: DayRow | null;
@@ -252,11 +253,10 @@ export function StayDatesDialog({ row, propertyId, onClose, onDone }: DialogProp
         ) : null}
         {mode !== 'early' ? (
           <Form.Item label={t('dates.newDeparture')}>
-            <Input
-              type="date"
+            <DateInput
               aria-label={t('dates.newDeparture')}
               value={departure}
-              onChange={(e) => setDeparture(e.target.value)}
+              onChange={(v: string) => setDeparture(v)}
             />
           </Form.Item>
         ) : (

@@ -38,6 +38,7 @@ import {
 } from './model';
 import type { GuestProfile, IdentityErrors } from './model';
 import { useFdError } from './useFdError';
+import { DateInput } from '../../components/DateInput';
 
 const { Text } = Typography;
 
@@ -244,12 +245,11 @@ function WalkInBody({
       </Divider>
       <Flex gap="0 12px" wrap>
         <Form.Item label={t('walkin.departure')} style={{ flex: '1 1 180px' }}>
-          <Input
-            type="date"
+          <DateInput
             aria-label={t('walkin.departure')}
             min={today ? addDays(today, 1) : undefined}
             value={departure}
-            onChange={(e) => setDeparture(e.target.value)}
+            onChange={(v: string) => setDeparture(v)}
           />
         </Form.Item>
         <Form.Item label={t('walkin.adults')} style={{ flex: '0 1 120px' }}>

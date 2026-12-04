@@ -41,7 +41,7 @@ export function SecurityPage() {
         activeKey={active}
         onChange={(k) => navigate(`/settings/security/${k}`)}
         items={tabs.map(({ key, label, children }) => ({ key, label, children }))}
-        destroyInactiveTabPane
+        destroyOnHidden
       />
     </>
   );

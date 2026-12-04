@@ -171,6 +171,7 @@ export function AppointmentDrawer({ id, onClose }: { id: string | null; onClose:
               {due ? (
                 <Button
                   onClick={() => {
+                    form.resetFields();
                     form.setFieldsValue({ method: 'CASH', amount: amountDue });
                     setDialog('pay');
                   }}
@@ -198,7 +199,7 @@ export function AppointmentDrawer({ id, onClose }: { id: string | null; onClose:
             okButtonProps={{ loading: act.isPending }}
             destroyOnHidden
           >
-            <Form form={form} layout="vertical" preserve={false}>
+            <Form form={form} layout="vertical">
               {dialog === 'cancel' || dialog === 'reverse' ? (
                 <Form.Item
                   name="reason"
