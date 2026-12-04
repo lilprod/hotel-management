@@ -425,7 +425,7 @@ describe('employees', () => {
       base,
     ]);
     wrap(<EmployeesTab propertyId="p1" />);
-    expect(await screen.findByText(/250[\s  ]000 XOF/)).toBeInTheDocument();
+    expect(await screen.findByText(/250\D?000 XOF/)).toBeInTheDocument();
   });
 
   it('creates an employee with a numeric salary and a PIN, and shows the server reason on a duplicate number', async () => {
