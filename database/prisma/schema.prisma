@@ -227,6 +227,11 @@ model Tenant {
   timeEntries             TimeEntry[]
   leaves                  Leave[]
   tasks                   Task[]
+  leaveTypes              LeaveType[]
+  leaveBalances           LeaveBalance[]
+  timeEntryCorrections    TimeEntryCorrection[]
+  taskComments            TaskComment[]
+  employeeDocuments       EmployeeDocument[]
   conversations           Conversation[]
   conversationMembers     ConversationMember[]
   messages                Message[]
@@ -2515,6 +2520,7 @@ model Department {
   warehouses     Warehouse[]
   employees      Employee[]
   shiftTemplates ShiftTemplate[]
+  staffSchedules StaffSchedule[]
   tasks          Task[]
   conversations  Conversation[]
 
@@ -2524,35 +2530,50 @@ model Department {
 }
 
 model Employee {
-  id               String          @id @default(uuid(7)) @db.Uuid
-  tenantId         String          @map("tenant_id") @db.Uuid
-  tenant           Tenant          @relation(fields: [tenantId], references: [id])
-  userId           String?         @unique @map("user_id") @db.Uuid
-  user             User?           @relation(fields: [userId], references: [id])
-  departmentId     String?         @map("department_id") @db.Uuid
-  department       Department?     @relation(fields: [departmentId], references: [id])
-  firstName        String          @map("first_name")
-  lastName         String          @map("last_name")
+  id               String             @id @default(uuid(7)) @db.Uuid
+  tenantId         String             @map("tenant_id") @db.Uuid
+  tenant           Tenant             @relation(fields: [tenantId], references: [id])
+  userId           String?            @unique @map("user_id") @db.Uuid
+  user             User?              @relation(fields: [userId], references: [id])
+  departmentId     String?            @map("department_id") @db.Uuid
+  department       Department?        @relation(fields: [departmentId], references: [id])
+  firstName        String             @map("first_name")
+  lastName         String             @map("last_name")
   position         String?
-  hireDate         DateTime?       @map("hire_date") @db.Date
-  contractType     String?         @map("contract_type")
+  hireDate         DateTime?          @map("hire_date") @db.Date
+  contractType     String?            @map("contract_type")
   phone            String?
-  emergencyContact Json?           @map("emergency_contact")
-  pinHash          String?         @map("pin_hash")
+  emergencyContact Json?              @map("emergency_contact")
+  pinHash          String?            @map("pin_hash")
   skills           String[]
-  isActive         Boolean         @default(true) @map("is_active")
-  customFields     Json            @default("{}") @map("custom_fields")
-  deletedAt        DateTime?       @map("deleted_at") @db.Timestamptz(6)
-  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  /// L10: staff number (badge code of the timeclock tablet), unique per tenant.
+  matricule        String?
+  email            String?
+  endDate          DateTime?          @map("end_date") @db.Date
+  /// Sensitive (permission `hr.sensitive.read`): identity document number, AES-256-GCM at rest.
+  idNumberEnc      String?            @map("id_number_enc")
+  /// Sensitive: gross monthly salary, integer minor units of `salaryCurrency` (never a float).
+  salaryAmount     BigInt?            @map("salary_amount")
+  salaryCurrency   String?            @map("salary_currency") @db.Char(3)
+  pinSetAt         DateTime?          @map("pin_set_at") @db.Timestamptz(6)
+  pinFailedCount   Int                @default(0) @map("pin_failed_count")
+  pinLockedUntil   DateTime?          @map("pin_locked_until") @db.Timestamptz(6)
+  isActive         Boolean            @default(true) @map("is_active")
+  customFields     Json               @default("{}") @map("custom_fields")
+  deletedAt        DateTime?          @map("deleted_at") @db.Timestamptz(6)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
   staffSchedules   StaffSchedule[]
   timeEntries      TimeEntry[]
   leaves           Leave[]
+  leaveBalances    LeaveBalance[]
+  documents        EmployeeDocument[]
   therapist        Therapist?
   activities       Activity[]
 
   activitySlots ActivitySlot[]
 
+  @@unique([tenantId, matricule])
   @@index([tenantId])
   @@index([departmentId])
   @@map("employees")
@@ -2568,6 +2589,8 @@ model ShiftTemplate {
   startTime      String          @map("start_time") @db.VarChar(5)
   endTime        String          @map("end_time") @db.VarChar(5)
   breakMinutes   Int             @default(0) @map("break_minutes")
+  color          String?
+  isActive       Boolean         @default(true) @map("is_active")
   createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
   staffSchedules StaffSchedule[]
@@ -2590,10 +2613,18 @@ model StaffSchedule {
   endAt           DateTime       @map("end_at") @db.Timestamptz(6)
   status          ScheduleStatus @default(DRAFT)
   note            String?
+  departmentId    String?        @map("department_id") @db.Uuid
+  department      Department?    @relation(fields: [departmentId], references: [id])
+  breakMinutes    Int            @default(0) @map("break_minutes")
+  publishedAt     DateTime?      @map("published_at") @db.Timestamptz(6)
+  publishedBy     String?        @map("published_by") @db.Uuid
+  createdBy       String?        @map("created_by") @db.Uuid
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   timeEntries     TimeEntry[]
 
+  @@unique([employeeId, date])
+  @@index([tenantId, departmentId, date])
   @@index([tenantId, date])
   @@index([employeeId])
   @@index([shiftTemplateId])
@@ -2601,20 +2632,32 @@ model StaffSchedule {
 }
 
 model TimeEntry {
-  id         String          @id @default(uuid(7)) @db.Uuid
-  tenantId   String          @map("tenant_id") @db.Uuid
-  tenant     Tenant          @relation(fields: [tenantId], references: [id])
-  employeeId String          @map("employee_id") @db.Uuid
-  employee   Employee        @relation(fields: [employeeId], references: [id])
-  scheduleId String?         @map("schedule_id") @db.Uuid
-  schedule   StaffSchedule?  @relation(fields: [scheduleId], references: [id])
-  clockInAt  DateTime        @map("clock_in_at") @db.Timestamptz(6)
-  clockOutAt DateTime?       @map("clock_out_at") @db.Timestamptz(6)
-  source     TimeEntrySource
-  anomaly    String?
-  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                String                @id @default(uuid(7)) @db.Uuid
+  tenantId          String                @map("tenant_id") @db.Uuid
+  tenant            Tenant                @relation(fields: [tenantId], references: [id])
+  employeeId        String                @map("employee_id") @db.Uuid
+  employee          Employee              @relation(fields: [employeeId], references: [id])
+  scheduleId        String?               @map("schedule_id") @db.Uuid
+  schedule          StaffSchedule?        @relation(fields: [scheduleId], references: [id])
+  clockInAt         DateTime              @map("clock_in_at") @db.Timestamptz(6)
+  clockOutAt        DateTime?             @map("clock_out_at") @db.Timestamptz(6)
+  source            TimeEntrySource
+  anomaly           String?
+  /// Local day (property time zone) of the clock-in.
+  workDate          DateTime?             @map("work_date") @db.Date
+  lateMinutes       Int                   @default(0) @map("late_minutes")
+  earlyLeaveMinutes Int                   @default(0) @map("early_leave_minutes")
+  workedMinutes     Int?                  @map("worked_minutes")
+  overtimeMinutes   Int                   @default(0) @map("overtime_minutes")
+  note              String?
+  correctedAt       DateTime?             @map("corrected_at") @db.Timestamptz(6)
+  correctedBy       String?               @map("corrected_by") @db.Uuid
+  createdBy         String?               @map("created_by") @db.Uuid
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  corrections       TimeEntryCorrection[]
 
+  @@index([tenantId, workDate])
   @@index([tenantId])
   @@index([employeeId])
   @@index([scheduleId])
@@ -2622,53 +2665,157 @@ model TimeEntry {
 }
 
 model Leave {
-  id         String      @id @default(uuid(7)) @db.Uuid
-  tenantId   String      @map("tenant_id") @db.Uuid
-  tenant     Tenant      @relation(fields: [tenantId], references: [id])
-  employeeId String      @map("employee_id") @db.Uuid
-  employee   Employee    @relation(fields: [employeeId], references: [id])
-  type       String
-  fromDate   DateTime    @map("from_date") @db.Date
-  toDate     DateTime    @map("to_date") @db.Date
-  status     LeaveStatus @default(REQUESTED)
-  reason     String?
-  approvedBy String?     @map("approved_by") @db.Uuid
-  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id           String      @id @default(uuid(7)) @db.Uuid
+  tenantId     String      @map("tenant_id") @db.Uuid
+  tenant       Tenant      @relation(fields: [tenantId], references: [id])
+  employeeId   String      @map("employee_id") @db.Uuid
+  employee     Employee    @relation(fields: [employeeId], references: [id])
+  type         String
+  fromDate     DateTime    @map("from_date") @db.Date
+  toDate       DateTime    @map("to_date") @db.Date
+  status       LeaveStatus @default(REQUESTED)
+  reason       String?
+  approvedBy   String?     @map("approved_by") @db.Uuid
+  /// Counted days (inclusive range minus the non-counted weekdays of the setting).
+  days         Int         @default(0)
+  decidedAt    DateTime?   @map("decided_at") @db.Timestamptz(6)
+  decisionNote String?     @map("decision_note")
+  createdBy    String?     @map("created_by") @db.Uuid
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  @@index([tenantId, fromDate, toDate])
   @@index([tenantId])
   @@index([employeeId])
   @@map("leaves")
 }
 
 model Task {
-  id           String      @id @default(uuid(7)) @db.Uuid
-  tenantId     String      @map("tenant_id") @db.Uuid
-  tenant       Tenant      @relation(fields: [tenantId], references: [id])
-  propertyId   String      @map("property_id") @db.Uuid
-  property     Property    @relation(fields: [propertyId], references: [id])
-  departmentId String?     @map("department_id") @db.Uuid
-  department   Department? @relation(fields: [departmentId], references: [id])
-  assignedToId String?     @map("assigned_to_id") @db.Uuid
-  assignedTo   User?       @relation(fields: [assignedToId], references: [id])
+  id           String        @id @default(uuid(7)) @db.Uuid
+  tenantId     String        @map("tenant_id") @db.Uuid
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  propertyId   String        @map("property_id") @db.Uuid
+  property     Property      @relation(fields: [propertyId], references: [id])
+  departmentId String?       @map("department_id") @db.Uuid
+  department   Department?   @relation(fields: [departmentId], references: [id])
+  assignedToId String?       @map("assigned_to_id") @db.Uuid
+  assignedTo   User?         @relation(fields: [assignedToId], references: [id])
   title        String
   description  String?
-  dueAt        DateTime?   @map("due_at") @db.Timestamptz(6)
-  priority     Priority    @default(NORMAL)
-  status       TaskStatus  @default(TODO)
-  proofFileIds String[]    @map("proof_file_ids") @db.Uuid
-  sourceType   String?     @map("source_type")
-  sourceId     String?     @map("source_id") @db.Uuid
-  completedAt  DateTime?   @map("completed_at") @db.Timestamptz(6)
-  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy    String?     @map("created_by") @db.Uuid
+  dueAt        DateTime?     @map("due_at") @db.Timestamptz(6)
+  priority     Priority      @default(NORMAL)
+  status       TaskStatus    @default(TODO)
+  proofFileIds String[]      @map("proof_file_ids") @db.Uuid
+  sourceType   String?       @map("source_type")
+  sourceId     String?       @map("source_id") @db.Uuid
+  completedAt  DateTime?     @map("completed_at") @db.Timestamptz(6)
+  startedAt    DateTime?     @map("started_at") @db.Timestamptz(6)
+  completedBy  String?       @map("completed_by") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy    String?       @map("created_by") @db.Uuid
+  comments     TaskComment[]
 
   @@index([tenantId, status, dueAt])
   @@index([propertyId])
   @@index([departmentId])
   @@index([assignedToId])
   @@map("tasks")
+}
+
+/// L10: configurable leave / absence types (code = `leaves.type`). `annualDays` null = no balance.
+model LeaveType {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  tenant           Tenant   @relation(fields: [tenantId], references: [id])
+  code             String
+  nameI18n         Json     @map("name_i18n")
+  color            String?
+  paid             Boolean  @default(true)
+  annualDays       Int?     @map("annual_days")
+  requiresApproval Boolean  @default(true) @map("requires_approval")
+  isActive         Boolean  @default(true) @map("is_active")
+  sort             Int      @default(0)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@map("leave_types")
+}
+
+/// L10: yearly allowance override of one employee for one leave type.
+model LeaveBalance {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  tenant        Tenant   @relation(fields: [tenantId], references: [id])
+  employeeId    String   @map("employee_id") @db.Uuid
+  employee      Employee @relation(fields: [employeeId], references: [id])
+  typeCode      String   @map("type_code")
+  year          Int
+  allowanceDays Int      @map("allowance_days")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([employeeId, typeCode, year])
+  @@index([tenantId])
+  @@map("leave_balances")
+}
+
+/// L10: append-only history of timeclock corrections (before / after, reason, who).
+model TimeEntryCorrection {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  tenant           Tenant    @relation(fields: [tenantId], references: [id])
+  timeEntryId      String    @map("time_entry_id") @db.Uuid
+  timeEntry        TimeEntry @relation(fields: [timeEntryId], references: [id])
+  beforeClockInAt  DateTime  @map("before_clock_in_at") @db.Timestamptz(6)
+  beforeClockOutAt DateTime? @map("before_clock_out_at") @db.Timestamptz(6)
+  afterClockInAt   DateTime  @map("after_clock_in_at") @db.Timestamptz(6)
+  afterClockOutAt  DateTime? @map("after_clock_out_at") @db.Timestamptz(6)
+  reason           String
+  correctedBy      String    @map("corrected_by") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([tenantId])
+  @@index([timeEntryId])
+  @@map("time_entry_corrections")
+}
+
+model TaskComment {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  taskId    String   @map("task_id") @db.Uuid
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String   @map("author_id") @db.Uuid
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([tenantId])
+  @@index([taskId])
+  @@map("task_comments")
+}
+
+/// L10: documents of an employee file (contract, ID copy...), stored in the ops file storage.
+model EmployeeDocument {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  tenant     Tenant    @relation(fields: [tenantId], references: [id])
+  employeeId String    @map("employee_id") @db.Uuid
+  employee   Employee  @relation(fields: [employeeId], references: [id])
+  kind       String
+  name       String
+  storageKey String    @map("storage_key")
+  mimeType   String    @map("mime_type")
+  sizeBytes  Int       @map("size_bytes")
+  uploadedBy String?   @map("uploaded_by") @db.Uuid
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([tenantId])
+  @@index([employeeId])
+  @@map("employee_documents")
 }
 
 model Conversation {
@@ -3120,6 +3267,8 @@ model Therapist {
   color        String?
   skills       String[]
   gender       String?
+  /// L10: MANUAL = weekly hours entered in the spa; HR = derived from the published shifts of the employee.
+  hoursSource  String        @default("MANUAL") @map("hours_source")
   isActive     Boolean       @default(true) @map("is_active")
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -4771,6 +4920,7 @@ enum ScheduleStatus {
 enum TimeEntrySource {
   WEB
   KIOSK
+  MANUAL
 
   @@map("time_entry_source")
 }

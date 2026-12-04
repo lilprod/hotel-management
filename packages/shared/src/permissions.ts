@@ -24,7 +24,20 @@ export const PERMISSION_CATALOG = {
   groups: ['read', 'manage'],
   city_ledger: ['read', 'manage'],
   loyalty: ['read', 'manage', 'adjust'],
-  hr: ['read', 'manage', 'schedules.manage', 'timeclock.read', 'timeclock.edit', 'leaves.manage'],
+  hr: [
+    'read',
+    'manage',
+    'schedules.manage',
+    'timeclock.read',
+    'timeclock.edit',
+    'leaves.manage',
+    // L10: salary / identity number of the employee file (audited reads).
+    'sensitive.read',
+    // L10: self-service of any employee linked to an account (own clock, planning, leaves).
+    'self',
+    // L10: shared timeclock tablet (PIN punches of other employees).
+    'timeclock.kiosk',
+  ],
   tasks: ['read', 'create', 'update', 'update_own', 'assign'],
   messaging: ['read', 'send', 'manage'],
   restaurant: [
@@ -101,6 +114,7 @@ export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
   'loyalty.adjust',
   'spa.records.read',
   'hr.timeclock.edit',
+  'hr.sensitive.read',
   'users.manage',
   'security.manage',
   'billing.manage',
@@ -222,10 +236,18 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'lost_found.*',
     // L9b: the loyalty tab of the guest file (balance, tier, history).
     'loyalty.read',
+    // L10: every operational employee clocks in, reads the planning and their own tasks.
+    'hr.self',
+    'tasks.read',
+    'tasks.update_own',
+    // L10: the front desk runs the shared timeclock tablet.
+    'hr.timeclock.kiosk',
   ],
   HOUSEKEEPING: [
     'housekeeping.*',
     'maintenance.create',
+    'hr.self',
+    'tasks.read',
     'tasks.update_own',
     'inventory.consume',
     'lost_found.read',
@@ -240,6 +262,9 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     // L11: an immediate settlement takes cash on the user's own session.
     'cash.session',
     'catalog.read',
+    'hr.self',
+    'tasks.read',
+    'tasks.update_own',
   ],
   SPA_STAFF: [
     'spa.appointments.*',
@@ -254,8 +279,18 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'cash.session',
     'activities.read',
     'activities.bookings.manage',
+    'hr.self',
+    'tasks.read',
+    'tasks.update_own',
   ],
-  MAINTENANCE: ['maintenance.*', 'assets.read', 'inventory.consume'],
+  MAINTENANCE: [
+    'maintenance.*',
+    'assets.read',
+    'inventory.consume',
+    'hr.self',
+    'tasks.read',
+    'tasks.update_own',
+  ],
   CASHIER: ['folio.pay', 'cash.*', 'catalog.read'],
   // L9b: loyalty.read for the outstanding points / liability report.
   ACCOUNTANT: ['reports.*', 'invoices.read', 'city_ledger.*', 'exports.*', 'loyalty.read'],

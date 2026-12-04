@@ -19,6 +19,7 @@ import { businessDateModule, folioModule } from './folio/index.js';
 import { frontDeskModule } from './front-desk/index.js';
 import { guestsModule } from './guests/index.js';
 import { housekeepingModule } from './housekeeping/index.js';
+import { hrModule, tasksModule } from './hr/index.js';
 import { iamModule } from './iam/index.js';
 import { installInventoryHooks, inventoryModule } from './inventory/index.js';
 import { invoicingModule } from './invoicing/index.js';
@@ -109,6 +110,8 @@ export const MODULES: readonly ModuleDefinition[] = [
   inventoryModule,
   spaModule,
   activitiesModule,
+  hrModule,
+  tasksModule,
 ];
 
 // Stock lot: plugs the restaurant (recipes, availability) and maintenance (parts) hooks.
