@@ -10,7 +10,7 @@
  * `skipDuplicates` for the hours and the appointments (immutable once finished).
  */
 import type { AdminClient } from '../src/index.js';
-import { SEED_CURRENCY, SEED_REFERENCE_DATE, seedId, silentLog, type Logger } from './common.js';
+import { SEED_CURRENCY, seedId, seedToday, silentLog, type Logger } from './common.js';
 import { demoIds } from './demo-common.js';
 import { JESS_SLUG } from './demo-jess.js';
 import { KPALIME_SLUG } from './demo-kpalime.js';
@@ -156,10 +156,9 @@ async function features(admin: AdminClient, tenantId: string): Promise<Set<strin
 }
 
 const DAY = 86_400_000;
-const ref = SEED_REFERENCE_DATE.getTime();
-/** Instant `days` after the reference date at `hh:mm` UTC (Africa/Lome is UTC+0). */
+/** Instant `days` after today (seed execution day) at `hh:mm` UTC (Africa/Lome is UTC+0). */
 const at = (days: number, hh: number, mm = 0) =>
-  new Date(ref + days * DAY + (hh * 60 + mm) * 60_000);
+  new Date(seedToday().getTime() + days * DAY + (hh * 60 + mm) * 60_000);
 
 async function seedSpaTenant(admin: AdminClient, slug: string) {
   const tenantId = demoIds.tenant(slug);
@@ -256,7 +255,7 @@ async function seedSpaTenant(admin: AdminClient, slug: string) {
     });
   }
 
-  // A few appointments around the reference date (Thursday 2026-11-12).
+  // A few appointments relative to today: one done yesterday, two today, one tomorrow.
   const room1 =
     slug === LOME_SLUG ? seedId(`treatment-room:${slug}:baobab`) : ids.room(slug, 'baobab');
   const room2 =
@@ -264,9 +263,9 @@ async function seedSpaTenant(admin: AdminClient, slug: string) {
   const service = (k: (typeof SERVICES)[number]['key']) => SERVICES.find((s) => s.key === k)!;
   const plan = [
     { n: 1, svc: 'karite', t: 't1', room: room1, start: at(-1, 10), status: 'COMPLETED', guest: 1 },
-    { n: 2, svc: 'hammam', t: 't2', room: room2, start: at(1, 10), status: 'CONFIRMED', guest: 2 },
-    { n: 3, svc: 'visage', t: 't1', room: room1, start: at(1, 14), status: 'BOOKED', guest: 3 },
-    { n: 4, svc: 'karite', t: 't3', room: room1, start: at(2, 11), status: 'BOOKED', guest: 4 },
+    { n: 2, svc: 'hammam', t: 't2', room: room2, start: at(0, 11), status: 'CONFIRMED', guest: 2 },
+    { n: 3, svc: 'visage', t: 't1', room: room1, start: at(0, 15), status: 'BOOKED', guest: 3 },
+    { n: 4, svc: 'karite', t: 't3', room: room1, start: at(1, 11), status: 'BOOKED', guest: 4 },
   ] as const;
   await admin.appointment.createMany({
     data: plan.map((p) => {
@@ -291,13 +290,21 @@ async function seedSpaTenant(admin: AdminClient, slug: string) {
           ? {
               startedAt: p.start,
               completedAt: new Date(p.start.getTime() + s.durationMin * 60_000),
-              businessDate: new Date(ref - DAY),
+              businessDate: new Date(seedToday().getTime() - DAY),
             }
           : {}),
       };
     }),
     skipDuplicates: true,
   });
+  // Re-seeding on a later day moves the appointments still to come (a finished one is immutable).
+  for (const p of plan.filter((x) => x.status !== 'COMPLETED')) {
+    const s = service(p.svc);
+    await admin.appointment.updateMany({
+      where: { id: ids.appointment(slug, p.n), status: { in: ['BOOKED', 'CONFIRMED'] } },
+      data: { startAt: p.start, endAt: new Date(p.start.getTime() + s.durationMin * 60_000) },
+    });
+  }
 
   // Package « Escapade bien-être »: 2 nights (STD) + 1 shea-butter massage.
   const pkgId = ids.pkg(slug);
@@ -379,7 +386,7 @@ async function seedActivitiesTenant(admin: AdminClient, slug: string) {
       update: data,
     });
     for (const n of [1, 2, 3]) {
-      const startAt = at(n * 2 - 1, a.hour);
+      const startAt = at(n * 2 - 2, a.hour); // today, +2, +4 days
       const endAt = new Date(startAt.getTime() + a.durationMin * 60_000);
       const sid = ids.slot(slug, a.key, n);
       await admin.activitySlot.upsert({

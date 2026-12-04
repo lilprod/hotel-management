@@ -15,6 +15,17 @@ export const SEED_BASE_DOMAIN = 'hm.test';
 /** Fixed reference date so that seeded dates do not drift between runs. */
 export const SEED_REFERENCE_DATE = new Date('2026-11-12T00:00:00Z');
 
+/**
+ * « Today » of the demo (midnight UTC; Africa/Lome is UTC+0) — the date the seed is executed on,
+ * so that the live parts of the demo (appointments, bookings, today's tasks…) follow the calendar.
+ * `SEED_TODAY=YYYY-MM-DD` pins it (reproducible runs); otherwise it is the current day.
+ */
+export function seedToday(now: Date = new Date()): Date {
+  const pinned = process.env['SEED_TODAY'];
+  const day = pinned && /^\d{4}-\d{2}-\d{2}$/.test(pinned) ? pinned : now.toISOString().slice(0, 10);
+  return new Date(`${day}T00:00:00Z`);
+}
+
 export type Logger = (message: string) => void;
 export const silentLog: Logger = () => {
   /* no output */

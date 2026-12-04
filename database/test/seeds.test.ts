@@ -3,7 +3,7 @@ import { DEFAULT_PLAN_CODES } from '@hm/shared';
 import { createAdminClient, createAppClient, runWithTenant } from '../src/index.js';
 import type { AdminClient, AppClient } from '../src/index.js';
 import { runSeeds } from '../seeds/index.js';
-import { seedId, SEED_BASE_DOMAIN } from '../seeds/common.js';
+import { seedId, seedToday, SEED_BASE_DOMAIN } from '../seeds/common.js';
 import { LOME_SLUG } from '../seeds/demo-lome.js';
 import { KPALIME_SLUG } from '../seeds/demo-kpalime.js';
 import { JESS_SLUG } from '../seeds/demo-jess.js';
@@ -179,7 +179,7 @@ describe('seeds', () => {
   it('seeds the three demo tenants with their expected sizes', async () => {
     expect(first.tenants).toBe(3);
     expect(first.roles).toBe(30); // 10 system roles x 3 tenants
-    expect(first.users).toBe(3); // one owner per tenant
+    expect(first.users).toBe(6); // one owner + one housekeeping agent (demo-today) per tenant
     expect(first.rooms).toBe(110); // 60 (2 Février) + 20 (Kpalimé) + 30 (Jess)
     expect(first.guests).toBe(33); // 10 demo guests + 1 detectable duplicate per tenant
 
@@ -653,5 +653,42 @@ describe('seeds', () => {
       app.guest.findMany({ where: { id: kpalimeGuestId } }),
     );
     expect(leaked).toHaveLength(0);
+  });
+});
+
+describe('seeds relative to today (demo-today)', () => {
+  it('puts appointments, table bookings, activity bookings, housekeeping and minibar counts around the seed day', async () => {
+    const today = seedToday();
+    const lower = today.getTime() - 2 * 86_400_000;
+    const upper = today.getTime() + 6 * 86_400_000;
+    const within = (d: Date) => d.getTime() >= lower && d.getTime() <= upper;
+    const appts = await admin.appointment.findMany({ where: { tenantId: LOME_ID } });
+    expect(appts.length).toBe(4);
+    for (const a of appts) expect(within(a.startAt)).toBe(true);
+    expect(
+      appts.filter((a) => a.startAt.toISOString().slice(0, 10) === today.toISOString().slice(0, 10)),
+    ).toHaveLength(2);
+    const tables = await admin.tableReservation.findMany({ where: { tenantId: LOME_ID } });
+    expect(tables.length).toBeGreaterThanOrEqual(4);
+    for (const t of tables) expect(within(t.startAt)).toBe(true);
+    expect(tables.some((t) => t.startAt.getTime() < today.getTime() + 86_400_000)).toBe(true);
+    const bookings = await admin.activityBooking.findMany({
+      where: { tenantId: LOME_ID },
+      include: { slot: true },
+    });
+    expect(bookings.length).toBeGreaterThan(0);
+    for (const b of bookings) expect(within(b.slot.startAt)).toBe(true);
+    const tasks = await admin.hkTask.findMany({ where: { tenantId: LOME_ID } });
+    expect(tasks.length).toBeGreaterThan(0);
+    const prop = await admin.property.findUniqueOrThrow({
+      where: { id: seedId(`property:${LOME_SLUG}`) },
+    });
+    for (const t of tasks) {
+      expect(t.date.toISOString()).toBe(prop.businessDate.toISOString());
+      expect(t.assignedToId).not.toBeNull();
+    }
+    const counts = await admin.minibarCount.findMany({ where: { tenantId: LOME_ID } });
+    expect(counts.length).toBeGreaterThan(0);
+    for (const c of counts) expect(Math.abs(c.countedAt.getTime() - today.getTime())).toBeLessThan(86_400_000);
   });
 });

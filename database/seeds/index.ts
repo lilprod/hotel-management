@@ -17,6 +17,7 @@ import { seedDemoLoyalty } from './demo-loyalty.js';
 import { seedDemoStock } from './demo-stock.js';
 import { seedDemoSpa } from './demo-spa.js';
 import { seedDemoHr } from './demo-hr.js';
+import { seedDemoToday } from './demo-today.js';
 import { seedDemoReservations } from './demo-reservations.js';
 import { seedDemoKpalime } from './demo-kpalime.js';
 import { seedDemoLome } from './demo-lome.js';
@@ -43,6 +44,7 @@ export interface SeedSummary {
   stock: Awaited<ReturnType<typeof seedDemoStock>>;
   spa: Awaited<ReturnType<typeof seedDemoSpa>>;
   hr: Awaited<ReturnType<typeof seedDemoHr>>;
+  today: Awaited<ReturnType<typeof seedDemoToday>>;
 }
 
 export function seedOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): SeedOptions {
@@ -74,7 +76,8 @@ export async function runSeeds(
   const stock = await seedDemoStock(admin, { log });
   const spa = await seedDemoSpa(admin, { log });
   const hr = await seedDemoHr(admin, { log });
-  return { platform, togo, lome, kpalime, jess, reservations, crm, loyalty, stock, spa, hr };
+  const today = await seedDemoToday(admin, { log, demoPassword: options.demoPassword });
+  return { platform, togo, lome, kpalime, jess, reservations, crm, loyalty, stock, spa, hr, today };
 }
 
 // CLI entry point (pnpm db:seed).
