@@ -99,6 +99,14 @@ async function snapshot(db: AdminClient) {
     appointments: await db.appointment.count({ where: inTenants }),
     packages: await db.package.count({ where: inTenants }),
     packageComponents: await db.packageComponent.count({ where: inTenants }),
+    employees: await db.employee.count({ where: inTenants }),
+    shiftTemplates: await db.shiftTemplate.count({ where: inTenants }),
+    staffSchedules: await db.staffSchedule.count({ where: inTenants }),
+    timeEntries: await db.timeEntry.count({ where: inTenants }),
+    leaveTypes: await db.leaveType.count({ where: inTenants }),
+    leaves: await db.leave.count({ where: inTenants }),
+    leaveBalances: await db.leaveBalance.count({ where: inTenants }),
+    tasks: await db.task.count({ where: inTenants }),
     assets: await db.asset.count({ where: inTenants }),
     maintenanceRequests: await db.maintenanceRequest.count({ where: inTenants }),
     workOrders: await db.workOrder.count({ where: inTenants }),
@@ -512,6 +520,65 @@ describe('seeds', () => {
       expect(accounts.map((a) => a.tier?.code ?? null).sort()).toEqual(
         ['GOLD', 'PLATINUM', 'SILVER', null].sort(),
       );
+    }
+  });
+
+  it('seeds staff and HR only where the plan includes hr.shifts: employees, planning, clock entries, leaves, tasks', async () => {
+    // PREMIUM (Lomé) and MEDIUM (Jess), not STANDARD (Kpalimé)
+    expect(await admin.shiftTemplate.count({ where: { tenantId: KPALIME_ID } })).toBe(0);
+    expect(await admin.staffSchedule.count({ where: { tenantId: KPALIME_ID } })).toBe(0);
+    expect(await admin.leave.count({ where: { tenantId: KPALIME_ID } })).toBe(0);
+    for (const tenantId of [LOME_ID, JESS_ID]) {
+      const employees = await admin.employee.findMany({
+        where: { tenantId },
+        include: { department: true, therapist: true },
+      });
+      const codes = new Set(employees.map((e) => e.department?.code));
+      for (const code of ['HEB', 'HK', 'RES', 'MAINT', 'SPA']) expect(codes.has(code)).toBe(true);
+      // Staff numbers are unique and the spa therapists became HR employees.
+      const matricules = employees.map((e) => e.matricule).filter(Boolean);
+      expect(new Set(matricules).size).toBe(matricules.length);
+      expect(employees.filter((e) => e.therapist)).toHaveLength(3);
+      for (const e of employees.filter((x) => x.pinHash)) expect(e.pinHash).toMatch(/^\$argon2/);
+      // A published week and a draft week, no schedule outside the department of the employee.
+      const published = await admin.staffSchedule.count({
+        where: { tenantId, status: 'PUBLISHED' },
+      });
+      const drafts = await admin.staffSchedule.count({ where: { tenantId, status: 'DRAFT' } });
+      expect(published).toBeGreaterThan(40);
+      expect(drafts).toBeGreaterThan(10);
+      const schedules = await admin.staffSchedule.findMany({
+        where: { tenantId },
+        include: { employee: true },
+      });
+      for (const s of schedules) {
+        expect(s.endAt.getTime()).toBeGreaterThan(s.startAt.getTime());
+        expect(s.departmentId).toBe(s.employee.departmentId);
+      }
+      // Clock entries: closed, computed, linked to a published shift.
+      const entries = await admin.timeEntry.findMany({ where: { tenantId } });
+      expect(entries.length).toBeGreaterThan(20);
+      for (const e of entries) {
+        expect(e.clockOutAt).not.toBeNull();
+        expect(e.workedMinutes).toBeGreaterThan(0);
+        expect(e.scheduleId).not.toBeNull();
+      }
+      expect(entries.some((e) => e.lateMinutes > 0)).toBe(true);
+      expect(entries.some((e) => e.overtimeMinutes > 0)).toBe(true);
+      // Leaves: types configured, one pending request, approved ones carry a decision.
+      expect(await admin.leaveType.count({ where: { tenantId } })).toBe(5);
+      const leaves = await admin.leave.findMany({ where: { tenantId } });
+      expect(leaves.map((l) => l.status).sort()).toEqual(['APPROVED', 'APPROVED', 'REQUESTED']);
+      for (const l of leaves)
+        expect(l.toDate.getTime()).toBeGreaterThanOrEqual(l.fromDate.getTime());
+      // No approved leave overlaps a shift of the same employee.
+      for (const l of leaves.filter((x) => x.status === 'APPROVED')) {
+        const clash = await admin.staffSchedule.count({
+          where: { employeeId: l.employeeId, date: { gte: l.fromDate, lte: l.toDate } },
+        });
+        expect(clash).toBe(0);
+      }
+      expect(await admin.task.count({ where: { tenantId } })).toBeGreaterThanOrEqual(4);
     }
   });
 
