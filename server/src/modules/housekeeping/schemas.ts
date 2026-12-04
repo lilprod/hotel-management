@@ -116,7 +116,13 @@ export const generateResultSchema = z.object({
 export const assignBody = z.object({ assignedToId: uuid.nullable() });
 
 export const agentsQuery = z.object({ propertyId: uuid });
-export const agentSchema = z.object({ id: z.string().uuid(), name: z.string() });
+export const agentSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  onLeave: z.boolean().optional(),
+  scheduled: z.boolean().optional(),
+  shift: z.object({ start: z.string(), end: z.string() }).nullable().optional(),
+});
 
 export const historyQuery = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(100),

@@ -14,7 +14,11 @@
 import type { TransactionClient } from '@hm/database';
 import { addDaysTo, localDayOf, localMinutesOf, localToInstant, weekdayOf } from '../spa/time.js';
 
-type Db = Pick<TransactionClient, 'staffSchedule' | 'leave'>;
+type Models = 'employee' | 'staffSchedule' | 'leave';
+/** The request client or an open transaction: both expose the same delegates. */
+
+type AnyDb = object; // typed structurally to avoid deep generic comparisons of Prisma clients
+type Db = Pick<TransactionClient, Models>;
 
 export interface HrInterval {
   start: number;
@@ -34,11 +38,12 @@ const DAY = 86_400_000;
 
 /** Availabilities of employees over `[window.start, window.end)` in the property time zone. */
 export async function hrAvailability(
-  db: Db,
+  anyDb: AnyDb,
   employeeIds: readonly string[],
   window: HrInterval,
   tz: string,
 ): Promise<Map<string, HrAvailability>> {
+  const db = anyDb as unknown as Db;
   const out = new Map<string, HrAvailability>();
   for (const id of employeeIds) out.set(id, { hours: [], leaves: [], days: [] });
   if (!employeeIds.length) return out;
@@ -108,14 +113,15 @@ const hhmm = (m: number) =>
  * absent from the result (neutral: nothing is known about them).
  */
 export async function dayStatusByUser(
-  db: Pick<TransactionClient, 'employee' | 'staffSchedule' | 'leave'>,
+  db: AnyDb,
   userIds: readonly string[],
   date: string,
   tz: string,
 ): Promise<Map<string, DayStatus>> {
+  const dbx = db as unknown as Db;
   const out = new Map<string, DayStatus>();
   if (!userIds.length) return out;
-  const emps = await db.employee.findMany({
+  const emps = await dbx.employee.findMany({
     where: { userId: { in: [...userIds] }, deletedAt: null },
     select: { id: true, userId: true },
   });

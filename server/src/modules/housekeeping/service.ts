@@ -10,6 +10,7 @@ import {
   requirePermission,
   settingOf,
   staffWith,
+  withPresence,
   type PropertyDay,
 } from './common.js';
 import { publishPlanChanged, publishRoomStatusChanged } from './events.js';
@@ -545,6 +546,24 @@ export async function generatePlan(ctx: RCtx, input: GenerateInput) {
   const eligibleIds = new Set(eligible.map((a) => a.id));
   const agentIds = [...new Set(input.agentIds)];
   const bad = agentIds.filter((id) => !eligibleIds.has(id));
+  const presence = await withPresence(
+    ctx,
+    eligible.filter((a) => agentIds.includes(a.id)),
+    date,
+    prop.timezone,
+  );
+  const absent = presence.filter((a) => a.onLeave).map((a) => a.id);
+  if (absent.length)
+    throw new AppError('VALIDATION_ERROR', undefined, {
+      errors: [
+        {
+          path: 'agentIds',
+          message: 'An agent on approved leave cannot be assigned',
+          code: 'AGENT_ON_LEAVE',
+        },
+      ],
+      meta: { agents: absent },
+    });
   if (bad.length)
     throw new AppError('VALIDATION_ERROR', undefined, {
       errors: [
@@ -704,7 +723,8 @@ export async function assignTask(ctx: RCtx, taskId: string, assignedToId: string
 
 export async function listAgents(ctx: RCtx, propertyId: string) {
   const prop = await loadPropertyDay(ctx, propertyId);
-  return { items: await staffWith(ctx, prop.id, 'housekeeping.update') };
+  const staff = await staffWith(ctx, prop.id, 'housekeeping.update');
+  return { items: await withPresence(ctx, staff, prop.today, prop.timezone) };
 }
 
 /** Mobile view of the agent: their rooms of the day, in order, with the next transitions. */

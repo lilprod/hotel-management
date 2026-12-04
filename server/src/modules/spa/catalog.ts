@@ -183,6 +183,7 @@ export const toTherapist = (t: TherapistRow) => ({
   gender: t.gender,
   skills: t.skills,
   color: t.color,
+  hoursSource: t.hoursSource,
   isActive: t.isActive,
   hours: t.hours.map((h) => ({
     weekday: h.weekday,
@@ -245,6 +246,7 @@ export async function createTherapist(ctx: Ctx, input: Body<typeof therapistBody
         skills: input.skills,
         color: input.color ?? null,
         isActive: input.isActive,
+        ...(input.hoursSource ? { hoursSource: input.hoursSource } : {}),
       },
       include: therapistInclude,
     });
@@ -280,6 +282,7 @@ export async function updateTherapist(ctx: Ctx, id: string, input: Body<typeof t
         ...(input.skills !== undefined ? { skills: input.skills } : {}),
         ...(input.color !== undefined ? { color: input.color } : {}),
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        ...(input.hoursSource !== undefined ? { hoursSource: input.hoursSource } : {}),
       },
       include: therapistInclude,
     });

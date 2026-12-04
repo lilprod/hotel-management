@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import { PermissionService } from '../../core/permissions.js';
 import { forbidden } from '../../lib/errors.js';
 import { formatDay, parseDay } from '../availability/dates.js';
-import { staffWith, loadPropertyDay, settingOf } from '../housekeeping/common.js';
+import { staffWith, loadPropertyDay, settingOf, withPresence } from '../housekeeping/common.js';
 import { conflict, invalid, must, pageArgs, toPage } from '../property/common.js';
 import type { RCtx } from '../reservations/context.js';
 import { now } from '../reservations/context.js';
@@ -701,8 +701,9 @@ export async function cancelWorkOrder(ctx: RCtx, id: string) {
 
 /** Technicians of the property (assignment pick list). */
 export async function listTechnicians(ctx: RCtx, propertyId: string) {
-  await loadPropertyDay(ctx, propertyId);
-  return { items: await staffWith(ctx, propertyId, 'maintenance.update') };
+  const prop = await loadPropertyDay(ctx, propertyId);
+  const staff = await staffWith(ctx, propertyId, 'maintenance.update');
+  return { items: await withPresence(ctx, staff, prop.today, prop.timezone) };
 }
 
 // ───────────────────────────── history ─────────────────────────────

@@ -66,6 +66,8 @@ export const therapistBody = z.object({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .nullish(),
   isActive: z.boolean().default(true),
+  /** L10: `HR` derives the hours from the published shifts of the employee (leaves apply in both modes). */
+  hoursSource: z.enum(['MANUAL', 'HR']).optional(),
 });
 export const therapistUpdate = therapistBody
   .omit({ propertyId: true, employeeId: true })

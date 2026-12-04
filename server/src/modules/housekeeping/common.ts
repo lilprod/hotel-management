@@ -2,6 +2,7 @@ import { hasPermission } from '@hm/shared';
 import { PermissionService } from '../../core/permissions.js';
 import { forbidden } from '../../lib/errors.js';
 import { assertPropertyAccess, formatDay, must } from '../property/common.js';
+import { dayStatusByUser } from '../hr/spa-link.js';
 import type { RCtx } from '../reservations/context.js';
 
 export interface PropertyDay {
@@ -31,6 +32,30 @@ export const settingOf = <T>(ctx: RCtx, def: { key: string; default: T }, proper
 export interface StaffMember {
   id: string;
   name: string;
+  /** L10: present when the account is linked to an employee file. */
+  onLeave?: boolean;
+  /** A published shift covers the day. */
+  scheduled?: boolean;
+  shift?: { start: string; end: string } | null;
+}
+
+/** Marks who is on leave / on a shift on `date` (staff module); unlinked accounts stay neutral. */
+export async function withPresence(
+  ctx: RCtx,
+  members: StaffMember[],
+  date: string,
+  timezone: string,
+): Promise<StaffMember[]> {
+  const status = await dayStatusByUser(
+    ctx.db,
+    members.map((m) => m.id),
+    date,
+    timezone,
+  );
+  return members.map((m) => {
+    const s = status.get(m.id);
+    return s ? { ...m, onLeave: s.onLeave, scheduled: s.scheduled, shift: s.shift } : m;
+  });
 }
 
 /** Active staff reaching `propertyId` and holding `permission` (role permissions, wildcards). */

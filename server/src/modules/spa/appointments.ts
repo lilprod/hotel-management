@@ -12,6 +12,7 @@ import {
   parseDay,
 } from '../property/common.js';
 import { activeStay } from '../restaurant/orders.js';
+import { hrAvailability } from '../hr/spa-link.js';
 import { now, settingAt } from './clock.js';
 import {
   allows,
@@ -174,7 +175,7 @@ export async function loadResources(
   const d = db as Tx;
   const from = new Date(window.start);
   const to = new Date(window.end);
-  const [therapists, rooms, appts, unav] = await Promise.all([
+  const [therapists, rooms, appts, unav, prop] = await Promise.all([
     d.therapist.findMany({
       where: { isActive: true, OR: [{ propertyId }, { propertyId: null }] },
       include: therapistInclude,
@@ -197,7 +198,15 @@ export async function loadResources(
     d.spaUnavailability.findMany({
       where: { propertyId, startAt: { lt: to }, endAt: { gt: from } },
     }),
+    d.property.findFirst({ where: { id: propertyId }, select: { timezone: true } }),
   ]);
+  // L10: approved leaves block every linked therapist; HR-mode therapists work their published shifts.
+  const hr = await hrAvailability(
+    d,
+    therapists.map((t) => t.employeeId),
+    window,
+    prop?.timezone ?? 'UTC',
+  );
   const range = (a: { blockStartAt: Date | null; blockEndAt: Date | null }): Interval => ({
     start: a.blockStartAt!.getTime(),
     end: a.blockEndAt!.getTime(),
@@ -211,10 +220,14 @@ export async function loadResources(
     name: therapistName(t),
     gender: t.gender,
     skills: t.skills,
-    hours: t.hours.map((h) => ({ weekday: h.weekday, startMin: h.startMin, endMin: h.endMin })),
+    hours:
+      t.hoursSource === 'HR'
+        ? (hr.get(t.employeeId)?.hours ?? [])
+        : t.hours.map((h) => ({ weekday: h.weekday, startMin: h.startMin, endMin: h.endMin })),
     busy: [
       ...appts.filter((a) => a.therapistId === t.id).map(range),
       ...unav.filter((u) => u.therapistId === t.id).map(span),
+      ...(hr.get(t.employeeId)?.leaves ?? []),
     ],
   }));
   const engineRooms: EngineRoom[] = rooms.map((r) => ({
@@ -809,6 +822,24 @@ export async function planning(ctx: Ctx, q: Body<typeof planningQuery>) {
     }),
   ]);
   const weekday = new Date(`${q.date}T00:00:00Z`).getUTCDay();
+  // L10: shifts and leaves of the therapists linked to HR.
+  const hr = await hrAvailability(
+    ctx.db,
+    therapists.map((t) => t.employeeId),
+    { start: range.start.getTime(), end: range.end.getTime() },
+    p.timezone,
+  );
+  const leaveSpans = therapists.flatMap((t) =>
+    (hr.get(t.employeeId)?.leaves ?? []).map((l, i) => ({
+      id: `leave:${t.id}:${i}`,
+      kind: 'ABSENCE',
+      therapistId: t.id,
+      treatmentRoomId: null,
+      localStart: localStamp(Math.max(l.start, range.start.getTime()), p.timezone),
+      localEnd: localStamp(Math.min(l.end, range.end.getTime() - 60_000), p.timezone),
+      reason: 'LEAVE',
+    })),
+  );
   return {
     date: q.date,
     timezone: p.timezone,
@@ -819,7 +850,11 @@ export async function planning(ctx: Ctx, q: Body<typeof planningQuery>) {
       gender: t.gender,
       skills: t.skills,
       color: t.color,
-      hours: t.hours
+      hoursSource: t.hoursSource,
+      hours: (t.hoursSource === 'HR'
+        ? (hr.get(t.employeeId)?.hours ?? [])
+        : t.hours
+      )
         .filter((h) => h.weekday === weekday)
         .map((h) => ({ startMin: h.startMin, endMin: h.endMin })),
     })),
@@ -836,7 +871,7 @@ export async function planning(ctx: Ctx, q: Body<typeof planningQuery>) {
         p.timezone,
       ),
       reason: u.reason,
-    })),
+    })).concat(leaveSpans.map((l) => ({ ...l, reason: l.reason as string | null }))),
     nextDay: addDaysTo(q.date, 1),
   };
 }
