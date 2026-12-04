@@ -11,6 +11,7 @@ import {
   settingAt,
 } from '../reservations/service.js';
 import { reservationSettings } from '../reservations/settings.js';
+import { loadStayTaxes, stayAmounts } from '../availability/pricing.js';
 import { setting } from './context.js';
 import { publishGuestRequestStatus } from './events.js';
 import { toDeposit } from './booking.js';
@@ -41,14 +42,13 @@ export async function listBookings(ctx: RCtx, q: { status?: string | undefined; 
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: q.limit,
   });
+  const taxesOf = new Map<string, Awaited<ReturnType<typeof loadStayTaxes>>>();
+  for (const id of new Set(rows.map((r) => r.propertyId)))
+    taxesOf.set(id, await loadStayTaxes(ctx.db as never, id));
   return {
     items: rows.map((r) => {
       const live = r.reservationRooms.filter((x) => x.status !== 'CANCELLED');
-      const total = live.reduce(
-        (a, rr) =>
-          a + (rr.dailyPrices as { total?: number }[]).reduce((t, n) => t + Number(n.total ?? 0), 0),
-        0,
-      );
+      const total = stayAmounts(taxesOf.get(r.propertyId) ?? [], live).total;
       return {
         id: r.id,
         number: r.number,

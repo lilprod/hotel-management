@@ -241,7 +241,12 @@ export const reservationSchema = z.object({
     })
     .nullable(),
   currency: z.string(),
+  /** Room + extras as priced. */
   roomTotal: z.number().int(),
+  /** Every tax of the stay (inclusive ones are part of `roomTotal`). */
+  taxTotal: z.number().int(),
+  /** What the guest pays (taxes included): the base of deposits. */
+  total: z.number().int(),
   penalty: penaltySchema.nullable(),
   customFields: z.record(z.string(), z.unknown()),
   rooms: z.array(reservationRoomSchema),

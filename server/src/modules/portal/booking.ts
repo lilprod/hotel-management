@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
 import { notificationDeps } from '../notifications/deps.js';
 import { accountKey, ipKey, rateLimit, sha256 } from '../auth/tokens.js';
+import { loadStayTaxes, stayAmounts } from '../availability/pricing.js';
 import { searchAvailability } from '../availability/service.js';
 import { localDay, nightsOf } from '../availability/dates.js';
 import { conflict, invalid, num } from '../property/common.js';
@@ -15,7 +16,7 @@ import { optionalSession, portalCtx, setting, tenantIdOf, type PortalSession } f
 import { PORTAL_EVENTS, publishToReception } from './events.js';
 import type { bookingBody, declareDepositBody, requestBody } from './schemas.js';
 import { portalSettings } from './settings.js';
-import { storefrontProperty } from './site.js';
+import { percentOf, storefrontProperty } from './site.js';
 
 type Booking = z.infer<typeof bookingBody>;
 type DepositIn = z.infer<typeof declareDepositBody>;
@@ -28,10 +29,7 @@ export const portalUrlOf = (req: Request) => `https://${req.tenant?.hostname ?? 
 
 const attachmentKey = (tid: string, fileId: string) => `hm:portal-attach:${tid}:${fileId}`;
 
-/** Integer share of `total` (percent is an integer): no float, rounded down. */
-export function percentOf(total: number, percent: number): number {
-  return Number((BigInt(total) * BigInt(percent)) / 100n);
-}
+export { percentOf };
 
 async function antiAbuse(
   req: Request,
@@ -71,12 +69,14 @@ export async function depositAmount(
   propertyId: string,
   total: number,
   input: Pick<DepositIn, 'amount'>,
+  alreadyPaid = 0,
 ): Promise<{ amount: number; required: number }> {
   const percent = await setting(ctx, portalSettings.depositPercent, propertyId);
-  const required = percentOf(total, percent);
+  // What is still due to reach the hotel's percentage (a complementary deposit on a CONFIRMED stay).
+  const required = Math.max(0, percentOf(total, percent) - alreadyPaid);
   const amount = input.amount ?? required;
   if (amount <= 0) throw invalid('deposit.amount', 'A deposit amount is required', 'AMOUNT_REQUIRED');
-  if (amount > total) throw invalid('deposit.amount', 'The deposit exceeds the stay total');
+  if (amount > total - alreadyPaid) throw invalid('deposit.amount', 'The deposit exceeds the stay total');
   if (amount < required)
     throw invalid('deposit.amount', `The deposit must be at least ${required}`, 'AMOUNT_TOO_LOW');
   return { amount, required };
@@ -281,13 +281,10 @@ export async function createBooking(req: Request, body: Booking) {
         if (body.payment.mode !== 'DEPOSIT') return;
         const rows = await tx.reservationRoom.findMany({
           where: { reservationId },
-          select: { dailyPrices: true, currency: true },
+          select: { dailyPrices: true, currency: true, adults: true, children: true },
         });
-        const total = rows.reduce(
-          (s, r) =>
-            s + (r.dailyPrices as { total?: number }[]).reduce((a, n) => a + Number(n.total ?? 0), 0),
-          0,
-        );
+        // Base of the deposit = the total shown to the guest (taxes included), same calculator.
+        const { total } = stayAmounts(await loadStayTaxes(tx, prop.id), rows);
         const { amount } = await depositAmount(ctx, prop.id, total, body.payment.deposit);
         const row = await tx.reservation.findFirstOrThrow({
           where: { id: reservationId },
@@ -307,7 +304,19 @@ export async function createBooking(req: Request, body: Booking) {
     },
   );
   const r = created.reservation;
-  const total = created.quotes.reduce((s, q) => s + q.total, 0);
+  const quoted = created.quotes.reduce((s, q) => s + q.total, 0);
+  const amounts = stayAmounts(
+    await loadStayTaxes(services.db as never, prop.id),
+    created.reservation.rooms.map((x) => ({
+      dailyPrices: x.dailyPrices,
+      adults: x.adults,
+      children: x.children,
+    })),
+  );
+  // One calculator: the total recomputed from the stored nights is the quoted one.
+  if (amounts.total !== quoted)
+    services.logger.warn('portal booking total differs from its quote', { quoted, stored: amounts.total });
+  const total = amounts.total;
   await services.db.$transaction(async (tx) => {
     await publishToReception(tx, PORTAL_EVENTS.bookingCreated, {
       propertyId: r.propertyId,
@@ -328,6 +337,9 @@ export async function createBooking(req: Request, body: Booking) {
       arrival: r.arrival,
       departure: r.departure,
       total,
+      subtotal: amounts.net,
+      taxTotal: amounts.taxTotal,
+      taxes: amounts.taxes,
       currency: r.currency,
       expiresAt: expires.toISOString(),
     },
@@ -395,7 +407,7 @@ export async function declareDeposit(s: PortalSession, reservationId: string, in
       bookerGuestId: s.guestId,
       status: { in: ['PENDING', 'CONFIRMED'] },
     },
-    include: { reservationRooms: { select: { dailyPrices: true, currency: true, status: true } } },
+    include: { reservationRooms: { select: { dailyPrices: true, currency: true, status: true, adults: true, children: true } } },
   });
   if (!r) throw new AppError('NOT_FOUND', undefined, { detail: 'Reservation not found' });
   await assertDepositMethod(ctx, r.propertyId, input.method);
@@ -408,12 +420,20 @@ export async function declareDeposit(s: PortalSession, reservationId: string, in
       declarationId: open.id,
     });
   const live = r.reservationRooms.filter((x) => x.status !== 'CANCELLED' && x.status !== 'NO_SHOW');
-  const total = live.reduce(
-    (a, rr) =>
-      a + (rr.dailyPrices as { total?: number }[]).reduce((t, n) => t + Number(n.total ?? 0), 0),
-    0,
-  );
-  const { amount } = await depositAmount(ctx, r.propertyId, total, input);
+  const { total } = stayAmounts(await loadStayTaxes(ctx.db as never, r.propertyId), live);
+  const approved = await ctx.db.depositDeclaration.aggregate({
+    where: { reservationId: r.id, status: 'APPROVED' },
+    _sum: { amount: true },
+  });
+  const paid = Number(approved._sum.amount ?? 0);
+  if (r.status === 'CONFIRMED') {
+    const percent = await setting(ctx, portalSettings.depositPercent, r.propertyId);
+    if (percentOf(total, percent) - paid <= 0)
+      throw conflict('The deposit of this reservation is already complete', {
+        reason: 'DEPOSIT_COMPLETE',
+      });
+  }
+  const { amount } = await depositAmount(ctx, r.propertyId, total, input, paid);
   const attachment = await assertAttachment(ctx, input.attachmentFileId);
   const hold = await setting(ctx, portalSettings.holdHours, r.propertyId);
   const d = await ctx.db.$transaction(async (tx) => {

@@ -6,6 +6,11 @@ import { notificationDeps } from '../notifications/deps.js';
 import { assertFeature, hasFeature, portalCtx, setting, tenantIdOf } from './context.js';
 import { portalSettings } from './settings.js';
 
+/** Integer share of `total` (percent is an integer): no float, rounded down. */
+export function percentOf(total: number, percent: number): number {
+  return Number((BigInt(total) * BigInt(percent)) / 100n);
+}
+
 export type Locale = 'fr' | 'en';
 export const localeOf = (v: unknown): Locale => (v === 'en' ? 'en' : 'fr');
 
@@ -230,6 +235,8 @@ export async function siteAvailability(
   await assertFeature(req.services, tenantIdOf(req), 'portal.booking');
   const prop = await storefrontProperty(req, q.propertyId);
   const ctx = portalCtx(req);
+  const options = await bookingOptions(req, q.locale, prop.id);
+  const depositPercent = options.deposit.percent;
   const res = await searchAvailability(ctx, {
     propertyId: prop.id,
     arrival: q.arrival,
@@ -247,13 +254,32 @@ export async function siteAvailability(
     if (!t || !rt.sellable) return [];
     const plans = rt.ratePlans
       .filter((p) => p.isPublic && p.available && p.quote)
-      .map((p) => ({
-        ratePlanId: p.ratePlanId,
-        name: p.name,
-        mealPlan: p.mealPlan,
-        total: Number((p.quote as { total: number }).total),
-        currency: String((p.quote as { currency: string }).currency),
-      }))
+      .map((p) => {
+        const quote = p.quote as unknown as {
+          total: number;
+          currency: string;
+          netSubtotal: number;
+          taxes: { code: string; name: string; inclusive: boolean; amount: number }[];
+        };
+        const total = Number(quote.total);
+        return {
+          ratePlanId: p.ratePlanId,
+          name: p.name,
+          mealPlan: p.mealPlan,
+          /** TTC: what the guest pays, the base of the deposit and of the stored reservation. */
+          total,
+          subtotal: Number(quote.netSubtotal),
+          taxTotal: quote.taxes.reduce((a, x) => a + x.amount, 0),
+          taxes: quote.taxes.map((x) => ({
+            code: x.code,
+            name: x.name,
+            inclusive: x.inclusive,
+            amount: x.amount,
+          })),
+          depositAmount: percentOf(total, depositPercent),
+          currency: String(quote.currency),
+        };
+      })
       .sort((a, b) => a.total - b.total);
     if (!plans.length) return [];
     return [
@@ -276,7 +302,7 @@ export async function siteAvailability(
     arrival: q.arrival,
     departure: q.departure,
     nights: res.nights,
-    options: await bookingOptions(req, q.locale, prop.id),
+    options,
     items,
   };
 }

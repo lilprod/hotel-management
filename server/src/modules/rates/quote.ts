@@ -202,6 +202,66 @@ export function pickRate(
   return best?.rate;
 }
 
+/**
+ * Taxes of a stay from its gross price (room + extras as priced): the single tax calculation used
+ * by the quote and by every later total (deposit base, portal, reservation DTO).
+ */
+export function computeStayTaxes(
+  taxes: readonly QuoteTax[],
+  gross: number,
+  personCount: number,
+  nightTotal: number,
+) {
+  const data = { taxes };
+  const persons = BigInt(personCount);
+  const nightCount = BigInt(nightTotal);
+
+  const taxLines: TaxLine[] = [];
+  const line = (t: QuoteTax, amount: number): void => {
+    taxLines.push({
+      taxId: t.id,
+      code: t.code,
+      name: t.name,
+      type: t.type,
+      inclusive: t.inclusive,
+      amount,
+    });
+  };
+
+  // 1. Fixed taxes (amounts are exact, whatever the inclusive flag).
+  for (const t of data.taxes.filter((x) => x.type !== 'PERCENT')) {
+    if (!/^\d+(\.0+)?$/.test(t.value))
+      throw new QuoteError('INVALID_DATA', `Fixed tax ${t.code} must be an integer amount`);
+    const unit = BigInt(t.value.split('.')[0]!);
+    line(
+      t,
+      Number(unit * (t.type === 'FIXED_PER_PERSON_NIGHT' ? persons * nightCount : nightCount)),
+    );
+  }
+  const fixedIncl = taxLines.filter((l) => l.inclusive).reduce((s, l) => s + l.amount, 0);
+
+  // 2. Inclusive percentages are extracted from the gross price (net = gross / (1 + Σ rates)).
+  const inclPct = data.taxes.filter((x) => x.type === 'PERCENT' && x.inclusive);
+  const inclRates = inclPct.map((t) => parseRate(t.value));
+  const inclSum = inclRates.reduce((s, r) => s + r, 0n);
+  const pctBase = BigInt(gross - fixedIncl);
+  let inclusivePctTotal = 0;
+  inclPct.forEach((t, i) => {
+    const amount = mulDivRound(pctBase, inclRates[i]!, 100n * SCALE + inclSum);
+    inclusivePctTotal += amount;
+    line(t, amount);
+  });
+  const net = gross - fixedIncl - inclusivePctTotal;
+
+  // 3. Exclusive percentages apply on the net base and are added to the price.
+  for (const t of data.taxes.filter((x) => x.type === 'PERCENT' && !x.inclusive))
+    line(t, mulDivRound(BigInt(net), parseRate(t.value), 100n * SCALE));
+
+  const inclusiveTaxTotal = taxLines.filter((l) => l.inclusive).reduce((s, l) => s + l.amount, 0);
+  const exclusiveTaxTotal = taxLines.filter((l) => !l.inclusive).reduce((s, l) => s + l.amount, 0);
+  return { taxLines, net, inclusiveTaxTotal, exclusiveTaxTotal, total: gross + exclusiveTaxTotal };
+}
+
 export function priceStay(data: QuoteData, input: QuoteInput): Quote {
   const { adults, children } = input;
   assertInt(adults, 'adults');
@@ -269,52 +329,12 @@ export function priceStay(data: QuoteData, input: QuoteInput): Quote {
   const roomTotal = nightly.reduce((s, n) => s + n.base, 0);
   const extrasTotal = nightly.reduce((s, n) => s + n.extraAdultAmount + n.extraChildAmount, 0);
   const gross = roomTotal + extrasTotal;
-  const persons = BigInt(adults + children);
-  const nightCount = BigInt(nights.length);
-
-  const taxLines: TaxLine[] = [];
-  const line = (t: QuoteTax, amount: number): void => {
-    taxLines.push({
-      taxId: t.id,
-      code: t.code,
-      name: t.name,
-      type: t.type,
-      inclusive: t.inclusive,
-      amount,
-    });
-  };
-
-  // 1. Fixed taxes (amounts are exact, whatever the inclusive flag).
-  for (const t of data.taxes.filter((x) => x.type !== 'PERCENT')) {
-    if (!/^\d+(\.0+)?$/.test(t.value))
-      throw new QuoteError('INVALID_DATA', `Fixed tax ${t.code} must be an integer amount`);
-    const unit = BigInt(t.value.split('.')[0]!);
-    line(
-      t,
-      Number(unit * (t.type === 'FIXED_PER_PERSON_NIGHT' ? persons * nightCount : nightCount)),
-    );
-  }
-  const fixedIncl = taxLines.filter((l) => l.inclusive).reduce((s, l) => s + l.amount, 0);
-
-  // 2. Inclusive percentages are extracted from the gross price (net = gross / (1 + Σ rates)).
-  const inclPct = data.taxes.filter((x) => x.type === 'PERCENT' && x.inclusive);
-  const inclRates = inclPct.map((t) => parseRate(t.value));
-  const inclSum = inclRates.reduce((s, r) => s + r, 0n);
-  const pctBase = BigInt(gross - fixedIncl);
-  let inclusivePctTotal = 0;
-  inclPct.forEach((t, i) => {
-    const amount = mulDivRound(pctBase, inclRates[i]!, 100n * SCALE + inclSum);
-    inclusivePctTotal += amount;
-    line(t, amount);
-  });
-  const net = gross - fixedIncl - inclusivePctTotal;
-
-  // 3. Exclusive percentages apply on the net base and are added to the price.
-  for (const t of data.taxes.filter((x) => x.type === 'PERCENT' && !x.inclusive))
-    line(t, mulDivRound(BigInt(net), parseRate(t.value), 100n * SCALE));
-
-  const inclusiveTaxTotal = taxLines.filter((l) => l.inclusive).reduce((s, l) => s + l.amount, 0);
-  const exclusiveTaxTotal = taxLines.filter((l) => !l.inclusive).reduce((s, l) => s + l.amount, 0);
+  const { taxLines, net, inclusiveTaxTotal, exclusiveTaxTotal } = computeStayTaxes(
+    data.taxes,
+    gross,
+    adults + children,
+    nights.length,
+  );
   return {
     currency: data.currency,
     nights: nights.length,

@@ -594,7 +594,7 @@ export async function sendConfirmation(ctx: RCtx, dto: ReservationDto, prop: Pro
           nights: nightsOf(dto.arrival, dto.departure).length,
           guests: dto.adults + dto.children,
           roomType: roomType?.name ?? '',
-          total: { amount: dto.roomTotal, currency: dto.currency },
+          total: { amount: dto.total, currency: dto.currency },
         },
       },
       idempotencyKey: `reservation:${dto.id}:confirmation`,

@@ -1,7 +1,13 @@
 import type { Prisma, TransactionClient } from '@hm/database';
 import { ALLERGY_PREFERENCE_KEY, allergyList } from '@hm/shared';
 import { formatDay, must, parseDay } from '../property/common.js';
-import { parseNightPrices, sumNights } from '../availability/pricing.js';
+import {
+  loadStayTaxes,
+  parseNightPrices,
+  stayAmounts,
+  sumNights,
+  type PricingData,
+} from '../availability/pricing.js';
 import type { PenaltyDto, ReservationDto } from './schemas.js';
 
 /** Penalty stored in the `penalty_*` columns of a reservation (null when none). */
@@ -82,16 +88,22 @@ export const reservationInclude = {
   },
 } satisfies Prisma.ReservationInclude;
 
-export type ReservationRow = Prisma.ReservationGetPayload<{ include: typeof reservationInclude }>;
+export type ReservationRow = Prisma.ReservationGetPayload<{ include: typeof reservationInclude }> & {
+  /** Tax rules of the property, loaded with the dossier to price its total (see `stayAmounts`). */
+  stayTaxes?: PricingData['taxes'];
+};
 export type ReservationRoomRow = ReservationRow['reservationRooms'][number];
 
 export type RepoDb = Pick<TransactionClient, 'reservation'>;
 
 export async function loadReservation(db: RepoDb, id: string): Promise<ReservationRow> {
-  return must(
+  const row = must(
     await db.reservation.findUnique({ where: { id }, include: reservationInclude }),
     'Reservation',
   );
+  const taxDb = db as unknown as Partial<Pick<TransactionClient, 'tax'>>;
+  if (!taxDb.tax) return row;
+  return { ...row, stayTaxes: await loadStayTaxes(taxDb as Pick<TransactionClient, 'tax'>, row.propertyId) };
 }
 
 export function toReservation(r: ReservationRow): ReservationDto {
@@ -115,6 +127,11 @@ export function toReservation(r: ReservationRow): ReservationDto {
     };
   });
   const active = rooms.filter((x) => x.status !== 'CANCELLED' && x.status !== 'NO_SHOW');
+  const counted = active.length ? active : rooms;
+  const amounts = stayAmounts(
+    r.stayTaxes ?? [],
+    counted.map((x) => ({ dailyPrices: x.dailyPrices, adults: x.adults, children: x.children })),
+  );
   return {
     id: r.id,
     propertyId: r.propertyId,
@@ -137,7 +154,9 @@ export function toReservation(r: ReservationRow): ReservationDto {
     isAllotment: !!r.allotmentOfGroup,
     booker: r.bookerGuest ? toBooker(r.bookerGuest) : null,
     currency: rooms[0]?.currency ?? 'XOF',
-    roomTotal: (active.length ? active : rooms).reduce((s, x) => s + x.total, 0),
+    roomTotal: counted.reduce((s, x) => s + x.total, 0),
+    taxTotal: amounts.taxTotal,
+    total: amounts.total,
     penalty: penaltyOf(r),
     customFields: (r.customFields ?? {}) as Record<string, unknown>,
     rooms,

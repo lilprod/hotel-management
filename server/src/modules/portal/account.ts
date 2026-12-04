@@ -1,7 +1,13 @@
 import type { Prisma } from '@hm/database';
 import { AppError } from '../../lib/errors.js';
 import { invoicePdf } from '../invoicing/service.js';
-import { loadPricing, quoteLine } from '../availability/pricing.js';
+import {
+  loadPricing,
+  loadStayTaxes,
+  quoteLine,
+  stayAmounts,
+  type PricingData,
+} from '../availability/pricing.js';
 import { QuoteError } from '../rates/quote.js';
 import { guestLoyalty } from '../loyalty/service.js';
 import { conflict, formatDay, invalid, num } from '../property/common.js';
@@ -13,6 +19,7 @@ import {
 } from '../reservations/service.js';
 import { assertFeature, notYours, setting, type PortalSession } from './context.js';
 import { toDeposit } from './booking.js';
+import { percentOf } from './site.js';
 import { pick, type Locale } from './site.js';
 import { portalSettings } from './settings.js';
 
@@ -36,14 +43,32 @@ const include = {
 
 type Row = Prisma.ReservationGetPayload<{ include: typeof include }>;
 
-function summary(r: Row, guestId: string, locale: Locale) {
+type Taxes = PricingData['taxes'];
+
+interface PropInfo {
+  taxes: Taxes;
+  depositPercent: number;
+}
+
+async function propInfo(s: PortalSession, propertyId: string): Promise<PropInfo> {
+  const [taxes, depositPercent] = await Promise.all([
+    loadStayTaxes(s.ctx.db as never, propertyId),
+    setting(s.ctx, portalSettings.depositPercent, propertyId),
+  ]);
+  return { taxes, depositPercent };
+}
+
+function summary(r: Row, guestId: string, locale: Locale, info: PropInfo) {
   const live = r.reservationRooms.filter((x) => x.status !== 'CANCELLED' && x.status !== 'NO_SHOW');
   const rooms = live.length ? live : r.reservationRooms;
-  const total = rooms.reduce(
-    (a, rr) =>
-      a + (rr.dailyPrices as { total?: number }[]).reduce((t, n) => t + Number(n.total ?? 0), 0),
-    0,
-  );
+  // Same calculator as the quote and the deposit base: total = what the guest was shown.
+  const amounts = stayAmounts(info.taxes, rooms);
+  const total = amounts.total;
+  const approved = r.depositDeclarations
+    .filter((d) => d.status === 'APPROVED')
+    .reduce((a, d) => a + Number(d.amount), 0);
+  /** Deposit still to be paid to reach the hotel's percentage of the total. */
+  const depositDue = Math.max(0, percentOf(total, info.depositPercent) - approved);
   const isBooker = r.bookerGuestId === guestId;
   const editable = isBooker && (MODIFIABLE as readonly string[]).includes(r.status);
   return {
@@ -58,6 +83,9 @@ function summary(r: Row, guestId: string, locale: Locale) {
     notes: r.notes,
     currency: rooms[0]?.currency ?? 'XOF',
     total,
+    subtotal: amounts.net,
+    taxTotal: amounts.taxTotal,
+    taxes: amounts.taxes,
     expiresAt: r.status === 'PENDING' ? (r.pendingExpiresAt?.toISOString() ?? null) : null,
     rooms: rooms.map((rr) => ({
       id: rr.id,
@@ -70,8 +98,12 @@ function summary(r: Row, guestId: string, locale: Locale) {
     isBooker,
     canModify: editable,
     canCancel: editable,
+    depositDue,
+    // A CONFIRMED stay only takes a complementary deposit while some part of it is still due.
     canDeclareDeposit:
-      editable && !r.depositDeclarations.some((d) => d.status === 'SUBMITTED'),
+      editable &&
+      !r.depositDeclarations.some((d) => d.status === 'SUBMITTED') &&
+      (r.status === 'PENDING' || depositDue > 0),
     cancelledAt: r.cancelledAt?.toISOString() ?? null,
     createdAt: r.createdAt.toISOString(),
   };
@@ -100,7 +132,14 @@ export async function listReservations(s: PortalSession, scope: 'upcoming' | 'pa
     orderBy: [{ arrival: scope === 'past' ? 'desc' : 'asc' }, { id: 'asc' }],
     take: 100,
   });
-  return { items: rows.map((r) => summary(r, s.guestId, s.locale as Locale)) };
+  const byProperty = new Map<string, PropInfo>();
+  for (const id of new Set(rows.map((r) => r.propertyId)))
+    byProperty.set(id, await propInfo(s, id));
+  return {
+    items: rows.map((r) =>
+      summary(r, s.guestId, s.locale as Locale, byProperty.get(r.propertyId)!),
+    ),
+  };
 }
 
 async function own(s: PortalSession, id: string, opts: { bookerOnly?: boolean } = {}) {
@@ -116,7 +155,8 @@ async function own(s: PortalSession, id: string, opts: { bookerOnly?: boolean } 
 }
 
 export async function getReservationOf(s: PortalSession, id: string) {
-  return summary(await own(s, id), s.guestId, s.locale as Locale);
+  const r = await own(s, id);
+  return summary(r, s.guestId, s.locale as Locale, await propInfo(s, r.propertyId));
 }
 
 // ───────────────────────────── modification ─────────────────────────────
@@ -153,7 +193,7 @@ export async function quoteChange(s: PortalSession, id: string, change: Change) 
     ratePlanIds: live.map((l) => l.ratePlanId),
   });
   let newTotal = 0;
-  let oldTotal = 0;
+  const oldTotal = stayAmounts(pricing.taxes, live).total;
   try {
     for (const l of live) {
       const q = quoteLine(pricing, {
@@ -165,7 +205,6 @@ export async function quoteChange(s: PortalSession, id: string, change: Change) 
         children: change.children ?? l.children,
       });
       newTotal += q.total;
-      oldTotal += (l.dailyPrices as { total?: number }[]).reduce((t, n) => t + Number(n.total ?? 0), 0);
     }
   } catch (e) {
     if (e instanceof QuoteError)
@@ -205,7 +244,7 @@ export async function modifyReservation(s: PortalSession, id: string, change: Ch
     action: 'portal.reservation.modify',
     entity: 'reservation',
     entityId: r.id,
-    after: { ...change, total: dto.roomTotal },
+    after: { ...change, total: dto.total },
   });
   return getReservationOf(s, id);
 }

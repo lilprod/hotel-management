@@ -1,6 +1,7 @@
 import type { TransactionClient } from '@hm/database';
 import { formatDay, num } from '../property/common.js';
 import {
+  computeStayTaxes,
   priceStay,
   QuoteError,
   type NightLine,
@@ -47,6 +48,22 @@ export interface PricingData {
   taxes: QuoteData['taxes'][number][];
 }
 
+/** Tax rules of a property (LODGING) in the shape the stay calculator expects. */
+export async function loadStayTaxes(db: Pick<TransactionClient, 'tax'>, propertyId: string) {
+  const taxes = await db.tax.findMany({
+    where: { propertyId, deletedAt: null, appliesTo: { has: 'LODGING' } },
+    orderBy: { code: 'asc' },
+  });
+  return taxes.map((t) => ({
+    id: t.id,
+    code: t.code,
+    name: t.name,
+    type: t.type,
+    value: t.value.toString(),
+    inclusive: t.inclusive,
+  }));
+}
+
 export async function loadPricing(
   db: PricingDb,
   propertyId: string,
@@ -54,7 +71,7 @@ export async function loadPricing(
 ): Promise<PricingData> {
   const rtWhere = opts.roomTypeIds ? { id: { in: [...opts.roomTypeIds] } } : {};
   const rpWhere = opts.ratePlanIds ? { id: { in: [...opts.ratePlanIds] } } : {};
-  const [roomTypes, plans, seasons, taxes] = await Promise.all([
+  const [roomTypes, plans, seasons, stayTaxes] = await Promise.all([
     db.roomType.findMany({
       where: { propertyId, deletedAt: null, ...rtWhere },
       orderBy: [{ sort: 'asc' }, { code: 'asc' }],
@@ -64,10 +81,7 @@ export async function loadPricing(
       orderBy: { code: 'asc' },
     }),
     db.season.findMany({ where: { propertyId } }),
-    db.tax.findMany({
-      where: { propertyId, deletedAt: null, appliesTo: { has: 'LODGING' } },
-      orderBy: { code: 'asc' },
-    }),
+    loadStayTaxes(db, propertyId),
   ]);
   const rates =
     plans.length && roomTypes.length
@@ -106,14 +120,7 @@ export async function loadPricing(
       toDate: formatDay(s.toDate),
       priority: s.priority,
     })),
-    taxes: taxes.map((t) => ({
-      id: t.id,
-      code: t.code,
-      name: t.name,
-      type: t.type,
-      value: t.value.toString(),
-      inclusive: t.inclusive,
-    })),
+    taxes: stayTaxes,
   };
 }
 
@@ -190,3 +197,46 @@ export function parseNightPrices(json: unknown): NightPrice[] {
 }
 
 export const sumNights = (n: readonly { total: number }[]) => n.reduce((s, x) => s + x.total, 0);
+
+export interface StayAmounts {
+  /** Gross price as priced (room + extras), inclusive taxes included. */
+  gross: number;
+  /** HT: gross minus inclusive taxes. */
+  net: number;
+  /** Every tax of the stay (inclusive + exclusive). */
+  taxTotal: number;
+  /** Taxes added on top of the gross price. */
+  exclusiveTaxTotal: number;
+  /** What the guest pays: gross + exclusive taxes. Base of every deposit. */
+  total: number;
+  taxes: { code: string; name: string; inclusive: boolean; amount: number }[];
+}
+
+/**
+ * Amounts of stored reservation lines, recomputed with the same calculator as the quote
+ * (`computeStayTaxes`) so that quote total = stored total = deposit base.
+ */
+export function stayAmounts(
+  taxes: PricingData['taxes'],
+  lines: readonly { dailyPrices: unknown; adults: number; children: number }[],
+): StayAmounts {
+  const out: StayAmounts = { gross: 0, net: 0, taxTotal: 0, exclusiveTaxTotal: 0, total: 0, taxes: [] };
+  const byCode = new Map<string, StayAmounts['taxes'][number]>();
+  for (const l of lines) {
+    const daily = parseNightPrices(l.dailyPrices);
+    const gross = sumNights(daily);
+    const t = computeStayTaxes(taxes, gross, l.adults + l.children, daily.length);
+    out.gross += gross;
+    out.net += t.net;
+    out.exclusiveTaxTotal += t.exclusiveTaxTotal;
+    out.total += t.total;
+    for (const x of t.taxLines) {
+      const cur = byCode.get(x.code);
+      if (cur) cur.amount += x.amount;
+      else byCode.set(x.code, { code: x.code, name: x.name, inclusive: x.inclusive, amount: x.amount });
+    }
+  }
+  out.taxes = [...byCode.values()];
+  out.taxTotal = out.taxes.reduce((s, x) => s + x.amount, 0);
+  return out;
+}
