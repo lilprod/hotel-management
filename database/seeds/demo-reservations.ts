@@ -97,7 +97,8 @@ export const LOME_STAYS: StaySpec[] = [
   }),
   // Pending with an option expiry.
   S('opt-1', 'PENDING', 'PHONE', 'PHONE', 'LEISURE', 1, 5, 2, ['STD']),
-  S('opt-2', 'PENDING', 'PHONE', 'WHATSAPP', 'LEISURE', 3, 8, 3, ['SUP']),
+  // Booked from the portal with a declared deposit waiting for the reception (L15 demo).
+  S('opt-2', 'PENDING', 'PORTAL', 'PORTAL', 'LEISURE', 3, 8, 3, ['SUP']),
   S('opt-3', 'PENDING', 'AGENCY', 'AGENCY', 'LEISURE', 4, 12, 2, ['SUI']),
   // Confirmed and assigned.
   S('conf-1', 'CONFIRMED', 'FRONT_DESK', 'FRONT_DESK', 'LEISURE', 2, 1, 2, ['STD']),
@@ -126,7 +127,7 @@ export const LOME_WAITLIST: WaitlistSpec[] = [
   { key: WAITLIST_KEY, guest: 6, roomTypeCode: 'SUI', start: 25, nights: 2 },
 ];
 
-/** Jess Hôtel (30 rooms): 8 stays. */
+/** Jess Hôtel (30 rooms): 9 stays. */
 export const JESS_STAYS: StaySpec[] = [
   S('conf-1', 'CONFIRMED', 'FRONT_DESK', 'FRONT_DESK', 'LEISURE', 1, 2, 3, ['STD']),
   S('conf-2', 'CONFIRMED', 'PORTAL', 'PORTAL', 'LEISURE', 2, 5, 2, ['DLX']),
@@ -136,6 +137,7 @@ export const JESS_STAYS: StaySpec[] = [
   S('opt-2', 'PENDING', 'PORTAL', 'PORTAL', 'BUSINESS', 6, 14, 3, ['DLX']),
   S('in-1', 'CHECKED_IN', 'FRONT_DESK', 'FRONT_DESK', 'LEISURE', 7, -1, 3, ['STD']),
   S('in-2', 'CHECKED_IN', 'PORTAL', 'PORTAL', 'LEISURE', 8, -2, 4, ['DLX']),
+  S('out-1', 'CHECKED_OUT', 'PORTAL', 'PORTAL', 'LEISURE', 1, -8, 3, ['STD']),
 ];
 
 /** Hôtel Collines Vertes, Kpalimé (20 rooms): 5 stays. */

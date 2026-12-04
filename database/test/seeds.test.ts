@@ -114,6 +114,9 @@ async function snapshot(db: AdminClient) {
     lostFoundItems: await db.lostFoundItem.count({ where: inTenants }),
     lostFoundEvents: await db.lostFoundEvent.count({ where: inTenants }),
     reservations: await db.reservation.count({ where: inTenants }),
+    guestAccounts: await db.guestAccount.count({ where: inTenants }),
+    depositDeclarations: await db.depositDeclaration.count({ where: inTenants }),
+    bookingRequests: await db.bookingRequest.count({ where: inTenants }),
     reservationsByStatus: reservationsByStatus
       .map((r) => `${r.tenantId}:${r.status}=${r._count._all}`)
       .sort(),
@@ -287,7 +290,12 @@ describe('seeds', () => {
       CANCELLED: 2,
       NO_SHOW: 1,
     });
-    expect(await countsOf(JESS_ID)).toEqual({ CONFIRMED: 4, PENDING: 2, CHECKED_IN: 2 });
+    expect(await countsOf(JESS_ID)).toEqual({
+      CONFIRMED: 4,
+      PENDING: 2,
+      CHECKED_IN: 2,
+      CHECKED_OUT: 1,
+    });
     expect(await countsOf(KPALIME_ID)).toEqual({ CONFIRMED: 3, PENDING: 1, CHECKED_IN: 1 });
     expect(await admin.waitlistEntry.count({ where: { tenantId: LOME_ID } })).toBe(1);
     const group = await admin.reservation.findMany({
@@ -393,6 +401,51 @@ describe('seeds', () => {
       });
       expect(seq.nextValue > BigInt(max)).toBe(true);
     }
+  });
+
+  it('seeds the customer portal demo: accounts, a deposit to validate, a Standard booking request', async () => {
+    expect(first.guestAccounts).toBe(5);
+    expect(first.depositDeclarations).toBe(1);
+    expect(first.bookingRequests).toBe(1);
+    expect(await admin.guestAccount.count({ where: { tenantId: LOME_ID } })).toBe(3);
+    expect(await admin.guestAccount.count({ where: { tenantId: JESS_ID } })).toBe(2);
+    expect(await admin.guestAccount.count({ where: { tenantId: KPALIME_ID } })).toBe(0);
+    const acct = await admin.guestAccount.findFirstOrThrow({
+      where: { tenantId: LOME_ID, guestId: seedId(`guest:${LOME_SLUG}:1`) },
+    });
+    expect(acct.emailVerifiedAt).not.toBeNull();
+    expect(acct.passwordHash).toMatch(/^\$argon2id\$/);
+    // The pending PORTAL reservation carries the SUBMITTED deposit (30 % of the stay).
+    const res = await admin.reservation.findFirstOrThrow({
+      where: { id: seedId(`reservation:${LOME_SLUG}:opt-2`) },
+      include: { depositDeclarations: true, reservationRooms: true },
+    });
+    expect([res.status, res.channel]).toEqual(['PENDING', 'PORTAL']);
+    expect(res.depositDeclarations).toHaveLength(1);
+    const dep = res.depositDeclarations[0]!;
+    expect([dep.status, dep.method]).toEqual(['SUBMITTED', 'MIXX']);
+    const total = res.reservationRooms.reduce(
+      (sum, rr) =>
+        sum +
+        (rr.dailyPrices as { total?: number }[]).reduce((t, n) => t + Number(n.total ?? 0), 0),
+      0,
+    );
+    expect(dep.amount).toBe(BigInt(Math.floor((total * 30) / 100)));
+    // Past, upcoming and in-house stays for the demo accounts of both tenants.
+    for (const [slug, n] of [
+      [LOME_SLUG, 5],
+      [JESS_SLUG, 1],
+    ] as const) {
+      const statuses = (
+        await admin.reservation.findMany({ where: { bookerGuestId: seedId(`guest:${slug}:${n}`) } })
+      ).map((r) => r.status);
+      expect(statuses).toContain('CHECKED_OUT');
+      expect(statuses).toContain('CONFIRMED');
+    }
+    const req = await admin.bookingRequest.findMany({ where: { tenantId: KPALIME_ID } });
+    expect(req).toHaveLength(1);
+    expect(req[0]!.phone).toMatch(/^\+228/);
+    expect(await admin.setting.count({ where: { tenantId: LOME_ID, key: 'portal.deposit_percent' } })).toBe(1);
   });
 
   it('stores money as integer XOF amounts', async () => {
