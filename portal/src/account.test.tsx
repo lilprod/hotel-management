@@ -70,7 +70,12 @@ describe('account area', () => {
     const user = userEvent.setup();
     renderApp('/account/reservations');
     await user.click(await screen.findByRole('link', { name: 'RES-2026-000301' }));
-    expect(await screen.findByText('Confirmée')).toBeInTheDocument();
+    // The list badge also reads "Confirmée": wait for the detail page itself.
+    expect(await screen.findByText('Retour aux réservations')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Annuler la réservation' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Confirmée')).toBeInTheDocument();
     expect(calls.some((c) => c.path === '/me/reservations/r1')).toBe(true);
     expect(screen.getByRole('button', { name: 'Annuler la réservation' })).toBeInTheDocument();
   });

@@ -28,6 +28,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
+    // Ant Design forms are slow to render while the whole monorepo tests in parallel (turbo).
+    testTimeout: 20_000,
     server: { deps: { inline: [/antd/, /@ant-design/, /@hm\/ui/] } },
   },
 });
