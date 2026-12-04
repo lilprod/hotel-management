@@ -38,10 +38,14 @@ export const VERIFY_TTL_S = 48 * 3600;
 export const GUEST_RESET_TTL_S = 30 * 60;
 /** E-mail verification template (default catalogue of @hm/templates). */
 export const GUEST_VERIFICATION_TEMPLATE = 'guest_email_verification';
+/** Passwordless sign-in link template (PC-03). */
+export const GUEST_MAGIC_LINK_TEMPLATE = 'portal_magic_link';
+export const MAGIC_LINK_TTL_S = 15 * 60;
 const LOCK_THRESHOLD = 5;
 const LOCK_MINUTES = 15;
 
 const verifyKey = (tid: string, hash: string) => `hm:gverify:${tid}:${hash}`;
+const magicKey = (tid: string, hash: string) => `hm:gmagic:${tid}:${hash}`;
 const resetKey = (tid: string, hash: string) => `hm:pwreset:guest:${tid}:${hash}`;
 const resetAccountKey = (id: string) => `hm:pwreset-user:guest:${id}`;
 const failKey = (tid: string, email: string) => `hm:gfail:${tid}:${accountKey(email)}`;
@@ -450,4 +454,66 @@ export async function changePassword(
     services.db.guestAccount.update({ where: { id: account.id }, data: { passwordHash } }),
   );
   await revokeAllRedisSessions(services, 'portal', tenant.id, account.id, req.auth!.sessionId);
+}
+
+/** Always 202 (no account enumeration): a 15-minute single-use sign-in link by e-mail. */
+export async function requestMagicLink(req: Request, body: { email: string }) {
+  const { services } = req;
+  const tenant = tenantOf(req);
+  await rateLimit(services, [
+    { key: `gmagic:ip:${ipKey(req)}`, limit: 10, windowS: 60 },
+    { key: `gmagic:acct:${tenant.id}:${accountKey(body.email)}`, limit: 5, windowS: 3600 },
+  ]);
+  const account = await inTenant(req, () =>
+    services.db.guestAccount.findFirst({
+      where: { email: { equals: body.email, mode: 'insensitive' }, isActive: true },
+      include: { guest: { select: { firstName: true } } },
+    }),
+  );
+  if (!account) return { ok: true as const };
+  const token = randomToken(32);
+  const hash = sha256(token);
+  await services.redis.set(magicKey(tenant.id, hash), account.id, 'EX', MAGIC_LINK_TTL_S);
+  await sendAuthMessage(services, {
+    tenantId: tenant.id,
+    to: { email: account.email },
+    templateCode: GUEST_MAGIC_LINK_TEMPLATE,
+    locale: account.locale,
+    guestId: account.guestId,
+    data: {
+      guest: { firstName: account.guest.firstName },
+      hotel: { name: tenant.name },
+      magic: {
+        url: `https://${tenant.hostname}/magic?token=${encodeURIComponent(token)}`,
+        expiresInMinutes: MAGIC_LINK_TTL_S / 60,
+      },
+    },
+    idempotencyKey: `gmagic:${hash}`,
+  });
+  return { ok: true as const };
+}
+
+/** Single-use: opens a session, and proves the e-mail address (the link went to it). */
+export async function consumeMagicLink(req: Request, res: Response, body: { token: string }) {
+  const { services } = req;
+  const tenant = tenantOf(req);
+  await rateLimit(services, [{ key: `gmagic-use:ip:${ipKey(req)}`, limit: 30, windowS: 60 }]);
+  const accountId = await services.redis.getdel(magicKey(tenant.id, sha256(body.token)));
+  if (!accountId) throw invalidToken();
+  const account = await inTenant(req, () =>
+    services.db.guestAccount.findFirst({ where: { id: accountId, isActive: true } }),
+  );
+  if (!account) throw invalidToken();
+  await inTenant(req, () =>
+    services.db.guestAccount.update({
+      where: { id: account.id },
+      data: { lastLoginAt: new Date(), emailVerifiedAt: account.emailVerifiedAt ?? new Date() },
+    }),
+  );
+  await auditNow(req, {
+    action: 'portal.auth.magic_login',
+    entity: 'guest_account',
+    entityId: account.id,
+  });
+  return openSession(req, res, account.id);
 }

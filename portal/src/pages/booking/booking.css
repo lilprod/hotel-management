@@ -1,0 +1,100 @@
+/* Booking path: mobile first, single column; wider screens only add room. */
+.flow {
+  margin-top: 1.5rem;
+}
+.flow-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+.flow-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.flow-card h3 {
+  margin: 0 0 0.25rem;
+}
+.unit-meta,
+.flow-hint,
+.flow-note,
+.flow-recap {
+  color: var(--ink-soft, var(--ink));
+  font-size: 0.95rem;
+  margin: 0.25rem 0;
+}
+.flow-price {
+  display: grid;
+  margin: 0;
+}
+.flow-price span {
+  font-size: 0.9rem;
+}
+.flow-form {
+  display: grid;
+  gap: 1rem;
+}
+.flow-form fieldset {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.75rem 1rem 1rem;
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.flow-form legend {
+  font-weight: 600;
+  padding: 0 0.25rem;
+}
+.check {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 44px;
+}
+.check input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.deposit-box {
+  display: grid;
+  gap: 0.75rem;
+}
+.text-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--hm-primary);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+.form-error {
+  color: var(--error);
+  margin: 0;
+}
+.notice-ok {
+  margin: 0.5rem 0;
+}
+/* Honeypot: off-screen (not display:none, which some bots skip). */
+.hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+@media (min-width: 640px) {
+  .flow-card {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .flow-side {
+    text-align: right;
+  }
+}

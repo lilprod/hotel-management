@@ -37,6 +37,7 @@ import { ActivitiesPage } from './activities/ActivitiesPage';
 import { SpaPage } from './spa/SpaPage';
 import { KioskPage } from './staff/KioskPage';
 import { StaffPage } from './staff/StaffPage';
+import { PortalDeskPage } from './portal-desk/PortalDeskPage';
 import { TasksPage } from './tasks/TasksPage';
 import { RestaurantPage } from './restaurant/RestaurantPage';
 import { WaitlistPage } from './reservations/WaitlistPage';
@@ -126,6 +127,12 @@ function moduleElement(m: (typeof modules)[number]) {
     return (
       <Guard {...guard}>
         <StaffPage />
+      </Guard>
+    );
+  if (m.key === 'portal')
+    return (
+      <Guard {...guard}>
+        <PortalDeskPage />
       </Guard>
     );
   if (m.key === 'tasks')

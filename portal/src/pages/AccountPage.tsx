@@ -8,6 +8,7 @@ import type { z } from 'zod';
 import { apiClient, logout, useMeStore } from '../auth/session';
 import { AuthField } from '../components/AuthField';
 import { PageHero } from '../components/PageHero';
+import { AccountNav } from './account/AccountShell';
 import { changePasswordSchema, useSubmit } from './auth/AuthPages';
 import './auth.css';
 import './sections.css';
@@ -113,6 +114,9 @@ export default function AccountPage() {
         photo="garden"
       />
       <section className="section" aria-labelledby="profile-title">
+        <div className="container">
+          <AccountNav />
+        </div>
         <div className="container profile-grid">
           <div>
             <h2 id="profile-title" className="section-title">

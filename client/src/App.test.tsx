@@ -37,6 +37,7 @@ describe('client shell', () => {
       'guests',
       'companies',
       'loyalty',
+      'portal',
       'billing',
       'cash',
       'night-audit',

@@ -1,0 +1,130 @@
+{
+  "navLabel": "Mon compte",
+  "loading": "Chargement…",
+  "nav": {
+    "profile": "Profil",
+    "reservations": "Réservations",
+    "stay": "Mon séjour",
+    "billing": "Factures",
+    "privacy": "Confidentialité"
+  },
+  "status": {
+    "PENDING": "En attente",
+    "CONFIRMED": "Confirmée",
+    "CHECKED_IN": "En séjour",
+    "CHECKED_OUT": "Terminée",
+    "COMPLETED": "Terminée",
+    "CANCELLED": "Annulée",
+    "NO_SHOW": "Non présenté"
+  },
+  "methods": {
+    "MIXX": "Mixx by Yas",
+    "MOOV_MONEY": "Moov Money",
+    "BANK_TRANSFER": "Virement bancaire"
+  },
+  "deposit": {
+    "SUBMITTED": "En vérification",
+    "APPROVED": "Validé",
+    "REJECTED": "Rejeté",
+    "declare": "Déclarer un acompte",
+    "method": "Moyen de paiement",
+    "reference": "Référence de la transaction",
+    "submit": "Déclarer mon acompte"
+  },
+  "reservations": {
+    "title": "Mes réservations",
+    "scope": "Période",
+    "upcoming": "À venir",
+    "past": "Passées",
+    "empty": "Aucune réservation.",
+    "back": "Retour aux réservations",
+    "status": "Statut",
+    "dates": "Dates",
+    "guests": "Voyageurs",
+    "occupancy": "{{adults}} adulte(s), {{children}} enfant(s)",
+    "rooms": "Chambre",
+    "total": "Total",
+    "holdUntil": "Chambre retenue jusqu'au",
+    "deposits": "Acomptes"
+  },
+  "modify": {
+    "title": "Modifier mon séjour",
+    "arrival": "Arrivée",
+    "departure": "Départ",
+    "adults": "Adultes",
+    "preview": "Calculer le nouveau prix",
+    "quote": "Total actuel {{current}}, nouveau total {{next}}.",
+    "apply": "Confirmer la modification"
+  },
+  "cancel": {
+    "start": "Annuler la réservation",
+    "title": "Annuler la réservation",
+    "fee": "Des frais d'annulation de {{fee}} s'appliquent selon la politique de l'hôtel.",
+    "accept": "J'accepte ces frais d'annulation",
+    "free": "Annulation sans frais.",
+    "confirm": "Confirmer l'annulation",
+    "keep": "Garder ma réservation"
+  },
+  "stay": {
+    "title": "Mon séjour",
+    "none": "Les services du séjour sont disponibles une fois votre arrivée enregistrée.",
+    "current": "Chambre {{room}}, départ le {{departure}}.",
+    "new": "Une demande à l'hôtel",
+    "type": "Type de demande",
+    "details": "Détails",
+    "send": "Envoyer",
+    "mine": "Mes demandes",
+    "noRequests": "Aucune demande pour le moment.",
+    "cancel": "Annuler",
+    "types": {
+      "ROOM_SERVICE": "Room service",
+      "AMENITY": "Équipement ou linge",
+      "MAINTENANCE": "Problème dans la chambre",
+      "OTHER": "Autre"
+    },
+    "status": {
+      "OPEN": "Reçue",
+      "IN_PROGRESS": "En cours",
+      "DONE": "Terminée",
+      "CANCELLED": "Annulée"
+    }
+  },
+  "billing": {
+    "title": "Factures et paiements",
+    "invoices": "Factures",
+    "noInvoices": "Aucune facture.",
+    "download": "Télécharger la facture {{number}}",
+    "pdf": "PDF",
+    "payments": "Paiements",
+    "noPayments": "Aucun paiement.",
+    "deposit": "acompte",
+    "loyalty": "Fidélité",
+    "points": "{{count}} point(s)",
+    "notEnrolled": "Vous n'avez pas encore de points de fidélité."
+  },
+  "privacy": {
+    "title": "Confidentialité",
+    "consents": "Mes consentements",
+    "purpose": { "MARKETING": "Offres et actualités", "PROFILING": "Personnalisation" },
+    "purposeHelp": {
+      "MARKETING": "Recevoir les offres de l'hôtel.",
+      "PROFILING": "Adapter les propositions à mes séjours."
+    },
+    "export": "Mes données",
+    "exportHelp": "Téléchargez une copie de toutes vos données au format JSON.",
+    "exportButton": "Télécharger mes données",
+    "erasure": "Effacement",
+    "erasureHelp": "Vous pouvez demander l'effacement de vos données personnelles. Les documents comptables sont conservés sous forme anonymisée.",
+    "note": "Précision (facultatif)",
+    "erasureConfirm": "Je demande l'effacement de mes données",
+    "erasureButton": "Demander l'effacement",
+    "pending": "Votre demande du {{date}} est en cours de traitement par l'hôtel.",
+    "decision": { "DONE": "Demande traitée", "REJECTED": "Demande refusée", "PENDING": "En cours" }
+  },
+  "magic": {
+    "title": "Connexion par lien",
+    "pending": "Connexion en cours…",
+    "invalid": "Ce lien est invalide, déjà utilisé ou expiré.",
+    "again": "Demander un nouveau lien"
+  }
+}

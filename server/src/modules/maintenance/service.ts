@@ -5,6 +5,7 @@ import { PermissionService } from '../../core/permissions.js';
 import { forbidden } from '../../lib/errors.js';
 import { formatDay, parseDay } from '../availability/dates.js';
 import { staffWith, loadPropertyDay, settingOf, withPresence } from '../housekeeping/common.js';
+import { publishGuestRequestStatus } from '../portal/events.js';
 import { conflict, invalid, must, pageArgs, toPage } from '../property/common.js';
 import type { RCtx } from '../reservations/context.js';
 import { now } from '../reservations/context.js';
@@ -339,6 +340,8 @@ async function syncGuestRequests(tx: TransactionClient, requestId: string, statu
     where: { maintenanceRequestId: requestId, status: { in: ['OPEN', 'IN_PROGRESS'] } },
     data: { status: to },
   });
+  // The guest follows the request live on the portal (room joined server side).
+  await publishGuestRequestStatus(tx, { maintenanceRequestId: requestId });
 }
 
 /** Moves a request to `to` inside a transaction (the state machine is enforced here). */

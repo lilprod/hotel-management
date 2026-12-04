@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
+
+// Lazy routes + several providers: the default 1 s is tight when the whole monorepo tests in parallel.
+configure({ asyncUtilTimeout: 4000 });
 
 afterEach(() => cleanup());
 

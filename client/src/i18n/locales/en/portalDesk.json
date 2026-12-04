@@ -1,0 +1,94 @@
+{
+  "title": "Guest portal",
+  "subtitle": "Online bookings, declared deposits, stay requests and guest requests",
+  "tabs": {
+    "bookings": "Portal bookings",
+    "deposits": "Declared deposits",
+    "requests": "Stay requests",
+    "guestRequests": "In-stay requests",
+    "erasure": "Data erasure"
+  },
+  "empty": {
+    "bookings": "No portal booking waiting",
+    "deposits": "No deposit to validate",
+    "requests": "No stay request waiting",
+    "guestRequests": "No open request",
+    "erasure": "No erasure request"
+  },
+  "col": {
+    "number": "Booking",
+    "guest": "Guest",
+    "stay": "Stay",
+    "rooms": "Rooms",
+    "total": "Total",
+    "deposit": "Payment",
+    "status": "Status",
+    "actions": "Actions",
+    "amount": "Amount",
+    "method": "Method",
+    "reference": "Reference",
+    "receipt": "Receipt",
+    "contact": "Contact",
+    "guests": "Guests",
+    "message": "Message",
+    "room": "Room",
+    "type": "Type",
+    "details": "Details",
+    "date": "Date"
+  },
+  "atHotel": "At the hotel",
+  "persons": "{{adults}} adult(s), {{children}} child(ren)",
+  "status": {
+    "PENDING": "Pending",
+    "CONFIRMED": "Confirmed",
+    "CANCELLED": "Cancelled",
+    "CONVERTED": "Converted",
+    "DECLINED": "Declined"
+  },
+  "deposit": {
+    "SUBMITTED": "To validate",
+    "APPROVED": "Validated",
+    "REJECTED": "Rejected"
+  },
+  "method": {
+    "MIXX": "Mixx by Yas",
+    "MOOV_MONEY": "Moov Money",
+    "BANK_TRANSFER": "Bank transfer"
+  },
+  "type": {
+    "ROOM_SERVICE": "Room service",
+    "AMENITY": "Amenity",
+    "MAINTENANCE": "Maintenance",
+    "OTHER": "Other"
+  },
+  "guestStatus": {
+    "OPEN": "Open",
+    "IN_PROGRESS": "In progress",
+    "DONE": "Done",
+    "CANCELLED": "Cancelled"
+  },
+  "confirm": "Confirm",
+  "decline": "Decline",
+  "declineTitle": "Decline booking {{number}}",
+  "confirmed": "Booking confirmed",
+  "declined": "Booking declined",
+  "validate": "Validate",
+  "reject": "Reject",
+  "rejectTitle": "Reject the deposit of {{number}}",
+  "depositApproved": "Deposit validated: payment recorded and booking confirmed",
+  "depositRejected": "Deposit rejected, the guest has been told",
+  "openReceipt": "Open",
+  "reason": "Reason (sent to the guest)",
+  "reasonRequired": "Enter a reason of at least 3 characters",
+  "cancel": "Cancel",
+  "markConverted": "Mark converted",
+  "handled": "Done",
+  "start": "Start",
+  "finish": "Finish",
+  "anonymize": "Anonymize",
+  "anonymizeTitle": "Anonymize this guest?",
+  "anonymizeWarning": "{{name}}'s personal data will be erased for good. This cannot be undone.",
+  "refuse": "Refuse",
+  "refuseTitle": "Refuse the erasure request",
+  "refuseText": "{{name}}'s request will be closed without erasure."
+}

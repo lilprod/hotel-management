@@ -238,3 +238,15 @@ Migration `20261204000000_l10_staff_hr` (additive, RLS + FORCE RLS + droits `hm_
 - **Spa** : `therapists.hours_source` (`MANUAL` par défaut, `HR` = horaires dérivés des shifts publiés) ; les congés approuvés ferment l'agenda des praticiens dans les deux modes.
 - **Fonctionnalités** : `hr.shifts` (modèles, planning, congés) et `hr.timeclock` (pointage, feuilles de temps) ; la fiche employé et les tâches sont disponibles sur tous les plans.
 - **Permissions ajoutées** : `hr.schedules.manage`, `hr.timeclock.read`, `hr.timeclock.edit`, `hr.leaves.manage`, `hr.sensitive.read` (sensible, jamais couverte par `*`), `hr.self`, `hr.timeclock.kiosk`.
+
+## Lot L15 — Portail client (PC-01 à PC-07)
+
+Migration `20261205000000_l15_portal` (additive, RLS + FORCE RLS + droits `hm_app`) :
+
+- **`booking_requests`** : demande de séjour **sans engagement** du plan Standard (sans la fonctionnalité `portal.booking`) : dates, occupation, coordonnées, message, statut (`PENDING` → `CONVERTED` en réservation / `DECLINED`), `guest_id` renseigné si le visiteur est connecté. Aucune chambre, aucun prix, aucun stock réservé. Anonymisée avec la fiche client (nom, e-mail, téléphone, message).
+- **`guest_data_requests`** : demande d'effacement (droit à l'oubli, PC-06) : `PENDING` → `DONE` / `REJECTED`, note du client et note de décision. Une seule demande `PENDING` par client.
+- **Acomptes déclarés** : `deposit_declarations` porte le moyen (Mixx / Moov Money / virement), la référence, la pièce jointe et le statut `SUBMITTED` / `APPROVED` / `REJECTED`. La validation crée le paiement du folio (même moyen, même référence) et passe la réservation `PENDING` en `CONFIRMED`. Le montant attendu = pourcentage du réglage × total calculé par le serveur.
+- **Réglages** (`settings`, clés `portal.*`, portée tenant) : `portal.deposit_percent`, `portal.deposit_required`, `portal.deposit_methods`, `portal.deposit_instructions` (par moyen), `portal.hold_hours`, `portal.site_intro`, `portal.deletion_mode` (`manual` par défaut : le personnel valide sous `guests.anonymize` ; `auto` : anonymisation immédiate, refusée tant qu'une réservation active existe).
+- **Lien magique** : jeton à usage unique (15 min) stocké dans Redis sous `hm:gmagic:{tenant}:{hash}` (jamais en base), consommé par `GETDEL`.
+- **Fusion / anonymisation** : `booking_requests.guest_id` et `guest_data_requests.guest_id` sont repointés par la fusion de fiches ; l'anonymisation purge leurs données personnelles. Les consentements restent en ajout seul (nouvelle ligne à chaque choix).
+- **Temps réel** : cible outbox `guest` (room `guestAccountId`, rejointe côté serveur) ; évènement `portal.guest_request.updated`.

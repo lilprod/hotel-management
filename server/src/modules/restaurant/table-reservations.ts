@@ -310,7 +310,7 @@ export async function createTableReservation(
         tableId: input.tableId ?? null,
         isResident: !!stay,
         notes: input.notes ?? null,
-        createdBy: ctx.userId,
+        createdBy: ctx.userId || null,
       },
       include,
     });

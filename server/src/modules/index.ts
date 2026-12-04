@@ -43,6 +43,12 @@ import {
 } from './platform-plans/index.js';
 import { platformTenantsModule } from './platform-tenants/index.js';
 import { portalAuthModule } from './portal-auth/index.js';
+import {
+  portalBookingsModule,
+  portalDeskModule,
+  portalMeModule,
+  portalSiteModule,
+} from './portal/index.js';
 import { onboardingModule } from './onboarding/index.js';
 import { propertyModule } from './property/index.js';
 import { ratesModule } from './rates/index.js';
@@ -112,6 +118,10 @@ export const MODULES: readonly ModuleDefinition[] = [
   activitiesModule,
   hrModule,
   tasksModule,
+  portalSiteModule,
+  portalBookingsModule,
+  portalMeModule,
+  portalDeskModule,
 ];
 
 // Stock lot: plugs the restaurant (recipes, availability) and maintenance (parts) hooks.

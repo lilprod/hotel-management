@@ -24,7 +24,10 @@ export interface RelayResult {
   failed: number;
 }
 
-function realtimeTargetId(payload: unknown, field: 'userId' | 'propertyId'): string | undefined {
+function realtimeTargetId(
+  payload: unknown,
+  field: 'userId' | 'propertyId' | 'guestAccountId',
+): string | undefined {
   if (payload && typeof payload === 'object' && field in payload) {
     const v = (payload as Record<string, unknown>)[field];
     if (typeof v === 'string') return v;
@@ -44,6 +47,9 @@ export function emitDomainEvent(
   else if (target === 'user') {
     const uid = realtimeTargetId(e.payload, 'userId');
     if (uid) emitter.emitToUser(e.tenantId, uid, REALTIME_EVENT, message);
+  } else if (target === 'guest') {
+    const gid = realtimeTargetId(e.payload, 'guestAccountId');
+    if (gid) emitter.emitToGuest(e.tenantId, gid, REALTIME_EVENT, message);
   } else if (target === 'department') {
     const list = (e.payload as { departments?: unknown } | null)?.departments;
     if (Array.isArray(list))

@@ -15,6 +15,7 @@ import {
   ApartmentOutlined,
   ShopOutlined,
   FileTextOutlined,
+  GlobalOutlined,
   GiftOutlined,
   IdcardOutlined,
   KeyOutlined,
@@ -96,6 +97,13 @@ export const modules: readonly ModuleDef[] = [
     path: '/loyalty',
     requiredFeature: 'loyalty',
     requiredPermission: 'loyalty.read',
+  },
+  {
+    key: 'portal',
+    labelKey: 'nav:portal',
+    icon: <GlobalOutlined />,
+    path: '/portal',
+    requiredPermission: 'portal.read',
   },
   {
     key: 'billing',

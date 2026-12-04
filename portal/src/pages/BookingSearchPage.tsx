@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import { Icon } from '../components/Icon';
 import { PageHero } from '../components/PageHero';
+import { BookingFlow } from './booking/BookingFlow';
 import './sections.css';
 
 // Messages are i18n keys, translated at render time.
@@ -93,7 +94,7 @@ export default function BookingSearchPage() {
         lead={t('pages:booking.lead')}
         photo="pool"
       />
-      <section className="section booking" aria-label={t('pages:booking.title')}>
+      <section className="section booking">
         <div className="container booking-grid">
           <div>
             <form className="search" noValidate onSubmit={handleSubmit(setResult)}>
@@ -162,6 +163,12 @@ export default function BookingSearchPage() {
                   })
                 : null}
             </div>
+            {result ? (
+              <BookingFlow
+                key={`${result.checkIn}|${result.checkOut}|${result.adults}|${result.children}`}
+                search={result}
+              />
+            ) : null}
           </div>
           <aside className="booking-aside">
             <Icon name="calendar" size={28} />

@@ -27,6 +27,22 @@ const VerifyEmailPage = lazyAuth('VerifyEmailPage');
 const ForgotPasswordPage = lazyAuth('ForgotPasswordPage');
 const ResetPasswordPage = lazyAuth('ResetPasswordPage');
 
+const ReservationsPage = lazy(() =>
+  import('./pages/account/ReservationsPage').then((m) => ({ default: m.ReservationsPage })),
+);
+const ReservationDetailPage = lazy(() =>
+  import('./pages/account/ReservationsPage').then((m) => ({ default: m.ReservationDetailPage })),
+);
+const StayPage = lazy(() =>
+  import('./pages/account/StayPage').then((m) => ({ default: m.StayPage })),
+);
+const BillingPage = lazy(() =>
+  import('./pages/account/BillingPage').then((m) => ({ default: m.BillingPage })),
+);
+const PrivacyPage = lazy(() =>
+  import('./pages/account/PrivacyPage').then((m) => ({ default: m.PrivacyPage })),
+);
+const MagicPage = lazy(() => import('./pages/account/MagicPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 /** Keeps i18next and the document language in sync with the persisted UI language. */
@@ -67,10 +83,51 @@ export function App() {
                 </RequireAccount>
               }
             />
+            <Route
+              path="account/reservations"
+              element={
+                <RequireAccount>
+                  <ReservationsPage />
+                </RequireAccount>
+              }
+            />
+            <Route
+              path="account/reservations/:id"
+              element={
+                <RequireAccount>
+                  <ReservationDetailPage />
+                </RequireAccount>
+              }
+            />
+            <Route
+              path="account/stay"
+              element={
+                <RequireAccount>
+                  <StayPage />
+                </RequireAccount>
+              }
+            />
+            <Route
+              path="account/billing"
+              element={
+                <RequireAccount>
+                  <BillingPage />
+                </RequireAccount>
+              }
+            />
+            <Route
+              path="account/privacy"
+              element={
+                <RequireAccount>
+                  <PrivacyPage />
+                </RequireAccount>
+              }
+            />
             <Route path="account/login" element={<LoginPage />} />
             <Route path="account/register" element={<RegisterPage />} />
             <Route path="account/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="account/reset-password" element={<ResetPasswordPage />} />
+            <Route path="magic" element={<MagicPage />} />
             <Route path="verify-email" element={<VerifyEmailPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

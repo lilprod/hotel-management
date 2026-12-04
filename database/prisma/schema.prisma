@@ -213,6 +213,8 @@ model Tenant {
   guestAccounts           GuestAccount[]
   guestRequests           GuestRequest[]
   depositDeclarations     DepositDeclaration[]
+  bookingRequests         BookingRequest[]
+  guestDataRequests       GuestDataRequest[]
   guestPreferences        GuestPreference[]
   communications          Communication[]
   consents                Consent[]
@@ -1062,6 +1064,7 @@ model Property {
   warehouses            Warehouse[]
   purchaseOrders        PurchaseOrder[]
   guestRequests         GuestRequest[]
+  bookingRequests       BookingRequest[]
   departments           Department[]
   tasks                 Task[]
   conversations         Conversation[]
@@ -1362,6 +1365,8 @@ model Guest {
   policeRecords     PoliceRecord[]
   guestAccount      GuestAccount?
   guestRequests     GuestRequest[]
+  bookingRequests   BookingRequest[]
+  guestDataRequests GuestDataRequest[]
   guestPreferences  GuestPreference[]
   communications    Communication[]
   consents          Consent[]
@@ -1459,6 +1464,7 @@ model Reservation {
   waitlistEntry         WaitlistEntry?
   reservationRooms      ReservationRoom[]
   depositDeclarations   DepositDeclaration[]
+  bookingRequests       BookingRequest[]
   tableReservations     TableReservation[]
   appointments          Appointment[]
   activityBookings      ActivityBooking[]
@@ -2347,6 +2353,63 @@ model DepositDeclaration {
   @@index([tenantId])
   @@index([reservationId])
   @@map("deposit_declarations")
+}
+
+/// L15 — Standard plan storefront: a booking *request* (no unit, no price, no commitment) that
+/// reception answers by phone or converts into a reservation.
+model BookingRequest {
+  id            String               @id @default(uuid(7)) @db.Uuid
+  tenantId      String               @map("tenant_id") @db.Uuid
+  tenant        Tenant               @relation(fields: [tenantId], references: [id])
+  propertyId    String               @map("property_id") @db.Uuid
+  property      Property             @relation(fields: [propertyId], references: [id])
+  guestId       String?              @map("guest_id") @db.Uuid
+  guest         Guest?               @relation(fields: [guestId], references: [id])
+  firstName     String               @map("first_name")
+  lastName      String               @map("last_name")
+  email         String
+  phone         String?
+  arrival       DateTime             @db.Date
+  departure     DateTime             @db.Date
+  adults        Int                  @default(1)
+  children      Int                  @default(0)
+  message       String?
+  locale        String               @default("fr")
+  status        BookingRequestStatus @default(PENDING)
+  reservationId String?              @map("reservation_id") @db.Uuid
+  reservation   Reservation?         @relation(fields: [reservationId], references: [id])
+  handledBy     String?              @map("handled_by") @db.Uuid
+  handledAt     DateTime?            @map("handled_at") @db.Timestamptz(6)
+  declineReason String?              @map("decline_reason")
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([tenantId, status, createdAt])
+  @@index([propertyId])
+  @@index([guestId])
+  @@index([reservationId])
+  @@map("booking_requests")
+}
+
+/// L15 — Guest right-to-erasure requests (portal PC-06): validated by the staff or automatic
+/// according to `portal.deletion_mode`; the anonymization itself is the L9 one.
+model GuestDataRequest {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  tenantId     String            @map("tenant_id") @db.Uuid
+  tenant       Tenant            @relation(fields: [tenantId], references: [id])
+  guestId      String            @map("guest_id") @db.Uuid
+  guest        Guest             @relation(fields: [guestId], references: [id])
+  kind         DataRequestKind   @default(DELETION)
+  status       DataRequestStatus @default(PENDING)
+  note         String?
+  decisionNote String?           @map("decision_note")
+  handledBy    String?           @map("handled_by") @db.Uuid
+  handledAt    DateTime?         @map("handled_at") @db.Timestamptz(6)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([tenantId, status])
+  @@index([guestId])
+  @@map("guest_data_requests")
 }
 
 model GuestPreference {
@@ -4873,6 +4936,29 @@ enum FileScanStatus {
   ERROR
 
   @@map("file_scan_status")
+}
+
+enum BookingRequestStatus {
+  PENDING
+  CONVERTED
+  DECLINED
+
+  @@map("booking_request_status")
+}
+
+enum DataRequestKind {
+  DELETION
+
+  @@map("data_request_kind")
+}
+
+enum DataRequestStatus {
+  PENDING
+  /// Approved by the staff, anonymization done (or automatic mode).
+  DONE
+  REJECTED
+
+  @@map("data_request_status")
 }
 
 enum GuestRequestType {

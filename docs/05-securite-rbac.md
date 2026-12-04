@@ -6,6 +6,7 @@
 - 2FA **TOTP** (+ 10 codes de secours) ; OTP par SMS ou e-mail en secours ; obligatoire pour la plateforme.
 - Verrouillage progressif ; limitation de débit (Redis) par IP et par compte sur `/auth/*`.
 - Réinitialisation du mot de passe par lien à usage unique (30 min), puis invalidation des sessions.
+- Portail client : connexion par mot de passe ou **lien magique** (15 min, usage unique, réponse toujours 202, limitation par IP et par compte) ; la réservation en ligne exige un `Idempotency-Key`, un champ piège (honeypot), un captcha configurable et une limitation de débit.
 
 ## 2. Autorisation
 - **RBAC à permissions fines** `module.action[.scope]`, avec une **portée par établissement** (`user_properties`).
@@ -23,8 +24,10 @@
 | Maintenance (prompt) | `maintenance.*` (bons affectés), `assets.read`, `inventory.consume` (pièces) |
 | Caissier | `folio.pay`, `cash.*` |
 | Comptable | `reports.*`, `invoices.read`, `city_ledger.*`, `exports.*` |
-| Client (portail) | Son profil, ses réservations, ses demandes, ses factures, ses points (politique `guest_id = self`) |
+| Client (portail) | Son profil, ses réservations, ses demandes, ses factures, ses points (politique `guest_id = self` : l'identifiant du client vient du compte du jeton, jamais de la requête ; la ressource d'un autre répond 404) |
 
+- Permissions du portail côté personnel : `portal.read` (files : réservations en ligne, acomptes, demandes, demandes de service) et `portal.manage` (confirmer, refuser, valider ou rejeter un acompte avec motif) ; la validation d'un acompte exige aussi `folio.pay`. Les rôles Front Desk, Manager, Admin et Propriétaire les portent.
+- **Effacement des données (PC-06)** : par défaut le client dépose une demande et le personnel la décide sous `guests.anonymize` (Manager et au-dessus, pas Front Desk) ; le réglage `portal.deletion_mode = auto` anonymise immédiatement, sans jamais toucher aux documents financiers (contre-passation, durées légales).
 - Permissions sensibles (toujours auditées, éventuellement soumises à 2FA) : `folio.discount`, `folio.reverse`, `invoice.credit_note`, `cash.close_with_variance`, `pos.void`, `night_audit.run`, `loyalty.adjust`, `spa.records.read`, `hr.timeclock.edit`, `users.manage`, `security.manage`, `billing.manage`, `guests.export`.
 - Côté API : middlewares Express `can('reservations.create')` + `requireFeature('spa')` + `subscriptionGuard`. Socket.io : vérifier la permission avant chaque émission ciblée. Côté interface : masquage, jamais comme unique contrôle.
 - Le cache des permissions est invalidé via `perm_ver` (incrémenté à chaque changement de rôle).
