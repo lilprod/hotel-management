@@ -42,6 +42,7 @@ import {
   loadReservation,
   penaltyData,
   reservationInclude,
+  withStayTaxes,
   toReservation,
   type ReservationRoomRow,
   type ReservationRow,
@@ -709,7 +710,8 @@ export async function listReservations(ctx: RCtx, q: ListQuery) {
     ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}),
   });
   const hasMore = rows.length > q.limit;
-  const items = (hasMore ? rows.slice(0, q.limit) : rows).map(toReservation);
+  const page = await withStayTaxes(ctx.db as never, hasMore ? rows.slice(0, q.limit) : rows);
+  const items = page.map(toReservation);
   return { items, nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null };
 }
 

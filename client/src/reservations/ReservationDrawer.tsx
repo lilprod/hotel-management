@@ -175,8 +175,6 @@ export function ReservationDrawer({ id, onClose, onChanged }: Props) {
       onClose={onClose}
       width={820}
       destroyOnHidden
-      // The action buttons wrap under the title instead of covering it (Check-in / Check-out).
-      styles={{ header: { flexWrap: 'wrap', rowGap: 8 } }}
       title={
         r ? (
           <Space wrap>
@@ -187,8 +185,13 @@ export function ReservationDrawer({ id, onClose, onChanged }: Props) {
           t('detail.loading')
         )
       }
-      extra={buttons.length ? <Space wrap>{buttons}</Space> : null}
     >
+      {/* Actions below the title (never beside it: they would cover the number on a 820 px drawer). */}
+      {buttons.length ? (
+        <Space wrap style={{ marginBottom: 16 }}>
+          {buttons}
+        </Space>
+      ) : null}
       {query.isLoading ? <Skeleton active /> : null}
       {query.isError ? <Alert type="error" showIcon message={toMessage(query.error)} /> : null}
       {r ? (
@@ -370,14 +373,36 @@ function Detail({ r, typeName }: { r: Reservation; typeName: (id: string) => str
             ),
           }}
           summary={() => (
-            <Table.Summary.Row>
-              <Table.Summary.Cell index={0} colSpan={4}>
-                <strong>{t('detail.roomTotal')}</strong>
-              </Table.Summary.Cell>
-              <Table.Summary.Cell index={1} align="end">
-                <strong>{money(r.roomTotal)}</strong>
-              </Table.Summary.Cell>
-            </Table.Summary.Row>
+            <>
+              <Table.Summary.Row>
+                <Table.Summary.Cell index={0} colSpan={4}>
+                  <strong>{t('detail.roomTotal')}</strong>
+                </Table.Summary.Cell>
+                <Table.Summary.Cell index={1} align="end">
+                  <strong>{money(r.roomTotal)}</strong>
+                </Table.Summary.Cell>
+              </Table.Summary.Row>
+              {r.taxTotal && r.total !== undefined ? (
+                <>
+                  <Table.Summary.Row>
+                    <Table.Summary.Cell index={0} colSpan={4}>
+                      {t('detail.taxTotal')}
+                    </Table.Summary.Cell>
+                    <Table.Summary.Cell index={1} align="end">
+                      {money(r.taxTotal)}
+                    </Table.Summary.Cell>
+                  </Table.Summary.Row>
+                  <Table.Summary.Row>
+                    <Table.Summary.Cell index={0} colSpan={4}>
+                      <strong>{t('detail.grandTotal')}</strong>
+                    </Table.Summary.Cell>
+                    <Table.Summary.Cell index={1} align="end">
+                      <strong>{money(r.total)}</strong>
+                    </Table.Summary.Cell>
+                  </Table.Summary.Row>
+                </>
+              ) : null}
+            </>
           )}
         />
       </div>

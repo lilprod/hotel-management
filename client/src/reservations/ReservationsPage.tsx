@@ -190,7 +190,7 @@ export function ReservationsPage() {
             title: t('list.total'),
             key: 'total',
             align: 'end',
-            render: (_: unknown, r) => formatMoney(r.roomTotal, r.currency),
+            render: (_: unknown, r) => formatMoney(r.total ?? r.roomTotal, r.currency),
           },
           {
             title: t('list.actions'),

@@ -137,6 +137,12 @@ describe('one amount from quote to folio payment', () => {
     expect(staff.status, JSON.stringify(staff.body)).toBe(200);
     expect(staff.body).toMatchObject({ total: plan.total, roomTotal: 60000, taxTotal: 14800 });
 
+    // staff reservation list: same gross total as the detail
+    const list = await desk('get', `/reservations?propertyId=${A.propertyId}&limit=100`);
+    expect(list.status, JSON.stringify(list.body)).toBe(200);
+    const listed = list.body.items.find((i: { id: string }) => i.id === res.body.reservation.id);
+    expect(listed).toMatchObject({ total: plan.total, taxTotal: 14800 });
+
     // staff portal queue
     const queue = await desk('get', '/portal/bookings');
     const row = queue.body.items.find((i: { id: string }) => i.id === res.body.reservation.id);

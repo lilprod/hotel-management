@@ -132,6 +132,8 @@
     "occupancy": "Occupancy",
     "total": "Total",
     "roomTotal": "Accommodation total",
+    "taxTotal": "Taxes",
+    "grandTotal": "Total incl. taxes",
     "nightlyPrices": "Price per night",
     "notes": "Notes",
     "customFields": "Custom fields",

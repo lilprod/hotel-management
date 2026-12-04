@@ -106,6 +106,17 @@ export async function loadReservation(db: RepoDb, id: string): Promise<Reservati
   return { ...row, stayTaxes: await loadStayTaxes(taxDb as Pick<TransactionClient, 'tax'>, row.propertyId) };
 }
 
+/** Attaches the tax rules of each property to a page of dossiers (one query per property). */
+export async function withStayTaxes(db: RepoDb, rows: ReservationRow[]): Promise<ReservationRow[]> {
+  const taxDb = db as unknown as Partial<Pick<TransactionClient, 'tax'>>;
+  if (!taxDb.tax) return rows;
+  const byProperty = new Map<string, PricingData['taxes']>();
+  for (const id of new Set(rows.map((r) => r.propertyId))) {
+    byProperty.set(id, await loadStayTaxes(taxDb as Pick<TransactionClient, 'tax'>, id));
+  }
+  return rows.map((r) => ({ ...r, stayTaxes: byProperty.get(r.propertyId) ?? [] }));
+}
+
 export function toReservation(r: ReservationRow): ReservationDto {
   const rooms = r.reservationRooms.map((rr) => {
     const daily = parseNightPrices(rr.dailyPrices);

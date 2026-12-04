@@ -99,6 +99,9 @@ export interface Reservation {
   booker: Booker | null;
   currency: string;
   roomTotal: number;
+  /** Gross total of the stay, all taxes included. */
+  total?: number;
+  taxTotal?: number;
   penalty: Penalty | null;
   customFields: Record<string, unknown>;
   rooms: ReservationRoom[];

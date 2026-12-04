@@ -132,6 +132,8 @@
     "occupancy": "Occupation",
     "total": "Total",
     "roomTotal": "Total hébergement",
+    "taxTotal": "Taxes",
+    "grandTotal": "Total TTC",
     "nightlyPrices": "Prix par nuit",
     "notes": "Notes",
     "customFields": "Champs personnalisés",
