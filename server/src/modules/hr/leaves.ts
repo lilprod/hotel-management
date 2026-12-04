@@ -102,8 +102,14 @@ const toType = (t: {
 
 /** Types of the tenant; the usual Togolese set is created the first time none exists. */
 export async function listLeaveTypes(ctx: Ctx) {
-  let rows = await ctx.db.leaveType.findMany({ orderBy: [{ sort: 'asc' }, { code: 'asc' }] });
-  if (!rows.length) {
+  await ensureLeaveTypes(ctx);
+  const rows = await ctx.db.leaveType.findMany({ orderBy: [{ sort: 'asc' }, { code: 'asc' }] });
+  return { items: rows.map(toType) };
+}
+
+/** Creates the default set when the tenant has no type yet (first listing or first request). */
+async function ensureLeaveTypes(ctx: Ctx) {
+  if (!(await ctx.db.leaveType.findFirst({ select: { id: true } }))) {
     await ctx.db.leaveType.createMany({
       data: DEFAULT_TYPES.map((t, i) => ({
         tenantId: ctx.tenantId,
@@ -116,9 +122,7 @@ export async function listLeaveTypes(ctx: Ctx) {
       })),
       skipDuplicates: true,
     });
-    rows = await ctx.db.leaveType.findMany({ orderBy: [{ sort: 'asc' }, { code: 'asc' }] });
   }
-  return { items: rows.map(toType) };
 }
 
 export async function createLeaveType(ctx: Ctx, input: In<typeof leaveTypeBody>) {
@@ -299,6 +303,7 @@ export async function createLeave(ctx: Ctx, input: In<typeof leaveBody>) {
     e = mine;
   }
   if (input.approve) requirePermission(ctx, 'hr.leaves.manage', 'Only a manager approves a leave');
+  await ensureLeaveTypes(ctx);
   const type = must(
     await ctx.db.leaveType.findFirst({ where: { code: input.type } }),
     'Leave type',
@@ -345,14 +350,19 @@ export async function createLeave(ctx: Ctx, input: In<typeof leaveBody>) {
   const auto = (manager && input.approve) || !type.requiresApproval;
   const impactShifts = await shiftsInRange(ctx, e.id, input.fromDate, input.toDate);
   if (auto) {
-    const done = await decide(
-      ctx,
-      row,
-      'APPROVED',
-      { note: null, removeShifts: input.removeShifts },
-      { auto: true },
-    );
-    return done;
+    try {
+      return await decide(
+        ctx,
+        row,
+        'APPROVED',
+        { note: null, removeShifts: input.removeShifts },
+        { auto: true },
+      );
+    } catch (err) {
+      // The refused automatic approval must not leave a pending request behind.
+      await ctx.db.leave.delete({ where: { id: row.id } });
+      throw err;
+    }
   }
   // Notify the managers (in-app) that a request waits.
   const managers = await staffWith(ctx, p.propertyId, 'hr.leaves.manage');
@@ -619,6 +629,7 @@ export async function balances(ctx: Ctx, q: In<typeof balancesQuery>) {
 
 export async function setBalance(ctx: Ctx, input: In<typeof balanceBody>) {
   await loadEmployee(ctx, input.employeeId);
+  await ensureLeaveTypes(ctx);
   must(await ctx.db.leaveType.findFirst({ where: { code: input.typeCode } }), 'Leave type');
   const row = await ctx.db.leaveBalance.upsert({
     where: {

@@ -237,7 +237,7 @@ CREATE UNIQUE INDEX "time_entries_one_open_per_employee" ON "time_entries" ("emp
 
 ALTER TABLE "time_entries" ADD CONSTRAINT "time_entries_period_check"
   CHECK (clock_out_at IS NULL OR clock_out_at >= clock_in_at);
-ALTER TABLE "staff_schedules" ADD CONSTRAINT "staff_schedules_period_check" CHECK (end_at > start_at AND break_minutes >= 0);
+ALTER TABLE "staff_schedules" ADD CONSTRAINT "staff_schedules_break_check" CHECK (break_minutes >= 0);
 ALTER TABLE "shift_templates" ADD CONSTRAINT "shift_templates_values_check"
   CHECK (start_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND end_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'
          AND start_time <> end_time AND break_minutes >= 0);

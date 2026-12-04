@@ -851,27 +851,26 @@ export async function planning(ctx: Ctx, q: Body<typeof planningQuery>) {
       skills: t.skills,
       color: t.color,
       hoursSource: t.hoursSource,
-      hours: (t.hoursSource === 'HR'
-        ? (hr.get(t.employeeId)?.hours ?? [])
-        : t.hours
-      )
+      hours: (t.hoursSource === 'HR' ? (hr.get(t.employeeId)?.hours ?? []) : t.hours)
         .filter((h) => h.weekday === weekday)
         .map((h) => ({ startMin: h.startMin, endMin: h.endMin })),
     })),
     rooms: rooms.map((r) => ({ id: r.id, name: r.name, capabilities: r.capabilities })),
     appointments: appts.map((a) => toAppointment(a, p.timezone)),
-    unavailabilities: unav.map((u) => ({
-      id: u.id,
-      kind: u.kind,
-      therapistId: u.therapistId,
-      treatmentRoomId: u.treatmentRoomId,
-      localStart: localStamp(u.startAt < range.start ? range.start : u.startAt, p.timezone),
-      localEnd: localStamp(
-        u.endAt > range.end ? new Date(range.end.getTime() - 60_000) : u.endAt,
-        p.timezone,
-      ),
-      reason: u.reason,
-    })).concat(leaveSpans.map((l) => ({ ...l, reason: l.reason as string | null }))),
+    unavailabilities: unav
+      .map((u) => ({
+        id: u.id,
+        kind: u.kind,
+        therapistId: u.therapistId,
+        treatmentRoomId: u.treatmentRoomId,
+        localStart: localStamp(u.startAt < range.start ? range.start : u.startAt, p.timezone),
+        localEnd: localStamp(
+          u.endAt > range.end ? new Date(range.end.getTime() - 60_000) : u.endAt,
+          p.timezone,
+        ),
+        reason: u.reason,
+      }))
+      .concat(leaveSpans.map((l) => ({ ...l, reason: l.reason as string | null }))),
     nextDay: addDaysTo(q.date, 1),
   };
 }
