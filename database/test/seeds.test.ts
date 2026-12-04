@@ -442,10 +442,48 @@ describe('seeds', () => {
       expect(statuses).toContain('CHECKED_OUT');
       expect(statuses).toContain('CONFIRMED');
     }
+    // « Invoices and payments »: every portal account has an invoice and payments on its stay.
+    for (const [slug, numbers] of [
+      [LOME_SLUG, [1, 3, 5]],
+      [JESS_SLUG, [1, 7]],
+    ] as const) {
+      for (const n of numbers) {
+        const reservations = await admin.reservation.findMany({
+          where: { bookerGuestId: seedId(`guest:${slug}:${n}`) },
+          select: { id: true },
+        });
+        const folios = await admin.folio.findMany({
+          where: { reservationId: { in: reservations.map((r) => r.id) } },
+          select: { id: true, balance: true, invoices: true, folioPayments: true },
+        });
+        const invoices = folios.flatMap((f) => f.invoices);
+        const payments = folios.flatMap((f) => f.folioPayments);
+        expect(invoices.length, `${slug} guest ${n} invoices`).toBeGreaterThan(0);
+        expect(payments.length, `${slug} guest ${n} payments`).toBeGreaterThan(0);
+        // Invoice = what was charged (net + taxes), payments never exceed it.
+        for (const inv of invoices) expect(inv.total).toBe(inv.subtotal + inv.taxTotal);
+        for (const f of folios) {
+          const paid = f.folioPayments.reduce((a, p) => a + p.amount, 0n);
+          const charged = f.invoices.reduce((a, i) => a + i.total, 0n);
+          expect(f.balance).toBe(charged - paid);
+        }
+      }
+    }
+    // The past stay of Essi (Lomé) is invoiced FINAL and fully paid.
+    const finalInvoice = await admin.invoice.findFirstOrThrow({
+      where: {
+        tenantId: LOME_ID,
+        kind: 'FINAL',
+        folio: { reservation: { bookerGuestId: seedId(`guest:${LOME_SLUG}:5`) } },
+      },
+    });
+    expect(finalInvoice.status).toBe('PAID');
     const req = await admin.bookingRequest.findMany({ where: { tenantId: KPALIME_ID } });
     expect(req).toHaveLength(1);
     expect(req[0]!.phone).toMatch(/^\+228/);
-    expect(await admin.setting.count({ where: { tenantId: LOME_ID, key: 'portal.deposit_percent' } })).toBe(1);
+    expect(
+      await admin.setting.count({ where: { tenantId: LOME_ID, key: 'portal.deposit_percent' } }),
+    ).toBe(1);
   });
 
   it('stores money as integer XOF amounts', async () => {
@@ -719,7 +757,9 @@ describe('seeds relative to today (demo-today)', () => {
     expect(appts.length).toBe(4);
     for (const a of appts) expect(within(a.startAt)).toBe(true);
     expect(
-      appts.filter((a) => a.startAt.toISOString().slice(0, 10) === today.toISOString().slice(0, 10)),
+      appts.filter(
+        (a) => a.startAt.toISOString().slice(0, 10) === today.toISOString().slice(0, 10),
+      ),
     ).toHaveLength(2);
     const tables = await admin.tableReservation.findMany({ where: { tenantId: LOME_ID } });
     expect(tables.length).toBeGreaterThanOrEqual(4);
@@ -742,6 +782,7 @@ describe('seeds relative to today (demo-today)', () => {
     }
     const counts = await admin.minibarCount.findMany({ where: { tenantId: LOME_ID } });
     expect(counts.length).toBeGreaterThan(0);
-    for (const c of counts) expect(Math.abs(c.countedAt.getTime() - today.getTime())).toBeLessThan(86_400_000);
+    for (const c of counts)
+      expect(Math.abs(c.countedAt.getTime() - today.getTime())).toBeLessThan(86_400_000);
   });
 });
