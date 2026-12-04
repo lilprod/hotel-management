@@ -132,6 +132,27 @@ export const portalAuthRouter = createModuleRouter()
   })
   .route({
     method: 'post',
+    path: '/magic-link',
+    tags,
+    public: true,
+    summary: 'Send a 15-min single-use sign-in link; always 202',
+    request: { body: forgotBody },
+    status: 202,
+    responses: { 202: { description: 'Accepted', schema: acceptedResponse } },
+    handler: (req) => portal.requestMagicLink(req, req.valid.body),
+  })
+  .route({
+    method: 'post',
+    path: '/magic-link/consume',
+    tags,
+    public: true,
+    summary: 'Sign in with a magic link (also verifies the e-mail address)',
+    request: { body: z.object({ token: z.string().min(20).max(200) }) },
+    responses: { 200: { description: 'Session', schema: tokenResponse } },
+    handler: (req, res) => portal.consumeMagicLink(req, res, req.valid.body),
+  })
+  .route({
+    method: 'post',
     path: '/password/forgot',
     tags,
     public: true,

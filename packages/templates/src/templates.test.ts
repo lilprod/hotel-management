@@ -29,7 +29,7 @@ const data = {
 describe('default templates', () => {
   it('ships every expected code in FR and EN with whitelisted variables only', () => {
     const codes = DEFAULT_TEMPLATES.map((t) => t.code);
-    expect(codes).toHaveLength(25);
+    expect(codes).toHaveLength(29);
     for (const t of DEFAULT_TEMPLATES)
       for (const l of ['fr', 'en'] as const) {
         const c = t.content[l];
@@ -343,6 +343,38 @@ describe('guest and billing notices wired by the modules', () => {
     low_stock_alert: {
       hotel,
       stock: { item: 'Riz parfumé', warehouse: 'Cuisine', qty: 4, min: 10, unit: 'kg', url: '' },
+    },
+    portal_magic_link: {
+      guest,
+      hotel,
+      magic: { url: 'https://hotel.example/magic?token=abc', expiresInMinutes: 15 },
+    },
+    portal_booking_received: {
+      guest,
+      hotel,
+      reservation: {
+        number: 'R-77',
+        checkIn: '2026-12-10',
+        checkOut: '2026-12-12',
+        nights: 2,
+        guests: 2,
+        roomType: 'Double',
+        total: { amount: 90000, currency: 'XOF' },
+        expiresAt: '2026-12-05T10:00:00.000Z',
+      },
+      deposit: { declared: true, amount: { amount: 27000, currency: 'XOF' } },
+      portal: { url: 'https://hotel.example/account' },
+    },
+    portal_deposit_rejected: {
+      guest,
+      hotel,
+      reservation: { number: 'R-77' },
+      deposit: { amount: { amount: 27000, currency: 'XOF' }, reason: 'Référence introuvable' },
+    },
+    booking_request_received: {
+      guest,
+      hotel,
+      reservation: { checkIn: '2026-12-10', checkOut: '2026-12-12', nights: 2, guests: 2 },
     },
     payment_declaration_rejected: {
       owner: { name: 'Ama Kodjo' },

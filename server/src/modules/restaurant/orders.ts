@@ -407,12 +407,13 @@ export async function createOrder(ctx: Ctx, input: z.infer<typeof createOrderBod
         roomId,
         stayId: stay?.stayId ?? null,
         guestId,
-        waiterId: ctx.userId,
+        // Portal (guest) orders have no staff actor: '' → NULL.
+        waiterId: ctx.userId || null,
         covers: input.covers ?? null,
         notes: input.notes ?? null,
         currency: (await tx.property.findFirstOrThrow({ where: { id: outlet.propertyId } }))
           .currency,
-        createdBy: ctx.userId,
+        createdBy: ctx.userId || null,
       },
       include: orderInclude,
     });

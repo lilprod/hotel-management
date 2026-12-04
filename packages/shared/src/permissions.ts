@@ -24,6 +24,8 @@ export const PERMISSION_CATALOG = {
   groups: ['read', 'manage'],
   city_ledger: ['read', 'manage'],
   loyalty: ['read', 'manage', 'adjust'],
+  // L15: customer portal queues (portal bookings, declared deposits, requests, erasure).
+  portal: ['read', 'manage'],
   hr: [
     'read',
     'manage',
@@ -176,6 +178,7 @@ const OPERATIONAL_MODULES: readonly PermissionModule[] = [
   'groups',
   'city_ledger',
   'loyalty',
+  'portal',
   'hr',
   'tasks',
   'messaging',
@@ -236,6 +239,9 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'lost_found.*',
     // L9b: the loyalty tab of the guest file (balance, tier, history).
     'loyalty.read',
+    // L15: portal queues of the reception (bookings, declared deposits, guest requests).
+    'portal.read',
+    'portal.manage',
     // L10: every operational employee clocks in, reads the planning and their own tasks.
     'hr.self',
     'tasks.read',

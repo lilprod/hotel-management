@@ -14,7 +14,9 @@ export type RealtimeTarget =
   /** `t:{tid}:p:{payload.propertyId}`. */
   | 'property'
   /** `t:{tid}:dept:{d}` for each `payload.departments` entry (e.g. HOUSEKEEPING, FRONT_DESK). */
-  | 'department';
+  | 'department'
+  /** `t:{tid}:g:{payload.guestAccountId}` — the portal room of one guest account. */
+  | 'guest';
 
 export interface DomainEvent {
   id: string;
