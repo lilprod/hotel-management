@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 
 import { useFeatures } from '../api/portal';
 import { useTenantBranding } from '../branding';
-import { demoAddress, demoHours, pick } from '../demo-content';
+import { useContact } from '../lib/useContact';
 import { portalRoutes } from '../routes';
 import { Icon } from './Icon';
 
@@ -13,11 +13,10 @@ const exploreRoutes = portalRoutes.filter((r) =>
 const stayRoutes = portalRoutes.filter((r) => ['booking', 'account'].includes(r.key));
 
 export function SiteFooter() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const branding = useTenantBranding();
   const features = useFeatures();
-  const contact = branding.contact;
-  const address = contact?.address || pick(demoAddress, i18n.language);
+  const contact = useContact();
 
   return (
     <footer className="site-footer">
@@ -55,26 +54,35 @@ export function SiteFooter() {
         <div className="footer-contact">
           <h2 className="footer-title">{t('site:footer.contact')}</h2>
           <ul>
-            <li>
-              <Icon name="pin" size={18} />
-              <span>{address}</span>
-            </li>
-            {contact?.phone ? (
+            {contact.address ? (
+              <li>
+                <Icon name="pin" size={18} />
+                <span>{contact.address}</span>
+              </li>
+            ) : null}
+            {contact.phone ? (
               <li>
                 <Icon name="phone" size={18} />
                 <a href={`tel:${contact.phone.replace(/\s+/g, '')}`}>{contact.phone}</a>
               </li>
             ) : null}
-            {contact?.email ? (
+            {contact.email ? (
               <li>
                 <Icon name="mail" size={18} />
                 <a href={`mailto:${contact.email}`}>{contact.email}</a>
               </li>
             ) : null}
-            <li>
-              <Icon name="clock" size={18} />
-              <span>{pick(demoHours, i18n.language)}</span>
-            </li>
+            {contact.checkinTime || contact.checkoutTime ? (
+              <li>
+                <Icon name="clock" size={18} />
+                <span>
+                  {t('home:contact.times', {
+                    checkin: contact.checkinTime ?? '-',
+                    checkout: contact.checkoutTime ?? '-',
+                  })}
+                </span>
+              </li>
+            ) : null}
           </ul>
         </div>
       </div>

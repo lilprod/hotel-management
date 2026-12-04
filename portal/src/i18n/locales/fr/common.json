@@ -6,6 +6,8 @@
   "french": "Français",
   "english": "English",
   "loading": "Chargement…",
+  "dateFormat": "JJ/MM/AAAA",
+  "openCalendar": "Ouvrir le calendrier",
   "footer": "Tous droits réservés.",
   "notFound": {
     "title": "Page introuvable",

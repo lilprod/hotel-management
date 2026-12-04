@@ -24,6 +24,10 @@ const RES = (over: Partial<MyReservation> = {}): MyReservation => ({
   children: 0,
   currency: 'XOF',
   total: 60000,
+  subtotal: 60000,
+  taxTotal: 0,
+  taxes: [],
+  depositDue: 18000,
   expiresAt: null,
   rooms: [{ id: 'rr1', roomType: 'Chambre Standard', roomNumber: null, adults: 2, children: 0 }],
   deposits: [],
@@ -131,7 +135,7 @@ describe('account area', () => {
     renderApp('/account/reservations/r1');
     const departure = await screen.findByLabelText('Départ');
     await user.clear(departure);
-    await user.type(departure, '2026-12-23');
+    await user.type(departure, '23/12/2026');
     await user.click(screen.getByRole('button', { name: 'Calculer le nouveau prix' }));
     expect(await screen.findByText(/nouveau total/)).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false);

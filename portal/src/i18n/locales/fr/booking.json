@@ -59,5 +59,10 @@
     "submit": "Envoyer ma demande",
     "doneTitle": "Demande envoyée",
     "done": "Merci, l'hôtel revient vers vous très vite. Un accusé de réception vous a été envoyé par e-mail."
+  },
+  "price": {
+    "net": "Hébergement HT",
+    "total": "Total TTC",
+    "summary": "Détail du prix"
   }
 }

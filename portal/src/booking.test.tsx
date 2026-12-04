@@ -37,7 +37,22 @@ const AVAILABILITY = (deposit: Partial<Availability['options']['deposit']> = {})
       maxAdults: 2,
       amenities: [],
       photos: [],
-      ratePlans: [{ ratePlanId: 'rp1', name: 'BB', mealPlan: null, total: 60000, currency: 'XOF' }],
+      ratePlans: [
+        {
+          ratePlanId: 'rp1',
+          name: 'BB',
+          mealPlan: null,
+          total: 74800,
+          subtotal: 60000,
+          taxTotal: 14800,
+          taxes: [
+            { code: 'TVA18', name: 'TVA 18 %', inclusive: false, amount: 10800 },
+            { code: 'TAXE_SEJOUR', name: 'Taxe de séjour', inclusive: false, amount: 4000 },
+          ],
+          depositAmount: 22440,
+          currency: 'XOF',
+        },
+      ],
     },
   ],
 });
@@ -49,7 +64,13 @@ const RESULT = {
     status: 'PENDING',
     arrival: '2026-12-20',
     departure: '2026-12-22',
-    total: 60000,
+    total: 74800,
+    subtotal: 60000,
+    taxTotal: 14800,
+    taxes: [
+      { code: 'TVA18', name: 'TVA 18 %', inclusive: false, amount: 10800 },
+      { code: 'TAXE_SEJOUR', name: 'Taxe de séjour', inclusive: false, amount: 4000 },
+    ],
     currency: 'XOF',
     expiresAt: '2026-12-05T10:00:00.000Z',
   },
@@ -80,7 +101,7 @@ describe('booking path', () => {
     renderApp(URL_PATH);
 
     expect(await screen.findByText('Chambre Standard')).toBeInTheDocument();
-    expect(screen.getByText(/60\s?000/u)).toBeInTheDocument();
+    expect(screen.getByText(/74\s?800/u)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Choisir Chambre Standard' }));
 
     await user.type(screen.getByLabelText('Prénom'), 'Afi');

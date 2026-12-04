@@ -8,7 +8,7 @@ import { AccommodationCard } from '../components/AccommodationCard';
 import { Gallery } from '../components/Gallery';
 import { Icon } from '../components/Icon';
 import { PageHero } from '../components/PageHero';
-import { demoGalleries, demoSections, pick } from '../demo-content';
+import { demoGalleries, pick } from '../demo-content';
 import type { SectionId } from '../demo-content';
 import { Reveal } from '../lib/Reveal';
 import { accommodationCards } from '../site-content';
@@ -41,7 +41,7 @@ export default function SectionPage({ section }: { section: SectionKey }) {
   const { site } = useSite();
   const gallery = demoGalleries[section].map((g) => ({ demo: g.photo, alt: pick(g.alt, lang) }));
 
-  // The hotel's own offers when the API answered; the demo content otherwise.
+  // The hotel's own offers only (nothing before the storefront answered).
   const offers: Offer[] =
     section === 'accommodations'
       ? []
@@ -70,14 +70,7 @@ export default function SectionPage({ section }: { section: SectionKey }) {
                 currency: x.currency,
                 ...(x.durationMin ? { duration: `${x.durationMin} min` } : {}),
               }))
-            : demoSections[section].offers.map((o) => ({
-                key: o.name.fr,
-                name: pick(o.name, lang),
-                desc: pick(o.desc, lang),
-                ...(o.price ? { price: o.price } : {}),
-                currency: 'XOF',
-                ...(o.duration ? { duration: pick(o.duration, lang) } : {}),
-              }));
+            : [];
   const intro =
     section === 'spa'
       ? site?.spa?.text

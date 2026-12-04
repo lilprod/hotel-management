@@ -68,7 +68,8 @@ let booting: Promise<void> | null = null;
 export function bootstrapSession(): Promise<void> {
   booting ??= (async () => {
     try {
-      if (!(await apiClient.refresh())) {
+      // No session hint (no CSRF cookie) = anonymous visitor: a refresh would be a certain 403.
+      if (!apiClient.hasSessionHint() || !(await apiClient.refresh())) {
         useSessionStore.getState().clearSession();
         return;
       }

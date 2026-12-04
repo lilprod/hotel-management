@@ -9,10 +9,8 @@ import { ContactBlock } from '../components/ContactBlock';
 import { Icon } from '../components/Icon';
 import { Photo } from '../components/Photo';
 import { SearchBar } from '../components/SearchBar';
-import { Testimonials } from '../components/Testimonials';
 import { useTenantBranding } from '../branding';
-import { demoHighlights } from '../demo-content';
-import { accommodationCards } from '../site-content';
+import { accommodationCards, highlightsOf } from '../site-content';
 import { Reveal } from '../lib/Reveal';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import type { DemoPhotoKey } from '../media/photos';
@@ -80,9 +78,10 @@ export default function HomePage() {
         </div>
       </section>
 
+      {highlightsOf(site).length ? (
       <section className="highlights" aria-label={t('home:highlights.label')}>
         <ul className="container highlights-list">
-          {demoHighlights.map((h) => (
+          {highlightsOf(site).map((h) => (
             <li key={h.key}>
               <Icon name={h.icon} size={28} />
               <span>{t(`home:highlights.${h.key}`)}</span>
@@ -90,6 +89,7 @@ export default function HomePage() {
           ))}
         </ul>
       </section>
+      ) : null}
 
       <section id="accommodations" className="section" aria-labelledby="units-title">
         <div className="container">
@@ -145,7 +145,6 @@ export default function HomePage() {
           </section>
         ))}
 
-      <Testimonials />
       <ContactBlock />
     </>
   );

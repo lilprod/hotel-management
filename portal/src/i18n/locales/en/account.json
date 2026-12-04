@@ -29,7 +29,10 @@
     "declare": "Declare a deposit",
     "method": "Payment method",
     "reference": "Transaction reference",
-    "submit": "Declare my deposit"
+    "submit": "Declare my deposit",
+    "complement": "Top up my deposit",
+    "due": "Still due to reach the requested deposit: {{amount}}.",
+    "submitComplement": "Declare the top-up"
   },
   "reservations": {
     "title": "My bookings",
@@ -105,7 +108,10 @@
   "privacy": {
     "title": "Privacy",
     "consents": "My consents",
-    "purpose": { "MARKETING": "Offers and news", "PROFILING": "Personalisation" },
+    "purpose": {
+      "MARKETING": "Offers and news",
+      "PROFILING": "Personalisation"
+    },
     "purposeHelp": {
       "MARKETING": "Receive the hotel's offers.",
       "PROFILING": "Tailor suggestions to my stays."

@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 
 import { useTenantBranding } from '../branding';
-import { demoAddress, demoHours, pick } from '../demo-content';
 import { Reveal } from '../lib/Reveal';
+import { useContact } from '../lib/useContact';
 import { Icon } from './Icon';
 
 /** Schematic coastline map: an illustration, no external map or tracking. */
@@ -53,10 +53,9 @@ function MapIllustration({ label, pin }: { label: string; pin: string }) {
 }
 
 export function ContactBlock() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const branding = useTenantBranding();
-  const contact = branding.contact;
-  const address = contact?.address || pick(demoAddress, i18n.language);
+  const contact = useContact();
 
   return (
     <section className="section contact" aria-labelledby="contact-title">
@@ -67,14 +66,16 @@ export function ContactBlock() {
           </h2>
           <p className="section-lead">{t('home:contact.lead')}</p>
           <dl className="contact-list">
-            <div>
-              <dt>
-                <Icon name="pin" size={20} />
-                <span>{t('home:contact.address')}</span>
-              </dt>
-              <dd>{address}</dd>
-            </div>
-            {contact?.phone ? (
+            {contact.address ? (
+              <div>
+                <dt>
+                  <Icon name="pin" size={20} />
+                  <span>{t('home:contact.address')}</span>
+                </dt>
+                <dd>{contact.address}</dd>
+              </div>
+            ) : null}
+            {contact.phone ? (
               <div>
                 <dt>
                   <Icon name="phone" size={20} />
@@ -85,7 +86,7 @@ export function ContactBlock() {
                 </dd>
               </div>
             ) : null}
-            {contact?.email ? (
+            {contact.email ? (
               <div>
                 <dt>
                   <Icon name="mail" size={20} />
@@ -96,13 +97,20 @@ export function ContactBlock() {
                 </dd>
               </div>
             ) : null}
-            <div>
-              <dt>
-                <Icon name="clock" size={20} />
-                <span>{t('home:contact.hours')}</span>
-              </dt>
-              <dd>{pick(demoHours, i18n.language)}</dd>
-            </div>
+            {contact.checkinTime || contact.checkoutTime ? (
+              <div>
+                <dt>
+                  <Icon name="clock" size={20} />
+                  <span>{t('home:contact.hours')}</span>
+                </dt>
+                <dd>
+                  {t('home:contact.times', {
+                    checkin: contact.checkinTime ?? '-',
+                    checkout: contact.checkoutTime ?? '-',
+                  })}
+                </dd>
+              </div>
+            ) : null}
           </dl>
         </Reveal>
         <Reveal className="contact-map" delay={120}>

@@ -8,6 +8,7 @@ import { formatMoney, money } from '@hm/shared';
 import { mePatch, mePost, meGet, newIdempotencyKey, qk } from '../../api/portal';
 import type { DepositMethod, MyReservation } from '../../api/portal';
 import { useApiError } from '../../auth/useApiError';
+import { DateField } from '../../components/DateField';
 import { AccountShell, shortDate } from './AccountShell';
 
 type Scope = 'upcoming' | 'past';
@@ -173,6 +174,8 @@ function DeclareDeposit({
 }) {
   const { t } = useTranslation('account');
   const toMessage = useApiError();
+  // A CONFIRMED stay only takes a complementary deposit (the part still due).
+  const complement = reservation.status === 'CONFIRMED';
   const [method, setMethod] = useState<DepositMethod>('MIXX');
   const [reference, setReference] = useState('');
   const key = useRef(newIdempotencyKey());
@@ -188,13 +191,20 @@ function DeclareDeposit({
   return (
     <form
       className="panel"
-      aria-label={t('deposit.declare')}
+      aria-label={t(complement ? 'deposit.complement' : 'deposit.declare')}
       onSubmit={(e) => {
         e.preventDefault();
         if (reference.trim().length >= 3) m.mutate();
       }}
     >
-      <h2 className="section-title">{t('deposit.declare')}</h2>
+      <h2 className="section-title">{t(complement ? 'deposit.complement' : 'deposit.declare')}</h2>
+      {complement ? (
+        <p>
+          {t('deposit.due', {
+            amount: formatMoney(money(reservation.depositDue, reservation.currency)),
+          })}
+        </p>
+      ) : null}
       <div className="field">
         <label htmlFor="dep-method">{t('deposit.method')}</label>
         <select
@@ -223,7 +233,7 @@ function DeclareDeposit({
         className="button"
         disabled={m.isPending || reference.trim().length < 3}
       >
-        {t('deposit.submit')}
+        {t(complement ? 'deposit.submitComplement' : 'deposit.submit')}
       </button>
     </form>
   );
@@ -264,20 +274,18 @@ function Modify({ reservation, onDone }: { reservation: MyReservation; onDone: (
       <h2 className="section-title">{t('modify.title')}</h2>
       <div className="field">
         <label htmlFor="m-arrival">{t('modify.arrival')}</label>
-        <input
+        <DateField
           id="m-arrival"
-          type="date"
           value={arrival}
-          onChange={(e) => (setQuote(null), setArrival(e.target.value))}
+          onChange={(v) => (setQuote(null), setArrival(v))}
         />
       </div>
       <div className="field">
         <label htmlFor="m-departure">{t('modify.departure')}</label>
-        <input
+        <DateField
           id="m-departure"
-          type="date"
           value={departure}
-          onChange={(e) => (setQuote(null), setDeparture(e.target.value))}
+          onChange={(v) => (setQuote(null), setDeparture(v))}
         />
       </div>
       <div className="field">

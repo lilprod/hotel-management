@@ -19,7 +19,8 @@
     "wifi": "Free Wi-Fi",
     "shuttle": "Airport shuttle",
     "restaurant": "Restaurant",
-    "spa": "Spa"
+    "spa": "Spa",
+    "activities": "Activities"
   },
   "accommodations": {
     "title": "Our accommodations",
@@ -73,6 +74,7 @@
     "email": "Email",
     "hours": "Front desk",
     "map": "Schematic map showing how to reach the hotel",
-    "pin": "Hotel"
+    "pin": "Hotel",
+    "times": "Check-in from {{checkin}}, check-out before {{checkout}}"
   }
 }

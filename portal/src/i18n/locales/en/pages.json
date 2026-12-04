@@ -57,7 +57,9 @@
       "checkoutAfterCheckin": "Departure must be after arrival.",
       "adultsInvalid": "Enter between 1 and 10 adults.",
       "childrenInvalid": "Enter between 0 and 10 children."
-    }
+    },
+    "requestAsideTitle": "No commitment",
+    "requestAside": "Send your dates and the number of guests: the front desk team will reply. This request commits neither you nor the hotel."
   },
   "account": {
     "title": "My account",

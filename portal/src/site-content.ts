@@ -1,6 +1,5 @@
 import type { SiteContent, UnitType } from './api/portal';
 import type { IconName } from './components/Icon';
-import { demoAccommodations } from './demo-content';
 import type { DemoAccommodation } from './demo-content';
 import type { DemoPhotoKey } from './media/photos';
 
@@ -31,7 +30,25 @@ export function unitToCard(u: UnitType, index: number): DemoAccommodation {
   };
 }
 
-/** The hotel's own unit types when the API answered with some, the demo catalogue otherwise. */
+/** The hotel's own unit types only: nothing is shown before (or without) the tenant's data. */
 export function accommodationCards(site: SiteContent | undefined): DemoAccommodation[] {
-  return site && site.unitTypes.length ? site.unitTypes.map(unitToCard) : demoAccommodations;
+  return site ? site.unitTypes.map(unitToCard) : [];
+}
+
+const AMENITY_HIGHLIGHTS = ['pool', 'wifi', 'shuttle'] as const;
+
+/**
+ * Selling points of the hotel, all derived from the tenant: the amenities of its unit types and
+ * the modules of its plan (restaurant, spa, activities). No claim the tenant did not make.
+ */
+export function highlightsOf(site: SiteContent | undefined): { icon: IconName; key: string }[] {
+  if (!site) return [];
+  const amenities = new Set(site.unitTypes.flatMap((u) => u.amenities));
+  const out: { icon: IconName; key: string }[] = AMENITY_HIGHLIGHTS.filter((k) =>
+    amenities.has(k),
+  ).map((k) => ({ icon: k as IconName, key: k }));
+  if (site.features.restaurant) out.push({ icon: 'restaurant', key: 'restaurant' });
+  if (site.features.spa) out.push({ icon: 'spa', key: 'spa' });
+  if (site.features.activities) out.push({ icon: 'compass', key: 'activities' });
+  return out;
 }

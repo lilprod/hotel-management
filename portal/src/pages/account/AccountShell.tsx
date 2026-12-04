@@ -42,11 +42,4 @@ export function AccountShell({ title, children }: { title: string; children: Rea
   );
 }
 
-/** Calendar days (`YYYY-MM-DD`) are shown as is; timestamps in the viewer's time zone. */
-export function shortDate(iso: string, locale: string): string {
-  const day = iso.length === 10;
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    ...(day ? { timeZone: 'UTC' } : {}),
-  }).format(new Date(iso));
-}
+export { shortDate } from '../../lib/dates';

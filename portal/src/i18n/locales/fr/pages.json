@@ -57,7 +57,9 @@
       "checkoutAfterCheckin": "Le départ doit être après l'arrivée.",
       "adultsInvalid": "Indiquez entre 1 et 10 adultes.",
       "childrenInvalid": "Indiquez entre 0 et 10 enfants."
-    }
+    },
+    "requestAsideTitle": "Sans engagement",
+    "requestAside": "Envoyez vos dates et le nombre de voyageurs : l'équipe de la réception vous répond. Cette demande n'engage ni vous ni l'hôtel."
   },
   "account": {
     "title": "Mon compte",

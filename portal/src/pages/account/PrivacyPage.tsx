@@ -61,7 +61,7 @@ export function PrivacyPage() {
           const granted = cur?.granted ?? false;
           return (
             <li key={p} className="card">
-              <div className="check">
+              <div className="consent-row">
                 <input
                   id={`consent-${p}`}
                   type="checkbox"

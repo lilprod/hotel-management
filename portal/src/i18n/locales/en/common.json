@@ -6,6 +6,8 @@
   "french": "Français",
   "english": "English",
   "loading": "Loading…",
+  "dateFormat": "DD/MM/YYYY",
+  "openCalendar": "Open the calendar",
   "footer": "All rights reserved.",
   "notFound": {
     "title": "Page not found",

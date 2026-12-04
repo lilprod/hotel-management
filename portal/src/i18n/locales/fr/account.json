@@ -29,7 +29,10 @@
     "declare": "Déclarer un acompte",
     "method": "Moyen de paiement",
     "reference": "Référence de la transaction",
-    "submit": "Déclarer mon acompte"
+    "submit": "Déclarer mon acompte",
+    "complement": "Compléter mon acompte",
+    "due": "Reste à verser pour atteindre l'acompte demandé : {{amount}}.",
+    "submitComplement": "Déclarer le complément"
   },
   "reservations": {
     "title": "Mes réservations",
@@ -105,7 +108,10 @@
   "privacy": {
     "title": "Confidentialité",
     "consents": "Mes consentements",
-    "purpose": { "MARKETING": "Offres et actualités", "PROFILING": "Personnalisation" },
+    "purpose": {
+      "MARKETING": "Offres et actualités",
+      "PROFILING": "Personnalisation"
+    },
     "purposeHelp": {
       "MARKETING": "Recevoir les offres de l'hôtel.",
       "PROFILING": "Adapter les propositions à mes séjours."
@@ -119,7 +125,11 @@
     "erasureConfirm": "Je demande l'effacement de mes données",
     "erasureButton": "Demander l'effacement",
     "pending": "Votre demande du {{date}} est en cours de traitement par l'hôtel.",
-    "decision": { "DONE": "Demande traitée", "REJECTED": "Demande refusée", "PENDING": "En cours" }
+    "decision": {
+      "DONE": "Demande traitée",
+      "REJECTED": "Demande refusée",
+      "PENDING": "En cours"
+    }
   },
   "magic": {
     "title": "Connexion par lien",

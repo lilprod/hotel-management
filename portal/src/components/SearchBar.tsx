@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
+import { DateField } from './DateField';
 import { Icon } from './Icon';
 
 export interface StaySearch {
@@ -67,12 +68,11 @@ export function SearchBar() {
           <Icon name="calendar" size={18} />
           {t('home:search.checkIn')}
         </label>
-        <input
+        <DateField
           id={id('in')}
-          type="date"
           value={checkIn}
           min={isoDate(0)}
-          onChange={(e) => onCheckIn(e.target.value)}
+          onChange={onCheckIn}
           required
         />
       </div>
@@ -81,12 +81,11 @@ export function SearchBar() {
           <Icon name="calendar" size={18} />
           {t('home:search.checkOut')}
         </label>
-        <input
+        <DateField
           id={id('out')}
-          type="date"
           value={checkOut}
           min={checkIn || isoDate(0)}
-          onChange={(e) => setCheckOut(e.target.value)}
+          onChange={setCheckOut}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? id('error') : undefined}
           required

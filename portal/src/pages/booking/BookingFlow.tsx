@@ -24,9 +24,11 @@ import type {
   BookingBody,
   BookingResult,
   DepositMethod,
+  TaxLine,
 } from '../../api/portal';
 import { useMeStore } from '../../auth/session';
 import { useApiError } from '../../auth/useApiError';
+import { shortDate } from '../../lib/dates';
 import './booking.css';
 
 export interface Search {
@@ -81,6 +83,41 @@ function FieldError({ id, message }: { id: string; message: string | undefined }
       {t(message)}
     </p>
   ) : null;
+}
+
+/** HT, every tax, TTC: the figures the server computed (same as the stored reservation). */
+function PriceSummary({
+  subtotal,
+  taxes,
+  total,
+  currency,
+}: {
+  subtotal: number;
+  taxes: TaxLine[];
+  total: number;
+  currency: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <dl className="price-summary" aria-label={t('booking:price.summary')}>
+      <div>
+        <dt>{t('booking:price.net')}</dt>
+        <dd>{formatMoney(money(subtotal, currency))}</dd>
+      </div>
+      {taxes
+        .filter((x) => x.amount !== 0)
+        .map((x) => (
+          <div key={x.code}>
+            <dt>{x.name}</dt>
+            <dd>{formatMoney(money(x.amount, currency))}</dd>
+          </div>
+        ))}
+      <div className="price-total">
+        <dt>{t('booking:price.total')}</dt>
+        <dd>{formatMoney(money(total, currency))}</dd>
+      </div>
+    </dl>
+  );
 }
 
 const aria = (id: string, message: string | undefined) => ({
@@ -225,7 +262,7 @@ function ContactStep({
   onBack: () => void;
   onDone: (r: BookingResult) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toMessage = useApiError();
   const me = useMeStore((s) => s.me);
   const signedIn = useSessionStore((s) => s.status === 'authenticated') && !!me;
@@ -254,7 +291,8 @@ function ContactStep({
   const [receipt, setReceipt] = useState<{ id: string; name: string } | null>(null);
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const attempt = useRef<{ body: string; key: string } | null>(null);
-  const depositAmount = Math.floor((plan.total * options.deposit.percent) / 100);
+  // Announced by the server: the same amount it records on validation.
+  const depositAmount = plan.depositAmount;
 
   const upload = useMutation({
     mutationFn: (file: File) => uploadReceipt(file),
@@ -326,14 +364,20 @@ function ContactStep({
       <p className="flow-recap">
         {t('booking:contact.recap', {
           name: chosen.item.name,
-          checkIn: search.checkIn,
-          checkOut: search.checkOut,
+          checkIn: shortDate(search.checkIn, i18n.language),
+          checkOut: shortDate(search.checkOut, i18n.language),
           total: formatMoney(money(plan.total, plan.currency)),
         })}{' '}
         <button type="button" className="text-link" onClick={onBack}>
           {t('booking:contact.change')}
         </button>
       </p>
+      <PriceSummary
+        subtotal={plan.subtotal}
+        taxes={plan.taxes}
+        total={plan.total}
+        currency={plan.currency}
+      />
       <form
         noValidate
         onSubmit={onSubmit}
@@ -535,9 +579,18 @@ function Confirmation({
         {t('booking:done.number')} <strong>{r.number}</strong>
       </p>
       <p>
-        {t('booking:done.stay', { checkIn: r.arrival, checkOut: r.departure })} ·{' '}
-        <strong>{formatMoney(money(r.total, r.currency))}</strong>
+        {t('booking:done.stay', {
+          checkIn: shortDate(r.arrival, i18n.language),
+          checkOut: shortDate(r.departure, i18n.language),
+        })}{' '}
+        · <strong>{formatMoney(money(r.total, r.currency))}</strong>
       </p>
+      <PriceSummary
+        subtotal={r.subtotal}
+        taxes={r.taxes}
+        total={r.total}
+        currency={r.currency}
+      />
       <p className="notice notice-ok">
         {result.deposit
           ? t('booking:done.depositDeclared', {

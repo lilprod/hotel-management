@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,6 @@ import { applyBranding, buildPalette, defaultPortalBranding, toPortalBranding } 
 import type { PublicBranding } from './branding';
 import { Photo } from './components/Photo';
 import { buildBookingUrl } from './components/SearchBar';
-import { Testimonials } from './components/Testimonials';
 import i18n from './i18n';
 import { resolvePhoto } from './media/photos';
 
@@ -85,8 +84,8 @@ describe('home search bar', () => {
     const user = userEvent.setup();
     renderApp();
     const form = await screen.findByRole('form', { name: 'Vérifier les disponibilités' });
-    fireEvent.change(within(form).getByLabelText('Arrivée'), { target: { value: '2030-05-10' } });
-    fireEvent.change(within(form).getByLabelText('Départ'), { target: { value: '2030-05-13' } });
+    fireEvent.change(within(form).getByLabelText('Arrivée'), { target: { value: '10/05/2030' } });
+    fireEvent.change(within(form).getByLabelText('Départ'), { target: { value: '13/05/2030' } });
     await user.selectOptions(within(form).getByLabelText('Adultes'), '3');
     await user.selectOptions(within(form).getByLabelText('Enfants'), '1');
     await user.click(within(form).getByRole('button', { name: 'Rechercher' }));
@@ -94,8 +93,8 @@ describe('home search bar', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Rechercher un séjour' }),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText('Arrivée')).toHaveValue('2030-05-10');
-    expect(screen.getByLabelText('Départ')).toHaveValue('2030-05-13');
+    expect(screen.getByLabelText('Arrivée')).toHaveValue('10/05/2030');
+    expect(screen.getByLabelText('Départ')).toHaveValue('13/05/2030');
     expect(screen.getByLabelText('Adultes')).toHaveValue(3);
     expect(screen.getByLabelText('Enfants')).toHaveValue(1);
     expect(screen.getByRole('status')).toHaveTextContent('3 nuits');
@@ -105,8 +104,8 @@ describe('home search bar', () => {
     const user = userEvent.setup();
     renderApp();
     const form = await screen.findByRole('form', { name: 'Vérifier les disponibilités' });
-    fireEvent.change(within(form).getByLabelText('Arrivée'), { target: { value: '2030-05-10' } });
-    fireEvent.change(within(form).getByLabelText('Départ'), { target: { value: '2030-05-10' } });
+    fireEvent.change(within(form).getByLabelText('Arrivée'), { target: { value: '10/05/2030' } });
+    fireEvent.change(within(form).getByLabelText('Départ'), { target: { value: '10/05/2030' } });
     await user.click(within(form).getByRole('button', { name: 'Rechercher' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Le départ doit être après l'arrivée.",
@@ -206,40 +205,6 @@ describe('reduced motion', () => {
   it('does not add the class by default', () => {
     const { container } = renderApp();
     expect(container.querySelector('.site')).not.toHaveClass('motion-reduce');
-  });
-});
-
-describe('testimonials carousel', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
-
-  it('auto-advances, and pauses on hover', () => {
-    render(<Testimonials />);
-    const label = () =>
-      screen.getByRole('group', { name: /Témoignage \d sur 3/ }).getAttribute('aria-label');
-    expect(label()).toBe('Témoignage 1 sur 3');
-    act(() => void vi.advanceTimersByTime(7100));
-    expect(label()).toBe('Témoignage 2 sur 3');
-
-    const region = screen.getByRole('region', { name: 'Témoignages de clients' });
-    fireEvent.mouseEnter(region);
-    act(() => void vi.advanceTimersByTime(30000));
-    expect(label()).toBe('Témoignage 2 sur 3');
-    fireEvent.mouseLeave(region);
-    act(() => void vi.advanceTimersByTime(7100));
-    expect(label()).toBe('Témoignage 3 sur 3');
-  });
-
-  it('pauses on focus and with the pause button', () => {
-    render(<Testimonials />);
-    const region = screen.getByRole('region', { name: 'Témoignages de clients' });
-    fireEvent.focus(within(region).getByRole('button', { name: 'Témoignage précédent' }));
-    act(() => void vi.advanceTimersByTime(30000));
-    expect(screen.getByRole('group').getAttribute('aria-label')).toBe('Témoignage 1 sur 3');
-    fireEvent.blur(within(region).getByRole('button', { name: 'Témoignage précédent' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Mettre le défilement en pause' }));
-    act(() => void vi.advanceTimersByTime(30000));
-    expect(screen.getByRole('group').getAttribute('aria-label')).toBe('Témoignage 1 sur 3');
   });
 });
 

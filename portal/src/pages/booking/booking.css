@@ -98,3 +98,31 @@
     text-align: right;
   }
 }
+
+/* Price detail: HT, taxes, TTC */
+.price-summary {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.75rem 0 1.25rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.price-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.price-summary dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-summary .price-total {
+  padding-top: 0.35rem;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  font-weight: 700;
+}

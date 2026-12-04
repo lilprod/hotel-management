@@ -88,6 +88,14 @@ export interface BookingOptions {
   extras: { code: string; label: string }[];
 }
 
+/** A tax of a stay, as computed by the server from the tenant's tax rules. */
+export interface TaxLine {
+  code: string;
+  name: string;
+  inclusive: boolean;
+  amount: number;
+}
+
 export interface AvailabilityItem {
   roomTypeId: string;
   name: string;
@@ -101,7 +109,14 @@ export interface AvailabilityItem {
     ratePlanId: string;
     name: string;
     mealPlan: string | null;
+    /** TTC: what the guest pays, base of the deposit and of the stored reservation. */
     total: number;
+    /** HT: the total without any tax. */
+    subtotal: number;
+    taxTotal: number;
+    taxes: TaxLine[];
+    /** Deposit announced by the server (percentage of `total`). */
+    depositAmount: number;
     currency: string;
   }[];
 }
@@ -138,6 +153,11 @@ export interface MyReservation {
   children: number;
   currency: string;
   total: number;
+  subtotal: number;
+  taxTotal: number;
+  taxes: TaxLine[];
+  /** Part of the deposit still to be paid to reach the hotel's percentage. */
+  depositDue: number;
   expiresAt: string | null;
   rooms: {
     id: string;
@@ -181,6 +201,9 @@ export interface BookingResult {
     arrival: string;
     departure: string;
     total: number;
+    subtotal: number;
+    taxTotal: number;
+    taxes: TaxLine[];
     currency: string;
     expiresAt: string;
   };

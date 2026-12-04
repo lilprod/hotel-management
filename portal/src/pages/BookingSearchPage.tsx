@@ -1,12 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 
+import { useSite } from '../api/portal';
+import { DateField } from '../components/DateField';
 import { Icon } from '../components/Icon';
 import { PageHero } from '../components/PageHero';
+import { shortDate } from '../lib/dates';
 import { BookingFlow } from './booking/BookingFlow';
 import './sections.css';
 
@@ -59,13 +62,17 @@ export function searchFromParams(params: URLSearchParams): SearchValues {
 }
 
 export default function BookingSearchPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { site } = useSite();
+  // Plan without online booking (Standard): only a non-binding stay request exists.
+  const requestOnly = site?.features.booking === false;
   const [params] = useSearchParams();
   const initial = searchFromParams(params);
   const initialValid = searchSchema.safeParse(initial).success;
   const [result, setResult] = useState<SearchValues | null>(initialValid ? initial : null);
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
   } = useForm<SearchValues>({
@@ -100,23 +107,39 @@ export default function BookingSearchPage() {
             <form className="search" noValidate onSubmit={handleSubmit(setResult)}>
               <div className="field">
                 <label htmlFor="checkIn">{t('pages:booking.checkIn')}</label>
-                <input
-                  id="checkIn"
-                  type="date"
-                  min={todayIso()}
-                  {...field('checkIn')}
-                  {...register('checkIn')}
+                <Controller
+                  control={control}
+                  name="checkIn"
+                  render={({ field: f }) => (
+                    <DateField
+                      id="checkIn"
+                      name={f.name}
+                      value={f.value}
+                      onChange={f.onChange}
+                      onBlur={f.onBlur}
+                      min={todayIso()}
+                      {...field('checkIn')}
+                    />
+                  )}
                 />
                 {error('checkIn')}
               </div>
               <div className="field">
                 <label htmlFor="checkOut">{t('pages:booking.checkOut')}</label>
-                <input
-                  id="checkOut"
-                  type="date"
-                  min={todayIso()}
-                  {...field('checkOut')}
-                  {...register('checkOut')}
+                <Controller
+                  control={control}
+                  name="checkOut"
+                  render={({ field: f }) => (
+                    <DateField
+                      id="checkOut"
+                      name={f.name}
+                      value={f.value}
+                      onChange={f.onChange}
+                      onBlur={f.onBlur}
+                      min={todayIso()}
+                      {...field('checkOut')}
+                    />
+                  )}
                 />
                 {error('checkOut')}
               </div>
@@ -153,8 +176,8 @@ export default function BookingSearchPage() {
             <div role="status" className="result">
               {result
                 ? t('pages:booking.summary', {
-                    checkIn: result.checkIn,
-                    checkOut: result.checkOut,
+                    checkIn: shortDate(result.checkIn, i18n.language),
+                    checkOut: shortDate(result.checkOut, i18n.language),
                     nights: t('pages:booking.nights', {
                       count: countNights(result.checkIn, result.checkOut),
                     }),
@@ -172,8 +195,8 @@ export default function BookingSearchPage() {
           </div>
           <aside className="booking-aside">
             <Icon name="calendar" size={28} />
-            <h2>{t('pages:booking.asideTitle')}</h2>
-            <p>{t('pages:booking.aside')}</p>
+            <h2>{t(requestOnly ? 'pages:booking.requestAsideTitle' : 'pages:booking.asideTitle')}</h2>
+            <p>{t(requestOnly ? 'pages:booking.requestAside' : 'pages:booking.aside')}</p>
           </aside>
         </div>
       </section>

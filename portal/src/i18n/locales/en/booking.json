@@ -59,5 +59,10 @@
     "submit": "Send my request",
     "doneTitle": "Request sent",
     "done": "Thank you, the hotel will reply shortly. An acknowledgement was sent to you by e-mail."
+  },
+  "price": {
+    "net": "Accommodation excl. tax",
+    "total": "Total incl. tax",
+    "summary": "Price breakdown"
   }
 }

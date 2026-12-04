@@ -61,13 +61,13 @@ describe('portal', () => {
     const user = userEvent.setup();
     renderApp('/booking');
     await screen.findByRole('heading', { level: 1, name: 'Rechercher un séjour' });
-    await user.type(screen.getByLabelText('Arrivée'), '2030-05-10');
-    await user.type(screen.getByLabelText('Départ'), '2030-05-08');
+    await user.type(screen.getByLabelText('Arrivée'), '10/05/2030');
+    await user.type(screen.getByLabelText('Départ'), '08/05/2030');
     await user.click(screen.getByRole('button', { name: 'Rechercher' }));
     expect(await screen.findByText("Le départ doit être après l'arrivée.")).toBeInTheDocument();
 
     await user.clear(screen.getByLabelText('Départ'));
-    await user.type(screen.getByLabelText('Départ'), '2030-05-13');
+    await user.type(screen.getByLabelText('Départ'), '13/05/2030');
     await user.click(screen.getByRole('button', { name: 'Rechercher' }));
     expect(await screen.findByRole('status')).toHaveTextContent('3 nuits');
   });

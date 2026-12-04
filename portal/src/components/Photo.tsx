@@ -35,7 +35,8 @@ export function Photo({ uploadedUrl, demo, alt, sizes, priority = false, classNa
       data-demo={photo.isDemo ? 'true' : 'false'}
       loading={priority ? 'eager' : 'lazy'}
       decoding={priority ? 'sync' : 'async'}
-      {...(priority ? { fetchPriority: 'high' as const } : {})}
+      // React 18 only knows the lowercase attribute (`fetchPriority` raises a DOM prop warning).
+      {...(priority ? ({ fetchpriority: 'high' } as Record<string, string>) : {})}
       onError={() => setFailed(true)}
     />
   );
