@@ -104,12 +104,17 @@ Remarques :
 | Fidélité | `loyalty_accounts` | guest_id, tier_id, balance (≥ 0), lifetime_points (≥ 0) — maintenus par le service dans la transaction qui écrit le registre, compte verrouillé `FOR UPDATE` |
 | Fidélité | `loyalty_transactions` | account_id, type (`EARN`/`REDEEM`/`EXPIRE`/`ADJUST`/`REVERSAL`), points signés (crédit > 0, débit < 0), source_type, source_id, expires_at, lot_id, reversal_of_id, meta (JSONB), note, created_by — **immuable** |
 | RH | `departments` | property_id, code (`FRONT_DESK`/`HOUSEKEEPING`/`RESTAURANT`/`SPA`/`MAINTENANCE`/`ADMIN`…), name |
-| RH | `employees` | tenant_id, user_id (nullable), department_id, position, hire_date, contract_type, phone, emergency_contact, pin_hash, skills[] |
-| RH | `shift_templates` | department_id, name, start_time, end_time, break_minutes |
-| RH | `staff_schedules` | employee_id, date, start_at, end_at, shift_template_id, status (`DRAFT`/`PUBLISHED`), note |
-| RH | `time_entries` | employee_id, clock_in_at, clock_out_at, source (`WEB`/`KIOSK`), schedule_id, anomaly |
-| RH | `leaves` | employee_id, type, from_date, to_date, status |
-| Tâches | `tasks` | property_id, title, description, department_id, assigned_to, due_at, priority, status, proof_file_ids[], source_type, source_id |
+| RH | `employees` | tenant_id, user_id (nullable, **UNIQUE** : une fiche par compte), department_id, **matricule** (UNIQUE par tenant, badge de la tablette), email, position, hire_date, end_date, contract_type, phone, emergency_contact, skills[], pin_hash (**argon2**), pin_set_at, pin_failed_count, pin_locked_until (verrou après `hr.pin_max_attempts` échecs), **données sensibles** : id_number_enc (AES-256-GCM), salary_amount (entier, unité mineure) + salary_currency — lecture/écriture réservées à `hr.sensitive.read` ; désactivation logique (deleted_at) |
+| RH | `shift_templates` | department_id, name, start_time, end_time (fin < début = nuit), break_minutes, color, is_active |
+| RH | `staff_schedules` | employee_id, department_id, date (jour local de début), start_at, end_at, break_minutes, shift_template_id, status (`DRAFT`/`PUBLISHED`), published_at/by, note ; **UNIQUE (employee_id, date)**, CHECK end_at > start_at ; un planning publié alimente les disponibilités du spa (praticiens en mode `HR`) |
+| RH | `time_entries` | employee_id, clock_in_at, clock_out_at, source (`WEB`/`KIOSK`/`MANUAL`), schedule_id, anomaly, work_date (jour local de l'établissement), late_minutes, early_leave_minutes, worked_minutes, overtime_minutes, note, corrected_at/by ; **un seul pointage ouvert par employé** (index unique partiel), **DELETE révoqué** (immuable : correction = `time_entry_corrections`) |
+| RH | `leaves` | employee_id, type (code de `leave_types`), from_date, to_date, days (jours décomptés, hors jours exclus), status (`REQUESTED`/`APPROVED`/`REJECTED`/`CANCELLED`), reason, approved_by, decided_at, decision_note |
+| RH | `leave_types` | tenant_id, code (UNIQUE par tenant), name_i18n, paid, annual_days (null = illimité), requires_approval, color, is_active, sort |
+| RH | `leave_balances` | employee_id, type_code, year, allowance_days ; **UNIQUE (employee_id, type_code, year)** — le consommé est calculé depuis `leaves` (pas de compteur dérivé) |
+| RH | `time_entry_corrections` | time_entry_id, before_clock_in_at/out_at, after_clock_in_at/out_at, reason (obligatoire), corrected_by — le pointage d'origine est conservé ; permission `hr.timeclock.edit` + audit |
+| RH | `employee_documents` | employee_id, kind (contrat, pièce d'identité…), name, storage_key, mime_type, size_bytes, uploaded_by, deleted_at — accès `hr.sensitive.read`, URL signée courte |
+| Tâches | `tasks` | property_id, title, description, department_id, assigned_to, due_at, priority (`URGENT`/`HIGH`/`NORMAL`/`LOW`), status (`TODO`/`IN_PROGRESS`/`DONE`/`CANCELLED`), proof_file_ids[], source_type, source_id, started_at, completed_at/by, created_by |
+| Tâches | `task_comments` | task_id, author_id, body |
 | Messagerie | `conversations`, `conversation_members`, `messages` | type (`DIRECT`/`DEPARTMENT`) ; message : sender_id, body, file_ids[], read_by |
 | Notifications | `notifications` | user_id, type, title, body, link, read_at ; `notification_preferences` (user_id, type, channels) |
 | Restaurant | `outlets` | property_id, type (`RESTAURANT`/`BAR`/`ROOM_SERVICE`), name, opening_hours |
@@ -223,3 +228,13 @@ Ajouts aux tables existantes :
 - Les tables de correspondance avec le prompt : `users`, `clients` → `guests` (+ `guest_accounts`), `rooms`, `reservations`, `services` → `spa_services` / `activities` / `products`, `appointments`, `orders`, `inventory_items`, `maintenance_requests`, `invoices`, `staff_schedules` : toutes présentes.
 - Index `(tenant_id, property_id, arrival)` et `(tenant_id, property_id, departure)` sur `reservation_rooms`.
 - Chiffrement applicatif (AES-256-GCM, clé par tenant dérivée d'une KMS) de `id_doc_number_enc` et `totp_secret_enc`.
+
+## Lot L10 — Staff & RH (OP-40 à OP-43, OP-45)
+
+Migration `20261204000000_l10_staff_hr` (additive, RLS + FORCE RLS + droits `hm_app` sur chaque nouvelle table) :
+
+- **Fuseau** : `work_date` et les retards/heures supplémentaires se calculent dans le fuseau de l'établissement (`properties.timezone`), jamais en UTC ni en constante.
+- **Réglages** (`settings`, portée propriété) : `hr.min_rest_hours` (11), `hr.max_weekly_hours` (48), `hr.late_grace_minutes` (5), `hr.overtime_min_minutes` (15), `hr.standard_day_minutes` (480), `hr.shift_match_window_minutes` (180), `hr.open_entry_max_hours` (16), `hr.pin_max_attempts` (5), `hr.pin_lock_minutes` (15), `hr.pin_length` (4), `hr.leave_excluded_weekdays` ([0]).
+- **Spa** : `therapists.hours_source` (`MANUAL` par défaut, `HR` = horaires dérivés des shifts publiés) ; les congés approuvés ferment l'agenda des praticiens dans les deux modes.
+- **Fonctionnalités** : `hr.shifts` (modèles, planning, congés) et `hr.timeclock` (pointage, feuilles de temps) ; la fiche employé et les tâches sont disponibles sur tous les plans.
+- **Permissions ajoutées** : `hr.schedules.manage`, `hr.timeclock.read`, `hr.timeclock.edit`, `hr.leaves.manage`, `hr.sensitive.read` (sensible, jamais couverte par `*`), `hr.self`, `hr.timeclock.kiosk`.
