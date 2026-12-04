@@ -64,6 +64,13 @@ export const hrRouter = createModuleRouter()
         return { employee: e ? employees.toEmployee(ctx, e, { sensitive: false }) : null };
       }),
   })
+  .route({
+    method: 'get',
+    path: '/departments',
+    summary: 'Departments of my properties (pick list)',
+    middleware: [canAny(['hr.self', 'hr.read'])],
+    handler: (req) => withRCtx(req, (ctx) => employees.listDepartments(ctx)),
+  })
   // ── employees (OP-40) ──
   .route({
     method: 'get',

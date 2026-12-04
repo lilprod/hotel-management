@@ -48,6 +48,7 @@ describe('client shell', () => {
       'housekeeping',
       'lost-found',
       'staff',
+      'tasks',
       'messages',
       'reports',
       'settings',

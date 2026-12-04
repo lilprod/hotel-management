@@ -258,6 +258,9 @@
     "preventive_manage": "Gérer le préventif",
     "declare": "Déclarer",
     "inspect": "Inspecter",
-    "schedule": "Planifier"
+    "schedule": "Planifier",
+    "sensitive_read": "Lire les données sensibles (salaire, pièce d’identité)",
+    "self": "Espace personnel (pointage, planning, congés)",
+    "timeclock_kiosk": "Utiliser la tablette de pointage"
   }
 }

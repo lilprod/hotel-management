@@ -537,3 +537,18 @@ export async function deleteDocument(ctx: Ctx, employeeId: string, docId: string
 }
 
 export { AppError };
+
+/** Departments of the properties the caller can reach (pick list of the staff screens). */
+export async function listDepartments(ctx: Ctx) {
+  const all = ctx.grants.permissions.includes('*');
+  const rows = await ctx.db.department.findMany({
+    where: {
+      deletedAt: null,
+      isActive: true,
+      ...(all ? {} : { propertyId: { in: ctx.grants.propertyIds } }),
+    },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    select: { id: true, code: true, name: true, propertyId: true },
+  });
+  return { items: rows };
+}

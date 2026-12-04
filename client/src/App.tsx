@@ -35,6 +35,9 @@ import { NewReservationPage, ReservationsPage } from './reservations/Reservation
 import { InventoryPage } from './inventory/InventoryPage';
 import { ActivitiesPage } from './activities/ActivitiesPage';
 import { SpaPage } from './spa/SpaPage';
+import { KioskPage } from './staff/KioskPage';
+import { StaffPage } from './staff/StaffPage';
+import { TasksPage } from './tasks/TasksPage';
 import { RestaurantPage } from './restaurant/RestaurantPage';
 import { WaitlistPage } from './reservations/WaitlistPage';
 import { SecurityPage } from './pages/security/SecurityPage';
@@ -117,6 +120,18 @@ function moduleElement(m: (typeof modules)[number]) {
     return (
       <Guard {...guard}>
         <SpaPage />
+      </Guard>
+    );
+  if (m.key === 'staff')
+    return (
+      <Guard {...guard}>
+        <StaffPage />
+      </Guard>
+    );
+  if (m.key === 'tasks')
+    return (
+      <Guard {...guard}>
+        <TasksPage />
       </Guard>
     );
   if (m.key === 'activities')
@@ -257,6 +272,14 @@ export function App() {
               element={
                 <Guard permission="front_desk.police_form">
                   <PoliceRegisterPage />
+                </Guard>
+              }
+            />
+            <Route
+              path="/staff/kiosk"
+              element={
+                <Guard permission="hr.timeclock.kiosk" feature="hr.timeclock">
+                  <KioskPage />
                 </Guard>
               }
             />

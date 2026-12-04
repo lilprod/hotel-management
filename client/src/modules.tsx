@@ -4,6 +4,7 @@ import {
   BankOutlined,
   BarChartOutlined,
   CalendarOutlined,
+  CheckSquareOutlined,
   ClearOutlined,
   CreditCardOutlined,
   CoffeeOutlined,
@@ -179,7 +180,14 @@ export const modules: readonly ModuleDef[] = [
     labelKey: 'nav:staff',
     icon: <TeamOutlined />,
     path: '/staff',
-    requiredPermission: 'hr.read',
+    requiredPermission: 'hr.self',
+  },
+  {
+    key: 'tasks',
+    labelKey: 'nav:tasks',
+    icon: <CheckSquareOutlined />,
+    path: '/tasks',
+    requiredPermission: 'tasks.read',
   },
   {
     key: 'messages',

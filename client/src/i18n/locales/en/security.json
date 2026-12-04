@@ -258,6 +258,9 @@
     "preventive_manage": "Manage preventive maintenance",
     "declare": "Declare",
     "inspect": "Inspect",
-    "schedule": "Schedule"
+    "schedule": "Schedule",
+    "sensitive_read": "Read sensitive data (salary, ID number)",
+    "self": "Personal space (clock, planning, leaves)",
+    "timeclock_kiosk": "Use the timeclock kiosk"
   }
 }

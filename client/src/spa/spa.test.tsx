@@ -28,7 +28,7 @@ const socketMock = vi.hoisted(() => {
 });
 vi.mock('socket.io-client', () => ({ io: socketMock.io }));
 
-const DAY = '2026-12-03';
+const DAY = new Date().toISOString().slice(0, 10);
 
 const SERVICE: SpaService = {
   id: 'sv1',

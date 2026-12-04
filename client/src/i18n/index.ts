@@ -20,6 +20,8 @@ import enOnboarding from './locales/en/onboarding.json';
 import enOperations from './locales/en/operations.json';
 import enSecurity from './locales/en/security.json';
 import enSpa from './locales/en/spa.json';
+import enStaff from './locales/en/staff.json';
+import enTasks from './locales/en/tasks.json';
 import enSignup from './locales/en/signup.json';
 import enSettings from './locales/en/settings.json';
 import enSubscription from './locales/en/subscription.json';
@@ -40,6 +42,8 @@ import frOnboarding from './locales/fr/onboarding.json';
 import frOperations from './locales/fr/operations.json';
 import frSecurity from './locales/fr/security.json';
 import frSpa from './locales/fr/spa.json';
+import frStaff from './locales/fr/staff.json';
+import frTasks from './locales/fr/tasks.json';
 import frSignup from './locales/fr/signup.json';
 import frSettings from './locales/fr/settings.json';
 import frSubscription from './locales/fr/subscription.json';
@@ -66,6 +70,8 @@ void i18n.use(initReactI18next).init({
       security: frSecurity,
       signup: frSignup,
       spa: frSpa,
+      staff: frStaff,
+      tasks: frTasks,
       settings: frSettings,
       subscription: frSubscription,
     },
@@ -89,6 +95,8 @@ void i18n.use(initReactI18next).init({
       security: enSecurity,
       signup: enSignup,
       spa: enSpa,
+      staff: enStaff,
+      tasks: enTasks,
       settings: enSettings,
       subscription: enSubscription,
     },
@@ -114,7 +122,9 @@ void i18n.use(initReactI18next).init({
     'settings',
     'signup',
     'spa',
+    'staff',
     'subscription',
+    'tasks',
   ],
   defaultNS: 'common',
   interpolation: { escapeValue: false },
