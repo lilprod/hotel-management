@@ -49,7 +49,7 @@
     "submit": "Rechercher",
     "nights_one": "{{count}} nuit",
     "nights_other": "{{count}} nuits",
-    "summary": "Recherche du {{checkIn}} au {{checkOut}} ({{nights}}), {{adults}} adulte(s), {{children}} enfant(s). Maquette : aucune disponibilité n'est interrogée.",
+    "summary": "Recherche du {{checkIn}} au {{checkOut}} ({{nights}}), {{adults}} adulte(s), {{children}} enfant(s).",
     "asideTitle": "Réservation simple",
     "aside": "Choisissez vos dates, puis votre chambre et vos services. Vous pouvez payer à l'hôtel ou déclarer un acompte Mixx ou Moov Money.",
     "validation": {

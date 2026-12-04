@@ -1,0 +1,63 @@
+{
+  "loading": "Checking availability…",
+  "none": "No room is available for these dates. Please try other dates.",
+  "validation": {
+    "required": "This field is required.",
+    "email": "Enter a valid e-mail address.",
+    "phone": "Enter a valid number, for example +228 90 11 22 33.",
+    "reference": "Enter the transaction reference (at least 3 characters)."
+  },
+  "results": {
+    "title": "Available rooms",
+    "total": "{{nights}} night(s)",
+    "choose": "Choose {{name}}",
+    "chooseShort": "Choose"
+  },
+  "contact": {
+    "title": "Your details",
+    "recap": "{{name}}, {{checkIn}} to {{checkOut}}: {{total}}.",
+    "change": "Change room",
+    "signedIn": "Signed in as {{name}}: your details come from your account.",
+    "you": "You",
+    "haveAccount": "Already have an account?",
+    "signIn": "Sign in",
+    "extras": "Requested services",
+    "extrasHint": "Services are passed on to the hotel with your request and billed on site.",
+    "notes": "Notes for the hotel (optional)",
+    "submit": "Book"
+  },
+  "payment": {
+    "title": "Payment",
+    "atHotel": "Pay at the hotel",
+    "deposit": "Pay a {{percent}}% deposit ({{amount}})",
+    "method": "Payment method",
+    "reference": "Transaction reference",
+    "receipt": "Proof of payment (optional)",
+    "attached": "Attached file: {{name}}",
+    "declareHint": "The hotel checks your deposit before confirming. The room is held for {{hours}} h.",
+    "holdHint": "The room is held for {{hours}} h while the hotel confirms."
+  },
+  "methods": {
+    "MIXX": "Mixx by Yas",
+    "MOOV_MONEY": "Moov Money",
+    "BANK_TRANSFER": "Bank transfer"
+  },
+  "done": {
+    "title": "Booking request recorded",
+    "number": "Booking number:",
+    "stay": "{{checkIn}} to {{checkOut}}",
+    "depositDeclared": "Deposit declared: {{amount}}, being checked.",
+    "atHotel": "Payment at the hotel.",
+    "hold": "Room held until {{until}}.",
+    "email": "A confirmation e-mail has been sent to you.",
+    "follow": "Follow my bookings"
+  },
+  "request": {
+    "title": "Stay request",
+    "lead": "This hotel handles requests directly: send your dates and the team will get back to you. This request is not binding for you or the hotel.",
+    "message": "Your message (optional)",
+    "submit": "Send my request",
+    "doneTitle": "Request sent",
+    "done": "Thank you, the hotel will reply shortly. An acknowledgement was sent to you by e-mail."
+  }
+}

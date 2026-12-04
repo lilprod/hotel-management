@@ -118,6 +118,41 @@ function ResendVerification({ initialEmail = '' }: { initialEmail?: string }) {
   );
 }
 
+/** "Email me a sign-in link" (always answers 202, no account enumeration). */
+function MagicLinkRequest() {
+  const { t } = useTranslation('auth');
+  const { busy, error, run } = useSubmit();
+  const [sent, setSent] = useState(false);
+  const form = useForm<{ email: string }>({
+    resolver: zodResolver(forgotSchema),
+    defaultValues: { email: '' },
+  });
+  const submit = form.handleSubmit((v) =>
+    run(async () => {
+      await apiClient.post('/auth/magic-link', v, { skipAuth: true });
+      setSent(true);
+    }),
+  );
+  if (sent) return <Notice>{t('login.magicSent')}</Notice>;
+  return (
+    <form noValidate onSubmit={submit} className="auth-form" aria-label={t('login.magicTitle')}>
+      <h2 className="section-title">{t('login.magicTitle')}</h2>
+      <AuthField
+        id="magic-email"
+        label={t('login.magicEmail')}
+        type="email"
+        autoComplete="email"
+        error={form.formState.errors.email?.message}
+        register={form.register('email')}
+      />
+      <FormError message={error} />
+      <button type="submit" className="button button-ghost" disabled={busy}>
+        {t('login.magicSubmit')}
+      </button>
+    </form>
+  );
+}
+
 export function LoginPage() {
   const { t } = useTranslation('auth');
   const navigate = useNavigate();
@@ -191,6 +226,7 @@ export function LoginPage() {
           {t('login.forgot')}
         </Link>
       </form>
+      <MagicLinkRequest />
       {unverified ? (
         <div className="stack">
           <Notice tone="error">{t('login.unverified')}</Notice>

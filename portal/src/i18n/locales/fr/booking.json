@@ -1,0 +1,63 @@
+{
+  "loading": "Recherche des disponibilités…",
+  "none": "Aucune chambre disponible pour ces dates. Essayez d'autres dates.",
+  "validation": {
+    "required": "Ce champ est obligatoire.",
+    "email": "Saisissez une adresse e-mail valide.",
+    "phone": "Saisissez un numéro valide, par exemple +228 90 11 22 33.",
+    "reference": "Indiquez la référence de la transaction (3 caractères minimum)."
+  },
+  "results": {
+    "title": "Chambres disponibles",
+    "total": "{{nights}} nuit(s)",
+    "choose": "Choisir {{name}}",
+    "chooseShort": "Choisir"
+  },
+  "contact": {
+    "title": "Vos coordonnées",
+    "recap": "{{name}}, du {{checkIn}} au {{checkOut}} : {{total}}.",
+    "change": "Changer de chambre",
+    "signedIn": "Connecté en tant que {{name}} : vos informations sont reprises de votre compte.",
+    "you": "Vous",
+    "haveAccount": "Vous avez un compte ?",
+    "signIn": "Se connecter",
+    "extras": "Services souhaités",
+    "extrasHint": "Les services sont transmis à l'hôtel avec votre demande ; ils sont facturés sur place.",
+    "notes": "Remarques pour l'hôtel (facultatif)",
+    "submit": "Réserver"
+  },
+  "payment": {
+    "title": "Paiement",
+    "atHotel": "Payer à l'hôtel",
+    "deposit": "Verser un acompte de {{percent}} % ({{amount}})",
+    "method": "Moyen de paiement",
+    "reference": "Référence de la transaction",
+    "receipt": "Preuve de paiement (facultatif)",
+    "attached": "Fichier joint : {{name}}",
+    "declareHint": "L'hôtel vérifie votre acompte avant de confirmer. La chambre est retenue {{hours}} h.",
+    "holdHint": "La chambre est retenue {{hours}} h en attendant la confirmation de l'hôtel."
+  },
+  "methods": {
+    "MIXX": "Mixx by Yas",
+    "MOOV_MONEY": "Moov Money",
+    "BANK_TRANSFER": "Virement bancaire"
+  },
+  "done": {
+    "title": "Demande de réservation enregistrée",
+    "number": "Numéro de réservation :",
+    "stay": "Du {{checkIn}} au {{checkOut}}",
+    "depositDeclared": "Acompte déclaré : {{amount}}, en cours de vérification.",
+    "atHotel": "Paiement à l'hôtel.",
+    "hold": "Chambre retenue jusqu'au {{until}}.",
+    "email": "Un e-mail de confirmation vous a été envoyé.",
+    "follow": "Suivre mes réservations"
+  },
+  "request": {
+    "title": "Demande de séjour",
+    "lead": "Cet hôtel traite les demandes par contact direct : envoyez vos dates, l'équipe vous répond. Cette demande n'engage ni vous ni l'hôtel.",
+    "message": "Votre message (facultatif)",
+    "submit": "Envoyer ma demande",
+    "doneTitle": "Demande envoyée",
+    "done": "Merci, l'hôtel revient vers vous très vite. Un accusé de réception vous a été envoyé par e-mail."
+  }
+}

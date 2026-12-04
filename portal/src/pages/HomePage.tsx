@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { useFeatures, useSite } from '../api/portal';
 import { AccommodationCard } from '../components/AccommodationCard';
 import { ContactBlock } from '../components/ContactBlock';
 import { Icon } from '../components/Icon';
@@ -10,7 +11,8 @@ import { Photo } from '../components/Photo';
 import { SearchBar } from '../components/SearchBar';
 import { Testimonials } from '../components/Testimonials';
 import { useTenantBranding } from '../branding';
-import { demoAccommodations, demoHighlights } from '../demo-content';
+import { demoHighlights } from '../demo-content';
+import { accommodationCards } from '../site-content';
 import { Reveal } from '../lib/Reveal';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import type { DemoPhotoKey } from '../media/photos';
@@ -47,6 +49,8 @@ function useParallax(ref: RefObject<HTMLElement | null>) {
 export default function HomePage() {
   const { t } = useTranslation();
   const branding = useTenantBranding();
+  const { site } = useSite();
+  const planFeatures = useFeatures();
   const heroRef = useRef<HTMLDivElement>(null);
   useParallax(heroRef);
 
@@ -60,7 +64,7 @@ export default function HomePage() {
           <h1 id="home-title" className="hero-title">
             {branding.name}
           </h1>
-          <p className="hero-tagline">{t('home:hero.tagline')}</p>
+          <p className="hero-tagline">{site?.hotel.intro ?? t('home:hero.tagline')}</p>
           <div className="hero-actions">
             <Link className="button button-light" to="/booking">
               {t('home:hero.cta')}
@@ -102,7 +106,7 @@ export default function HomePage() {
             </Link>
           </Reveal>
           <ul className="unit-grid">
-            {demoAccommodations.map((unit, i) => (
+            {accommodationCards(site).map((unit, i) => (
               <li key={unit.id}>
                 <Reveal delay={i * 120}>
                   <AccommodationCard unit={unit} />
@@ -113,31 +117,33 @@ export default function HomePage() {
         </div>
       </section>
 
-      {features.map((f, i) => (
-        <section
-          key={f.key}
-          className={`feature${i % 2 === 1 ? ' is-reversed' : ''}${i === 0 ? '' : ' is-tight'}`}
-          aria-labelledby={`${f.key}-title`}
-        >
-          <div className="container feature-grid">
-            <Reveal className="feature-media">
-              <div className="arch">
-                <Photo demo={f.photo} alt="" sizes="(min-width: 64rem) 45vw, 90vw" />
-              </div>
-            </Reveal>
-            <Reveal className="feature-text" delay={120}>
-              <h2 id={`${f.key}-title`} className="section-title">
-                {t(`home:${f.key}.title`)}
-              </h2>
-              <p>{t(`home:${f.key}.text`)}</p>
-              <Link className="text-link" to={f.to}>
-                {t(`home:${f.key}.cta`)}
-                <Icon name="arrow" size={18} />
-              </Link>
-            </Reveal>
-          </div>
-        </section>
-      ))}
+      {features
+        .filter((f) => planFeatures[f.key])
+        .map((f, i) => (
+          <section
+            key={f.key}
+            className={`feature${i % 2 === 1 ? ' is-reversed' : ''}${i === 0 ? '' : ' is-tight'}`}
+            aria-labelledby={`${f.key}-title`}
+          >
+            <div className="container feature-grid">
+              <Reveal className="feature-media">
+                <div className="arch">
+                  <Photo demo={f.photo} alt="" sizes="(min-width: 64rem) 45vw, 90vw" />
+                </div>
+              </Reveal>
+              <Reveal className="feature-text" delay={120}>
+                <h2 id={`${f.key}-title`} className="section-title">
+                  {t(`home:${f.key}.title`)}
+                </h2>
+                <p>{site?.[f.key]?.text ?? t(`home:${f.key}.text`)}</p>
+                <Link className="text-link" to={f.to}>
+                  {t(`home:${f.key}.cta`)}
+                  <Icon name="arrow" size={18} />
+                </Link>
+              </Reveal>
+            </div>
+          </section>
+        ))}
 
       <Testimonials />
       <ContactBlock />

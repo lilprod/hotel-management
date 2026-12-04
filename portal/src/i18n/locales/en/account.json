@@ -1,0 +1,134 @@
+{
+  "navLabel": "My account",
+  "loading": "Loading…",
+  "nav": {
+    "profile": "Profile",
+    "reservations": "Bookings",
+    "stay": "My stay",
+    "billing": "Invoices",
+    "privacy": "Privacy"
+  },
+  "status": {
+    "PENDING": "Pending",
+    "CONFIRMED": "Confirmed",
+    "CHECKED_IN": "In stay",
+    "CHECKED_OUT": "Completed",
+    "COMPLETED": "Completed",
+    "CANCELLED": "Cancelled",
+    "NO_SHOW": "No-show"
+  },
+  "methods": {
+    "MIXX": "Mixx by Yas",
+    "MOOV_MONEY": "Moov Money",
+    "BANK_TRANSFER": "Bank transfer"
+  },
+  "deposit": {
+    "SUBMITTED": "Being checked",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "declare": "Declare a deposit",
+    "method": "Payment method",
+    "reference": "Transaction reference",
+    "submit": "Declare my deposit"
+  },
+  "reservations": {
+    "title": "My bookings",
+    "scope": "Period",
+    "upcoming": "Upcoming",
+    "past": "Past",
+    "empty": "No bookings.",
+    "back": "Back to bookings",
+    "status": "Status",
+    "dates": "Dates",
+    "guests": "Guests",
+    "occupancy": "{{adults}} adult(s), {{children}} child(ren)",
+    "rooms": "Room",
+    "total": "Total",
+    "holdUntil": "Room held until",
+    "deposits": "Deposits"
+  },
+  "modify": {
+    "title": "Change my stay",
+    "arrival": "Arrival",
+    "departure": "Departure",
+    "adults": "Adults",
+    "preview": "Get the new price",
+    "quote": "Current total {{current}}, new total {{next}}.",
+    "apply": "Confirm the change"
+  },
+  "cancel": {
+    "start": "Cancel the booking",
+    "title": "Cancel the booking",
+    "fee": "A cancellation fee of {{fee}} applies under the hotel's policy.",
+    "accept": "I accept this cancellation fee",
+    "free": "Free cancellation.",
+    "confirm": "Confirm cancellation",
+    "keep": "Keep my booking"
+  },
+  "stay": {
+    "title": "My stay",
+    "none": "Stay services are available once you have checked in.",
+    "current": "Room {{room}}, departure on {{departure}}.",
+    "new": "A request to the hotel",
+    "type": "Request type",
+    "details": "Details",
+    "send": "Send",
+    "mine": "My requests",
+    "noRequests": "No requests yet.",
+    "cancel": "Cancel",
+    "types": {
+      "ROOM_SERVICE": "Room service",
+      "AMENITY": "Equipment or linen",
+      "MAINTENANCE": "Problem in the room",
+      "OTHER": "Other"
+    },
+    "status": {
+      "OPEN": "Received",
+      "IN_PROGRESS": "In progress",
+      "DONE": "Done",
+      "CANCELLED": "Cancelled"
+    }
+  },
+  "billing": {
+    "title": "Invoices and payments",
+    "invoices": "Invoices",
+    "noInvoices": "No invoices.",
+    "download": "Download invoice {{number}}",
+    "pdf": "PDF",
+    "payments": "Payments",
+    "noPayments": "No payments.",
+    "deposit": "deposit",
+    "loyalty": "Loyalty",
+    "points": "{{count}} point(s)",
+    "notEnrolled": "You have no loyalty points yet."
+  },
+  "privacy": {
+    "title": "Privacy",
+    "consents": "My consents",
+    "purpose": { "MARKETING": "Offers and news", "PROFILING": "Personalisation" },
+    "purposeHelp": {
+      "MARKETING": "Receive the hotel's offers.",
+      "PROFILING": "Tailor suggestions to my stays."
+    },
+    "export": "My data",
+    "exportHelp": "Download a copy of all your data as JSON.",
+    "exportButton": "Download my data",
+    "erasure": "Erasure",
+    "erasureHelp": "You can ask for your personal data to be erased. Accounting documents are kept in anonymised form.",
+    "note": "Details (optional)",
+    "erasureConfirm": "I ask for my data to be erased",
+    "erasureButton": "Request erasure",
+    "pending": "Your request of {{date}} is being handled by the hotel.",
+    "decision": {
+      "DONE": "Request handled",
+      "REJECTED": "Request refused",
+      "PENDING": "In progress"
+    }
+  },
+  "magic": {
+    "title": "Sign-in link",
+    "pending": "Signing you in…",
+    "invalid": "This link is invalid, already used or expired.",
+    "again": "Ask for a new link"
+  }
+}

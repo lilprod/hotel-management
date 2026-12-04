@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { useFeatures } from '../api/portal';
 import { useTenantBranding } from '../branding';
 import { demoAddress, demoHours, pick } from '../demo-content';
 import { portalRoutes } from '../routes';
@@ -14,6 +15,7 @@ const stayRoutes = portalRoutes.filter((r) => ['booking', 'account'].includes(r.
 export function SiteFooter() {
   const { t, i18n } = useTranslation();
   const branding = useTenantBranding();
+  const features = useFeatures();
   const contact = branding.contact;
   const address = contact?.address || pick(demoAddress, i18n.language);
 
@@ -29,11 +31,13 @@ export function SiteFooter() {
           <div>
             <h2 className="footer-title">{t('site:footer.explore')}</h2>
             <ul>
-              {exploreRoutes.map((r) => (
-                <li key={r.key}>
-                  <Link to={r.path}>{t(r.labelKey)}</Link>
-                </li>
-              ))}
+              {exploreRoutes
+                .filter((r) => !r.feature || features[r.feature])
+                .map((r) => (
+                  <li key={r.key}>
+                    <Link to={r.path}>{t(r.labelKey)}</Link>
+                  </li>
+                ))}
             </ul>
           </div>
           <div>

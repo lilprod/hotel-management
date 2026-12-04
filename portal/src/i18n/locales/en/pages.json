@@ -49,7 +49,7 @@
     "submit": "Search",
     "nights_one": "{{count}} night",
     "nights_other": "{{count}} nights",
-    "summary": "Search from {{checkIn}} to {{checkOut}} ({{nights}}), {{adults}} adult(s), {{children}} child(ren). Mock-up: no availability is queried.",
+    "summary": "Search from {{checkIn}} to {{checkOut}} ({{nights}}), {{adults}} adult(s), {{children}} child(ren).",
     "asideTitle": "Simple booking",
     "aside": "Pick your dates, then your room and services. You can pay at the hotel or declare a Mixx or Moov Money deposit.",
     "validation": {

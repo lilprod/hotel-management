@@ -40,8 +40,7 @@ export function AccommodationCard({ unit, featured = false }: Props) {
         </h3>
         <p className="unit-meta">
           {t('home:accommodations.sleeps', { count: unit.sleeps })}
-          {' · '}
-          {t('home:accommodations.surface', { n: unit.surface })}
+          {unit.surface > 0 ? ` · ${t('home:accommodations.surface', { n: unit.surface })}` : null}
         </p>
         <p className="unit-blurb">{pick(unit.blurb, i18n.language)}</p>
         <ul className="amenities">
@@ -52,11 +51,13 @@ export function AccommodationCard({ unit, featured = false }: Props) {
             </li>
           ))}
         </ul>
-        <p className="unit-price">
-          <span>{t('home:accommodations.from')}</span>{' '}
-          <strong>{formatMoney(money(unit.priceFrom, unit.currency))}</strong>{' '}
-          <span>{t('home:accommodations.perNight')}</span>
-        </p>
+        {unit.priceFrom > 0 ? (
+          <p className="unit-price">
+            <span>{t('home:accommodations.from')}</span>{' '}
+            <strong>{formatMoney(money(unit.priceFrom, unit.currency))}</strong>{' '}
+            <span>{t('home:accommodations.perNight')}</span>
+          </p>
+        ) : null}
       </div>
     </article>
   );

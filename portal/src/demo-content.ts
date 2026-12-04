@@ -22,7 +22,7 @@ export interface DemoAccommodation {
   blurb: Localized;
   /** Nightly rate in XOF (integer, no decimals). */
   priceFrom: number;
-  currency: 'XOF';
+  currency: string;
   sleeps: number;
   surface: number;
   amenities: IconName[];

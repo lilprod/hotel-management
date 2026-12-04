@@ -5,6 +5,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 
 import { useUiStore } from '@hm/ui/core';
 
+import { useFeatures } from '../api/portal';
 import { useTenantBranding } from '../branding';
 import { useFocusTrap } from '../lib/useFocusTrap';
 import { useScrolled } from '../lib/useScrolled';
@@ -52,6 +53,8 @@ export function SiteHeader() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const branding = useTenantBranding();
+  const features = useFeatures();
+  const visibleRoutes = navRoutes.filter((r) => !r.feature || features[r.feature]);
   const scrolledPage = useScrolled();
   // Account pages have no hero banner under the header: it stays in its solid state.
   const scrolled = scrolledPage || /^\/(account\/|verify-email)/.test(pathname);
@@ -111,7 +114,7 @@ export function SiteHeader() {
               <span className="visually-hidden">{t('closeMenu')}</span>
             </button>
             <ul>
-              {navRoutes.map((r, i) => (
+              {visibleRoutes.map((r, i) => (
                 <li key={r.key} style={{ '--i': i } as CSSProperties}>
                   <NavLink
                     to={r.path}
