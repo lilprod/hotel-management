@@ -90,5 +90,7 @@
   "anonymizeWarning": "Les données personnelles de {{name}} seront effacées définitivement. Cette action est irréversible.",
   "refuse": "Refuser",
   "refuseTitle": "Refuser la demande d'effacement",
-  "refuseText": "La demande de {{name}} sera clôturée sans effacement."
+  "refuseText": "La demande de {{name}} sera clôturée sans effacement.",
+  "validateConfirmTitle": "Valider l'acompte de {{amount}} pour {{number}} ?",
+  "validateConfirmBody": "Référence : {{reference}}. Le paiement est enregistré sur le folio et la réservation confirmée."
 }

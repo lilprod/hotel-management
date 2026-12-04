@@ -90,5 +90,7 @@
   "anonymizeWarning": "{{name}}'s personal data will be erased for good. This cannot be undone.",
   "refuse": "Refuse",
   "refuseTitle": "Refuse the erasure request",
-  "refuseText": "{{name}}'s request will be closed without erasure."
+  "refuseText": "{{name}}'s request will be closed without erasure.",
+  "validateConfirmTitle": "Validate the {{amount}} deposit for {{number}}?",
+  "validateConfirmBody": "Reference: {{reference}}. The payment is recorded on the folio and the reservation confirmed."
 }

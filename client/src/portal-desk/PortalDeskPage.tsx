@@ -1,5 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Form, Input, Modal, Space, Table, Tabs, Tag, Typography, message } from 'antd';
+import {
+  App,
+  Badge,
+  Button,
+  Form,
+  Input,
+  Modal,
+  Popconfirm,
+  Space,
+  Table,
+  Tabs,
+  Tag,
+  Typography,
+} from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -127,6 +140,7 @@ export function PortalDeskPage() {
 function useQueue<T>(name: string, path: string) {
   const qc = useQueryClient();
   const toMessage = useApiError();
+  const { message } = App.useApp();
   const query = useQuery({
     queryKey: pKeys.list(name),
     queryFn: () => pget<{ items: T[] }>(path),
@@ -192,6 +206,7 @@ function ReasonModal({
 }
 
 function BookingsTab() {
+  const { message } = App.useApp();
   const { t } = useTranslation('portalDesk');
   const { can } = useCan();
   const { query, refresh, fail } = useQueue<PortalBooking>('bookings', '/bookings');
@@ -256,6 +271,7 @@ function BookingsTab() {
           },
           {
             title: t('col.actions'),
+            fixed: 'right' as const,
             render: (_: unknown, r) =>
               manage && r.status === 'PENDING' && !r.deposits.some((d) => d.status === 'SUBMITTED') ? (
                 <Space>
@@ -288,6 +304,7 @@ function BookingsTab() {
 }
 
 function DepositsTab() {
+  const { message } = App.useApp();
   const { t } = useTranslation('portalDesk');
   const { can } = useCan();
   const { query, refresh, fail } = useQueue<DepositRow>('deposits', '/deposits');
@@ -353,17 +370,28 @@ function DepositsTab() {
           },
           {
             title: t('col.actions'),
+            fixed: 'right' as const,
             render: (_: unknown, r) =>
               manage && r.status === 'SUBMITTED' ? (
                 <Space>
-                  <Button
-                    size="small"
-                    type="primary"
-                    loading={approve.isPending && approve.variables === r.id}
-                    onClick={() => approve.mutate(r.id)}
+                  <Popconfirm
+                    title={t('validateConfirmTitle', {
+                      amount: formatMoney(r.amount, r.currency),
+                      number: r.reservation.number,
+                    })}
+                    description={t('validateConfirmBody', { reference: r.reference ?? '—' })}
+                    okText={t('validate')}
+                    cancelText={t('cancel')}
+                    onConfirm={() => approve.mutate(r.id)}
                   >
-                    {t('validate')}
-                  </Button>
+                    <Button
+                      size="small"
+                      type="primary"
+                      loading={approve.isPending && approve.variables === r.id}
+                    >
+                      {t('validate')}
+                    </Button>
+                  </Popconfirm>
                   <Button size="small" danger onClick={() => setRejecting(r)}>
                     {t('reject')}
                   </Button>
@@ -385,6 +413,7 @@ function DepositsTab() {
 }
 
 function RequestsTab() {
+  const { message } = App.useApp();
   const { t } = useTranslation('portalDesk');
   const { can } = useCan();
   const { query, refresh, fail } = useQueue<BookingRequestRow>('requests', '/booking-requests');
@@ -428,6 +457,7 @@ function RequestsTab() {
           { title: t('col.message'), dataIndex: 'message', ellipsis: true },
           {
             title: t('col.actions'),
+            fixed: 'right' as const,
             render: (_: unknown, r) =>
               can('portal.manage') && r.status === 'PENDING' ? (
                 <Space>
@@ -491,6 +521,7 @@ function GuestRequestsTab() {
           },
           {
             title: t('col.actions'),
+            fixed: 'right' as const,
             render: (_: unknown, r) =>
               can('portal.manage') ? (
                 <Space>
@@ -519,6 +550,7 @@ function GuestRequestsTab() {
 }
 
 function ErasureTab() {
+  const { message } = App.useApp();
   const { t } = useTranslation('portalDesk');
   const { query, refresh, fail } = useQueue<DataRequestRow>(
     'erasure',
@@ -555,6 +587,7 @@ function ErasureTab() {
           { title: t('col.date'), render: (_: unknown, r) => r.createdAt.slice(0, 10) },
           {
             title: t('col.actions'),
+            fixed: 'right' as const,
             render: (_: unknown, r) => (
               <Space>
                 <Button size="small" danger onClick={() => setDeciding({ row: r, action: 'APPROVE' })}>

@@ -187,6 +187,12 @@ describe('portal desk', () => {
     expect(screen.getByText('Mixx by Yas')).toBeInTheDocument();
     const [validate] = screen.getAllByRole('button', { name: 'Valider' });
     await user.click(validate!);
+    // Confirmation first: nothing is paid until the amount and reference are confirmed.
+    const confirm = await screen.findByRole('tooltip');
+    expect(within(confirm).getByText(/Valider l'acompte de .* pour RES-2026-000102/)).toBeInTheDocument();
+    expect(within(confirm).getByText(/MX-2026-0042/)).toBeInTheDocument();
+    expect(calls.some((c) => c.path === '/portal/deposits/d1/approve')).toBe(false);
+    await user.click(within(confirm).getByRole('button', { name: 'Valider' }));
     await waitFor(() => expect(calls.some((c) => c.path === '/portal/deposits/d1/approve')).toBe(true));
 
     const rejects = screen.getAllByRole('button', { name: 'Rejeter' });

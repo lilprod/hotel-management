@@ -175,9 +175,11 @@ export function ReservationDrawer({ id, onClose, onChanged }: Props) {
       onClose={onClose}
       width={820}
       destroyOnHidden
+      // The action buttons wrap under the title instead of covering it (Check-in / Check-out).
+      styles={{ header: { flexWrap: 'wrap', rowGap: 8 } }}
       title={
         r ? (
-          <Space>
+          <Space wrap>
             <span>{t('detail.title', { number: r.number })}</span>
             <ReservationStatusTag status={r.status} />
           </Space>
@@ -336,7 +338,7 @@ function Detail({ r, typeName }: { r: Reservation; typeName: (id: string) => str
         <Descriptions.Item label={t('detail.segment')}>
           {lookupLabel(segments.data, r.segment)}
         </Descriptions.Item>
-        {r.optionExpiresAt ? (
+        {r.optionExpiresAt && r.status === 'PENDING' ? (
           <Descriptions.Item label={t('detail.optionExpires')}>
             {new Date(r.optionExpiresAt).toLocaleString(i18n.language)}
           </Descriptions.Item>

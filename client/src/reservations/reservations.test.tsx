@@ -433,6 +433,32 @@ describe('ReservationDrawer: cancellation', () => {
     updatedAt: '2026-01-01T00:00:00Z',
   };
 
+  it('shows the option deadline only while the reservation is PENDING', async () => {
+    const optionExpiresAt = '2030-01-05T10:00:00Z';
+    const serve = (status: string) =>
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => {
+          const path = url.split('?')[0]!;
+          if (path.endsWith('/reservations/r1'))
+            return json(200, { ...reservation, status, optionExpiresAt });
+          if (path.endsWith('/lodging/properties/p1'))
+            return json(200, { id: 'p1', businessDate: today });
+          if (path.endsWith('/lodging/room-types'))
+            return json(200, { items: [{ id: 't1', code: 'STD', name: 'Standard' }] });
+          if (path.includes('/lookups/') || path.includes('/custom-fields'))
+            return json(200, { items: [] });
+          return json(404, {});
+        }),
+      );
+    serve('CONFIRMED');
+    const first = setup(<ReservationDrawer id="r1" onClose={() => undefined} />);
+    await screen.findByText('R-0001', { exact: false });
+    await screen.findByText('Standard');
+    expect(screen.queryByText("Option valable jusqu'au")).not.toBeInTheDocument();
+    first.unmount?.();
+  });
+
   it('shows the computed penalty BEFORE confirming, then cancels with the chosen reason', async () => {
     const posted: { url: string; body: unknown }[] = [];
     vi.stubGlobal(
