@@ -1126,7 +1126,7 @@ export function ResourceTimeline(props: ResourceTimelineProps) {
                 }}
               />
             ))}
-            {todayCol >= 0 ? (
+            {todayCol >= 0 && days > 1 ? (
               <div
                 data-tl-today
                 style={{
