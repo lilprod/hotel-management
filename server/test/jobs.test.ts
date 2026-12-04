@@ -116,7 +116,10 @@ describe('outbox relay', () => {
     });
     expect(pending).toBe(0);
 
-    expect(emitted).toEqual([
+    // The test database is shared by every test file: the relay also drains events other
+    // tenants left unprocessed, so only this tenant's emissions are asserted.
+    const mineEmitted = emitted.filter((e) => e.args[0] === A.tenantId);
+    expect(mineEmitted).toEqual([
       expect.objectContaining({
         fn: 'property',
         args: [

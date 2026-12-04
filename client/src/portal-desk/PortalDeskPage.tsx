@@ -47,6 +47,15 @@ const STATUS_COLOR: Record<string, string> = {
   REJECTED: 'red',
 };
 
+/** Stay dates (YYYY-MM-DD, calendar dates) in the UI locale: "10 janv. 2027". */
+const stayDate = (iso: string, lang: string) =>
+  new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString(lang, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
 const fullName = (g: { firstName: string; lastName: string } | null | undefined) =>
   g ? `${g.firstName} ${g.lastName}`.trim() : '—';
 
@@ -207,7 +216,7 @@ function ReasonModal({
 
 function BookingsTab() {
   const { message } = App.useApp();
-  const { t } = useTranslation('portalDesk');
+  const { t, i18n } = useTranslation('portalDesk');
   const { can } = useCan();
   const { query, refresh, fail } = useQueue<PortalBooking>('bookings', '/bookings');
   const [declining, setDeclining] = useState<PortalBooking | null>(null);
@@ -246,7 +255,11 @@ function BookingsTab() {
         columns={[
           { title: t('col.number'), dataIndex: 'number' },
           { title: t('col.guest'), render: (_: unknown, r) => fullName(r.guest) },
-          { title: t('col.stay'), render: (_: unknown, r) => `${r.arrival} → ${r.departure}` },
+          {
+            title: t('col.stay'),
+            render: (_: unknown, r) =>
+              `${stayDate(r.arrival, i18n.language)} → ${stayDate(r.departure, i18n.language)}`,
+          },
           { title: t('col.rooms'), render: (_: unknown, r) => r.rooms.join(', ') },
           {
             title: t('col.total'),
@@ -267,13 +280,17 @@ function BookingsTab() {
           },
           {
             title: t('col.status'),
-            render: (_: unknown, r) => <StatusTag status={r.status} label={t(`status.${r.status}`)} />,
+            render: (_: unknown, r) => (
+              <StatusTag status={r.status} label={t(`status.${r.status}`)} />
+            ),
           },
           {
             title: t('col.actions'),
             fixed: 'right' as const,
             render: (_: unknown, r) =>
-              manage && r.status === 'PENDING' && !r.deposits.some((d) => d.status === 'SUBMITTED') ? (
+              manage &&
+              r.status === 'PENDING' &&
+              !r.deposits.some((d) => d.status === 'SUBMITTED') ? (
                 <Space>
                   <Button
                     size="small"
@@ -414,7 +431,7 @@ function DepositsTab() {
 
 function RequestsTab() {
   const { message } = App.useApp();
-  const { t } = useTranslation('portalDesk');
+  const { t, i18n } = useTranslation('portalDesk');
   const { can } = useCan();
   const { query, refresh, fail } = useQueue<BookingRequestRow>('requests', '/booking-requests');
   const handle = useMutation({
@@ -449,7 +466,11 @@ function RequestsTab() {
               </Typography.Text>
             ),
           },
-          { title: t('col.stay'), render: (_: unknown, r) => `${r.arrival} → ${r.departure}` },
+          {
+            title: t('col.stay'),
+            render: (_: unknown, r) =>
+              `${stayDate(r.arrival, i18n.language)} → ${stayDate(r.departure, i18n.language)}`,
+          },
           {
             title: t('col.guests'),
             render: (_: unknown, r) => t('persons', { adults: r.adults, children: r.children }),
@@ -556,9 +577,10 @@ function ErasureTab() {
     'erasure',
     '/data-requests?status=PENDING',
   );
-  const [deciding, setDeciding] = useState<{ row: DataRequestRow; action: 'APPROVE' | 'REJECT' } | null>(
-    null,
-  );
+  const [deciding, setDeciding] = useState<{
+    row: DataRequestRow;
+    action: 'APPROVE' | 'REJECT';
+  } | null>(null);
   const decide = useMutation({
     mutationFn: (v: { id: string; action: 'APPROVE' | 'REJECT'; note?: string }) =>
       ppost(`/data-requests/${v.id}/decision`, { action: v.action, note: v.note }),
@@ -590,7 +612,11 @@ function ErasureTab() {
             fixed: 'right' as const,
             render: (_: unknown, r) => (
               <Space>
-                <Button size="small" danger onClick={() => setDeciding({ row: r, action: 'APPROVE' })}>
+                <Button
+                  size="small"
+                  danger
+                  onClick={() => setDeciding({ row: r, action: 'APPROVE' })}
+                >
                   {t('anonymize')}
                 </Button>
                 <Button size="small" onClick={() => setDeciding({ row: r, action: 'REJECT' })}>
