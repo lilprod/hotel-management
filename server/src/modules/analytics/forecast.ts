@@ -5,19 +5,26 @@
  *
  * 1. "On the books" (OTB) = nights of CONFIRMED and CHECKED_IN reservations, valued at their price
  *    snapshot excluding tax. PENDING reservations are reported apart, never added.
- * 2. Projection, per block of 7 days counted from the business date:
- *    - pick-up, when last year's bookings are known: factor = rooms finally sold N-1 / rooms that
- *      were on the books N-1 at the same date (364 days earlier, same weekday), clamped to [1, 3];
- *      projected rooms = OTB x factor;
- *    - rhythm, otherwise (no reservation history, e.g. migrated data): projected rooms = rooms sold
- *      the same night N-1 (364 days earlier) x trend, trend = rooms sold over the last 28 closed
- *      days / the same 28 days N-1, clamped to [0.5, 1.5] (1 without N-1).
+ * 2. projected(night) = OTB(night) + expected pick-up(night). The projection completes the real
+ *    data, it never replaces it:
+ *    - target level = rooms sold the same night N-1 (364 days earlier, same weekday) x trend, trend =
+ *      rooms sold over the last 28 closed days / the same 28 days N-1, clamped to [0.5, 1.5];
+ *    - gap = max(0, target - OTB);
+ *    - expected pick-up = gap x remaining share r(lead), where lead = days between the business
+ *      date and the night. r is 0 on the business date (projected = what is in house / booked) and
+ *      grows with the lead time up to 1 (the whole gap is expected to be filled);
+ *    - r(lead) comes from the real N-1 booking curve when reservation dates are known
+ *      (1 - rooms on the books at that lead N-1 / rooms finally sold N-1, by 7-day block, method
+ *      `pickup`); otherwise from a default linear curve r = min(1, lead / fullPickupDays), the
+ *      setting `analytics.forecast_full_pickup_days` (default 60 days), method `curve`.
  *    A projection never goes below OTB nor above the rooms available that night.
  * 3. Projected revenue = OTB revenue + added rooms x ADR of the block (OTB revenue / OTB rooms, else
  *    the ADR of the last 28 closed days).
  *
- * Every day carries its `basis`: `bookings` (OTB only, no trend available) or `projection`.
+ * Every day carries its `basis`: `projection` only when rooms were really added, else `bookings`.
  */
+import { z } from 'zod';
+import { defineSetting } from '../../core/settings.js';
 import { addDays } from '../availability/dates.js';
 import { mulDivRound } from '../folio/tax-math.js';
 import { availablePerNight, nightsOnTheBooks } from './nights.js';
@@ -26,12 +33,14 @@ import { inTx, n, parseDay, scopedProperties, type Ctx, type Tx } from './common
 
 export const BLOCK_DAYS = 7;
 const MIN_OTB_N1 = 5;
-const PICKUP_MAX_MILLI = 3000;
+export const DEFAULT_FULL_PICKUP_DAYS = 60;
 const TREND_MIN_MILLI = 500;
 const TREND_MAX_MILLI = 1500;
 
 export interface ForecastDayInput {
   date: string;
+  /** Days between the business date and the night (0 = tonight). */
+  leadDays: number;
   available: number;
   otb: { rooms: number; net: number };
   pending: { rooms: number; net: number };
@@ -59,7 +68,7 @@ export interface ForecastDay {
   projectedRooms: number;
   projectedRevenue: number;
   basis: ForecastBasis;
-  method: 'pickup' | 'rhythm' | 'none';
+  method: 'pickup' | 'curve' | 'none';
 }
 
 /** Ratio x 1000, half away from zero. */
@@ -71,6 +80,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 export function projectDays(
   days: readonly ForecastDayInput[],
   trailing: ForecastTrailing,
+  fullPickupDays: number = DEFAULT_FULL_PICKUP_DAYS,
 ): ForecastDay[] {
   const trendMilli =
     trailing.soldN1 && trailing.soldN1 > 0
@@ -89,22 +99,25 @@ export function projectDays(
     const n1Sold = block.every((d) => d.n1Sold !== null)
       ? block.reduce((s, d) => s + (d.n1Sold ?? 0), 0)
       : null;
-    const pickup =
+    // Real N-1 booking curve: share of the final level still to come at this lead time.
+    const realRemaining =
       n1Otb !== null && n1Sold !== null && n1Otb >= MIN_OTB_N1 && n1Sold > 0
-        ? clamp(milli(n1Sold, n1Otb), 1000, PICKUP_MAX_MILLI)
+        ? clamp(1000 - milli(n1Otb, n1Sold), 0, 1000)
         : null;
     const adr = otbRooms > 0 ? Number(mulDivRound(BigInt(otbNet), 1n, BigInt(otbRooms))) : trailingAdr;
     for (const d of block) {
       let projected = d.otb.rooms;
       let method: ForecastDay['method'] = 'none';
-      if (pickup !== null) {
-        projected = Number(mulDivRound(BigInt(d.otb.rooms), BigInt(pickup), 1000n));
-        method = 'pickup';
-      } else if (d.n1Sold !== null) {
-        projected = Number(mulDivRound(BigInt(d.n1Sold), BigInt(trendMilli), 1000n));
-        method = 'rhythm';
+      if (d.n1Sold !== null) {
+        const target = Number(mulDivRound(BigInt(d.n1Sold), BigInt(trendMilli), 1000n));
+        const gap = Math.max(0, target - d.otb.rooms);
+        const defaultRemaining = clamp(milli(d.leadDays, Math.max(1, fullPickupDays)), 0, 1000);
+        const remaining = d.leadDays <= 0 ? 0 : (realRemaining ?? defaultRemaining);
+        projected = d.otb.rooms + Number(mulDivRound(BigInt(gap), BigInt(remaining), 1000n));
+        method = realRemaining !== null ? 'pickup' : 'curve';
       }
       projected = Math.min(Math.max(projected, d.otb.rooms), Math.max(d.available, d.otb.rooms));
+      const added = projected - d.otb.rooms;
       out.push({
         date: d.date,
         available: d.available,
@@ -113,8 +126,8 @@ export function projectDays(
         pendingRooms: d.pending.rooms,
         pendingRevenue: d.pending.net,
         projectedRooms: projected,
-        projectedRevenue: d.otb.net + (projected - d.otb.rooms) * adr,
-        basis: method === 'none' ? 'bookings' : 'projection',
+        projectedRevenue: d.otb.net + added * adr,
+        basis: added > 0 ? 'projection' : 'bookings',
         method,
       });
     }
@@ -135,7 +148,7 @@ export interface ForecastWindow {
   projectedRooms: number;
   projectedOccupancyBp: number;
   projectedRevenue: number;
-  /** Share of the days carrying a trend-based projection (basis points). */
+  /** Share of the nights whose projection really adds rooms to the bookings (basis points). */
   projectionShareBp: number;
 }
 
@@ -191,6 +204,16 @@ async function bookedAsOf(
   return new Map(rows.map((r) => [r.date, r.rooms]));
 }
 
+export const forecastSettings = {
+  fullPickupDays: defineSetting({
+    key: 'analytics.forecast_full_pickup_days',
+    schema: z.number().int().min(7).max(180),
+    default: DEFAULT_FULL_PICKUP_DAYS,
+    scopes: ['PLATFORM', 'TENANT', 'PROPERTY'] as const,
+    description: 'Default booking curve of the forecast: lead time (days) from which the whole gap to last year is expected to be booked',
+  }),
+};
+
 async function propertyDays(
   tx: Tx,
   propertyId: string,
@@ -213,12 +236,13 @@ async function propertyDays(
     }),
   ]);
   const sold = new Map(stats.map((r) => [r.businessDate.toISOString().slice(0, 10), r]));
-  const days: ForecastDayInput[] = daysBetween(D, last).map((date) => {
+  const days: ForecastDayInput[] = daysBetween(D, last).map((date, i) => {
     const cell = nights.get(date);
     const ref = addDays(date, -364);
     const hist = sold.get(ref);
     return {
       date,
+      leadDays: i,
       available: avail.get(date) ?? 0,
       otb: {
         rooms: (cell?.CONFIRMED.rooms ?? 0) + (cell?.CHECKED_IN.rooms ?? 0),
@@ -245,8 +269,9 @@ async function propertyDays(
 
 export const FORECAST_METHOD = {
   onTheBooks: 'Confirmed and checked-in reservations, valued excluding tax; pending apart.',
-  pickup: 'OTB x (rooms finally sold N-1 / rooms on the books N-1 at the same lead time), by 7-day block, clamped to [1, 3].',
-  rhythm: 'Rooms sold the same night N-1 (364 days earlier) x 28-day trend, clamped to [0.5, 1.5].',
+  projection: 'Projected = OTB + expected pick-up. The projection completes the bookings, it never replaces them.',
+  pickup: 'Expected pick-up = max(0, N-1 level of the same night x 28-day trend [0.5, 1.5] - OTB) x share still to come at that lead time: nil on the business date, growing with the lead time up to the whole gap.',
+  curve: 'Share to come = real N-1 booking curve (7-day blocks) when reservation dates exist, else the default linear curve: lead / full pick-up days (setting analytics.forecast_full_pickup_days, 60 by default).',
   bounds: 'Never below OTB, never above the rooms available.',
   revenue: 'OTB revenue + added rooms x block ADR (OTB, else 28-day ADR).',
 } as const;
@@ -260,12 +285,21 @@ export async function forecast(ctx: Ctx, q: { propertyId?: string | undefined; h
     for (const p of properties) out.push(await propertyDays(tx, p.id, D, q.horizon));
     return out;
   });
-  const projected = per.map((p) => projectDays(p.days, p.trailing));
+  const fullDays = await Promise.all(
+    properties.map(
+      (p) =>
+        ctx.services.settings.get(forecastSettings.fullPickupDays as never, {
+          tenantId: ctx.tenantId,
+          propertyId: p.id,
+        }) as Promise<number>,
+    ),
+  );
+  const projected = per.map((p, i) => projectDays(p.days, p.trailing, fullDays[i]));
   // Properties add up night by night.
   const merged: ForecastDay[] = projected[0]!.map((d, i) => {
     const sum = (f: (x: ForecastDay) => number) => projected.reduce((s, p) => s + f(p[i]!), 0);
     const methods = projected.map((p) => p[i]!.method);
-    const method = methods.includes('pickup') ? 'pickup' : methods.includes('rhythm') ? 'rhythm' : 'none';
+    const method = methods.includes('pickup') ? 'pickup' : methods.includes('curve') ? 'curve' : 'none';
     return {
       date: d.date,
       available: sum((x) => x.available),
@@ -275,7 +309,7 @@ export async function forecast(ctx: Ctx, q: { propertyId?: string | undefined; h
       pendingRevenue: sum((x) => x.pendingRevenue),
       projectedRooms: sum((x) => x.projectedRooms),
       projectedRevenue: sum((x) => x.projectedRevenue),
-      basis: method === 'none' ? 'bookings' : 'projection',
+      basis: sum((x) => x.projectedRooms) > sum((x) => x.otbRooms) ? 'projection' : 'bookings',
       method,
     };
   });

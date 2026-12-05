@@ -106,7 +106,7 @@ const FR = {
   estimated: 'Estimé',
   noteClosed: 'Jours clôturés (audit de nuit) uniquement ; montants entiers, hors taxes sauf mention.',
   noteDefinitions: 'TO = chambres vendues / chambres disponibles ; ADR = CA hébergement HT / chambres vendues ; RevPAR = CA hébergement HT / chambres disponibles.',
-  noteForecast: 'Prévision déterministe : réservations confirmées et en séjour (les réservations en attente sont à part) + tendance N-1 (pick-up ou rythme).',
+  noteForecast: 'Prévision déterministe : réservations confirmées et en séjour (les réservations en attente sont à part) + tendance N-1 (courbe de réservation).',
   noteStaff: 'Données individuelles : accès restreint.',
   n1: 'N-1',
   vs: 'vs',
@@ -221,7 +221,7 @@ const EN: Record<LabelKey, string> = {
   estimated: 'Estimated',
   noteClosed: 'Closed days (night audit) only; integer amounts, excluding tax unless stated.',
   noteDefinitions: 'Occupancy = rooms sold / rooms available; ADR = room revenue excl. tax / rooms sold; RevPAR = room revenue excl. tax / rooms available.',
-  noteForecast: 'Deterministic forecast: confirmed and in-house reservations (pending ones are apart) + last-year trend (pick-up or rhythm).',
+  noteForecast: 'Deterministic forecast: confirmed and in-house reservations (pending ones are apart) + last-year trend (booking curve).',
   noteStaff: 'Individual data: restricted access.',
   n1: 'LY',
   vs: 'vs',
@@ -235,6 +235,23 @@ export function labelsFor(locale: string | undefined): (k: LabelKey) => string {
 }
 
 export const langOf = (locale: string | undefined): Lang => ((locale ?? 'fr').startsWith('en') ? 'en' : 'fr');
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * A business date for people: « 5 déc. 2026 » (`medium`, sentences and sub-titles) or
+ * « 05/12/2026 » (`short`, table cells). Anything that is not a plain ISO date is returned as is.
+ * CSV and Excel keep the ISO date (machine-readable); this is for the PDF.
+ */
+export function formatDay(iso: string, lang: Lang, style: 'medium' | 'short' = 'medium'): string {
+  if (!ISO_DAY.test(iso)) return iso;
+  return new Intl.DateTimeFormat(
+    lang === 'fr' ? 'fr-FR' : 'en-GB',
+    style === 'short'
+      ? { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }
+      : { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },
+  ).format(new Date(`${iso}T00:00:00Z`));
+}
 
 export const PRIORITY_LABELS: Record<Lang, Record<string, string>> = {
   fr: { URGENT: 'Urgente', HIGH: 'Haute', NORMAL: 'Normale', LOW: 'Basse' },

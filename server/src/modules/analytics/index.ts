@@ -1,9 +1,10 @@
 import { defineModule } from '../../core/module.js';
 import { reportDispatchJob, reportSendJob } from './jobs.js';
+import { forecastSettings } from './forecast.js';
 import { analyticsRouter } from './routes.js';
 
 export { dashboard } from './dashboard.js';
-export { forecast, projectDays, windowsOf } from './forecast.js';
+export { forecast, forecastSettings, projectDays, windowsOf } from './forecast.js';
 export { buildReport } from './reports.js';
 export { renderReport, toCsv, toXlsx } from './export.js';
 export {
@@ -34,5 +35,6 @@ export const analyticsModule = defineModule({
     'reports.schedule',
   ],
   features: ['analytics.advanced', 'reports.scheduled'],
+  settings: Object.values(forecastSettings),
   jobs: [reportSendJob, reportDispatchJob],
 });

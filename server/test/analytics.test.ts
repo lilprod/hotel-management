@@ -430,10 +430,11 @@ describe('departments, forecast and staff', () => {
     expect(r.blocks.restaurant).toMatchObject({ covers: 0, orders: 0 });
   });
 
-  it('projects with the documented method (pick-up, rhythm, bounds, pending apart)', () => {
-    const day = (i: number, o: Partial<ForecastDayInput> = {}): ForecastDayInput => ({
-      date: `2026-12-${String(i + 1).padStart(2, '0')}`,
-      available: 10,
+  it('projects = on the books + expected pick-up by lead time (J0, J+30, J+90)', () => {
+    const day = (lead: number, o: Partial<ForecastDayInput> = {}): ForecastDayInput => ({
+      date: `2026-12-${String(lead + 1).padStart(2, '0')}`,
+      leadDays: lead,
+      available: 20,
       otb: { rooms: 4, net: 120_000 },
       pending: { rooms: 2, net: 60_000 },
       n1Sold: null,
@@ -441,43 +442,62 @@ describe('departments, forecast and staff', () => {
       ...o,
     });
     const trailing = { sold: 100, soldN1: null, roomRevenue: 3_000_000 };
-    // No trend: bookings only.
-    const none = projectDays(Array.from({ length: 7 }, (_, i) => day(i)), trailing);
-    expect(none.every((d) => d.basis === 'bookings' && d.projectedRooms === 4)).toBe(true);
-    expect(none[0]!.pendingRooms).toBe(2);
-    // Pick-up: N-1 finally sold 70 for 35 on the books (x2) -> 4 x 2 = 8.
-    const pick = projectDays(
-      Array.from({ length: 7 }, (_, i) => day(i, { n1Sold: 10, n1Otb: 5 })),
-      trailing,
-    );
-    expect(pick[0]).toMatchObject({ method: 'pickup', projectedRooms: 8, basis: 'projection' });
-    // 4 OTB at 30 000 + 4 added rooms at the block ADR of 30 000.
-    expect(pick[0]!.projectedRevenue).toBe(240_000);
-    // Never above the rooms available, never below the bookings.
-    const capped = projectDays(Array.from({ length: 7 }, (_, i) => day(i, { n1Sold: 30, n1Otb: 5 })), trailing);
-    expect(capped[0]!.projectedRooms).toBe(10);
-    // Rhythm: no bookings history -> N-1 sold x trend (+20 %).
-    const rhythm = projectDays(
-      Array.from({ length: 7 }, (_, i) => day(i, { n1Sold: 5, n1Otb: 0 })),
-      { sold: 120, soldN1: 100, roomRevenue: 3_000_000 },
-    );
-    expect(rhythm[0]).toMatchObject({ method: 'rhythm' }); // no usable N-1 bookings -> N-1 rhythm
+    // No last-year history: bookings only, nothing projected.
+    const none = projectDays([day(10)], trailing);
+    expect(none[0]).toMatchObject({ basis: 'bookings', projectedRooms: 4, method: 'none', pendingRooms: 2 });
+    // Default curve (60 days), N-1 level 10, 4 on the books -> gap 6.
+    const at = (lead: number) => projectDays([day(lead, { n1Sold: 10, n1Otb: 0 })], trailing)[0]!;
+    // J0: the projection is the real figure, nothing added.
+    expect(at(0)).toMatchObject({ projectedRooms: 4, basis: 'bookings', method: 'curve' });
+    expect(at(0).projectedRevenue).toBe(120_000);
+    // J+30: half of the gap (3 rooms at the 30 000 ADR of the bookings).
+    expect(at(30)).toMatchObject({ projectedRooms: 7, basis: 'projection' });
+    expect(at(30).projectedRevenue).toBe(120_000 + 3 * 30_000);
+    // J+90: the whole gap is expected.
+    expect(at(90)).toMatchObject({ projectedRooms: 10, basis: 'projection' });
+    // The setting moves the curve: full at 30 days -> J+30 fills the gap.
+    expect(projectDays([day(30, { n1Sold: 10, n1Otb: 0 })], trailing, 30)[0]!.projectedRooms).toBe(10);
+    // Already above last year: never reduced.
+    expect(projectDays([day(90, { n1Sold: 3, n1Otb: 0 })], trailing)[0]!.projectedRooms).toBe(4);
+    // Bounded by the rooms available.
+    expect(projectDays([day(90, { n1Sold: 30, n1Otb: 0 })], trailing)[0]!.projectedRooms).toBe(20);
+    // The trend scales the N-1 level (+20 % -> 12).
+    expect(
+      projectDays([day(90, { n1Sold: 10, n1Otb: 0 })], { sold: 120, soldN1: 100, roomRevenue: 3_000_000 })[0]!.projectedRooms,
+    ).toBe(12);
   });
 
-  it('falls back to the N-1 rhythm when last year bookings are not known', () => {
+  it('uses the real N-1 booking curve when reservation dates are known', () => {
     const days: ForecastDayInput[] = Array.from({ length: 7 }, (_, i) => ({
-      date: `2026-12-${String(i + 1).padStart(2, '0')}`,
+      date: `2026-12-${String(i + 8).padStart(2, '0')}`,
+      leadDays: i + 7,
+      available: 20,
+      otb: { rooms: 4, net: 120_000 },
+      pending: { rooms: 0, net: 0 },
+      n1Sold: 10,
+      n1Otb: 8, // 80 % of the final level was booked at that lead N-1 -> 20 % still to come
+    }));
+    const out = projectDays(days, { sold: 100, soldN1: 100, roomRevenue: 3_000_000 });
+    // gap 6 x 20 % = 1.2 -> 1 room.
+    expect(out[0]).toMatchObject({ method: 'pickup', projectedRooms: 5, basis: 'projection' });
+    const w = windowsOf(out, [7]);
+    expect(w[0]).toMatchObject({ otbRooms: 28, projectedRooms: 35, projectionShareBp: 10_000 });
+  });
+
+  it('reports the share of nights really projected, not the nights with a history', () => {
+    const mk = (lead: number): ForecastDayInput => ({
+      date: `2026-12-${String(lead + 1).padStart(2, '0')}`,
+      leadDays: lead,
       available: 10,
       otb: { rooms: 2, net: 60_000 },
       pending: { rooms: 0, net: 0 },
       n1Sold: 5,
       n1Otb: 0,
-    }));
-    const out = projectDays(days, { sold: 120, soldN1: 100, roomRevenue: 3_000_000 });
-    expect(out[0]).toMatchObject({ method: 'rhythm', projectedRooms: 6, basis: 'projection' });
-    expect(out[0]!.projectedRevenue).toBe(60_000 + 4 * 30_000);
-    const w = windowsOf(out, [7]);
-    expect(w[0]).toMatchObject({ otbRooms: 14, projectedRooms: 42, available: 70, projectedOccupancyBp: 6000, projectionShareBp: 10_000 });
+    });
+    const out = projectDays([mk(0), mk(20), mk(40), mk(60)], { sold: 100, soldN1: 100, roomRevenue: 3_000_000 });
+    expect(out[0]!.basis).toBe('bookings');
+    const w = windowsOf(out, [4]);
+    expect(w[0]!.projectionShareBp).toBe(7500);
   });
 
   it('serves the forecast from the reservations on the books (pending separate)', async () => {
@@ -490,6 +510,9 @@ describe('departments, forecast and staff', () => {
     // The days of last year exist for 2025-11-12 only: the rest has no trend.
     expect(r.days.every((d: { projectedRooms: number; otbRooms: number }) => d.projectedRooms >= d.otbRooms)).toBe(true);
     expect(r.method.pickup).toContain('OTB');
+    // The business date: what is booked is the figure, nothing is projected on top of it.
+    expect(first).toMatchObject({ projectedRooms: 3, basis: 'bookings' });
+    expect(r.windows[0].projectionShareBp).toBeLessThan(10_000);
   });
 
   it('keeps the staff performance behind analytics.staff', async () => {
@@ -573,6 +596,28 @@ describe('exports (OP-104)', () => {
     expect(htmls[0]).toContain('Encaissements par moyen de paiement');
     expect(htmls[0]).toContain('Espèces');
     expect(htmls[0]).toMatch(/880\s000\sFCFA/);
+  });
+
+  it('PDF: readable dates (5 nov. 2026 / 05/11/2026), the CSV keeps the ISO date', async () => {
+    htmls.length = 0;
+    await get(P, tokP, `/reports/revenue/export?format=pdf&${q}`).buffer(true).parse((r, cb) => {
+      const chunks: Buffer[] = [];
+      r.on('data', (c: Buffer) => chunks.push(c));
+      r.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(htmls[0]).toContain('1 nov. 2026 - 11 nov. 2026');
+    expect(htmls[0]).toContain('01/11/2026');
+    expect(htmls[0]).not.toContain('2026-11-01');
+    const csv = await get(P, tokP, `/reports/revenue/export?format=csv&${q}`);
+    expect(csv.text).toContain('2026-11-01');
+    htmls.length = 0;
+    await get(P, tokP, `/reports/revenue/export?format=pdf&locale=en&${q}`).buffer(true).parse((r, cb) => {
+      const chunks: Buffer[] = [];
+      r.on('data', (c: Buffer) => chunks.push(c));
+      r.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(htmls[0]).toContain('1 Nov 2026 - 11 Nov 2026');
+    expect(htmls[0]).toContain('01/11/2026');
   });
 
   it('refuses without reports.export, on an unknown report, a missing property and a plan gap', async () => {

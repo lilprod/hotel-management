@@ -18,7 +18,7 @@ import { sellerParty } from '../folio/parties.js';
 import { asTx } from '../folio/repository.js';
 import { localStamp } from '../spa/time.js';
 import type { Cell, Column, Section, TabularReport } from './reports.js';
-import { labelsFor, langOf } from './labels.js';
+import { formatDay, labelsFor, langOf } from './labels.js';
 import type { Ctx } from './common.js';
 
 export const FORMAT_MIME: Record<ReportFormat, string> = {
@@ -168,7 +168,7 @@ export async function toXlsx(r: TabularReport): Promise<RenderedReport> {
 
 function pdfCell(v: Cell, type: Column['type'], currency: string, lang: 'fr' | 'en'): string {
   if (v === null || v === undefined) return '';
-  if (typeof v === 'string') return v;
+  if (typeof v === 'string') return type === 'date' ? formatDay(v, lang, 'short') : v;
   const comma = (s: string) => (lang === 'fr' ? s.replace('.', ',') : s);
   switch (type) {
     case 'money':
@@ -198,6 +198,13 @@ function toSection(s: Section, r: TabularReport, lang: 'fr' | 'en'): ReportSecti
   };
 }
 
+/** « Hôtel | 1 déc. 2026 - 5 déc. 2026 »: the sub-title with readable dates (the files keep ISO). */
+function pdfSubtitle(r: TabularReport, lang: 'fr' | 'en'): string {
+  if (!r.from || !r.to) return r.subtitle;
+  const L = labelsFor(r.locale);
+  return [r.property?.name ?? L('allProperties'), `${formatDay(r.from, lang)} - ${formatDay(r.to, lang)}`].join(' | ');
+}
+
 export async function reportDocument(ctx: Ctx, r: TabularReport): Promise<ReportDocumentData> {
   const lang = langOf(r.locale);
   const propertyId =
@@ -208,7 +215,7 @@ export async function reportDocument(ctx: Ctx, r: TabularReport): Promise<Report
   return {
     hotel,
     title: r.title,
-    subtitle: r.subtitle,
+    subtitle: pdfSubtitle(r, lang),
     generatedAt: r.generatedAt,
     summary: r.summary.map((s) => ({ label: s.label, value: pdfCell(s.value, s.type, r.currency, lang) })),
     sections: r.sections.map((s) => toSection(s, r, lang)),
