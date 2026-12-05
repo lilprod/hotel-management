@@ -690,3 +690,43 @@ describe('scheduled sends (Premium)', () => {
     expect(second.enqueued).not.toContain(plan.id);
   });
 });
+
+describe('performance (TR-04): one year of closed days', () => {
+  it('serves the dashboard, a year report and the forecast from SQL aggregates in well under 2 s', async () => {
+    const { admin } = env.services;
+    const F = await createTenantFixture(admin, { label: 'anperf', features: PREMIUM });
+    await seedLodging(admin, F.tenantId, F.propertyId);
+    const tok = await mintToken(env.services.config, { sub: F.userId, tid: F.tenantId });
+    const start = new Date('2025-11-13T00:00:00Z').getTime();
+    const rows = Array.from({ length: 730 }, (_, i) => {
+      const room = 60_000 + (i % 7) * 10_000;
+      return {
+        tenantId: F.tenantId,
+        propertyId: F.propertyId,
+        businessDate: new Date(start + i * 86_400_000),
+        occupied: 2 + (i % 3),
+        available: 5,
+        revenueRoom: BigInt(room),
+        revenueTotal: BigInt(room + 20_000),
+        revenueByDept: { ROOM: room, RESTAURANT: 20_000 },
+        paymentsByMethod: [{ method: 'CASH', amount: room + 20_000 }],
+        paymentsTotal: BigInt(room + 20_000),
+      };
+    });
+    await admin.dailyStatsProperty.createMany({ data: rows });
+    const timed = async (path: string) => {
+      const t0 = performance.now();
+      const r = await get(F, tok, path);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      return performance.now() - t0;
+    };
+    await timed('/dashboard'); // warm-up
+    const dash = await timed('/dashboard');
+    const year = await timed(`/reports/kpi?propertyId=${F.propertyId}&from=2026-01-01&to=2026-11-12`);
+    const fc = await timed('/forecast?horizon=90');
+    for (const ms of [dash, year, fc]) expect(ms).toBeLessThan(2000);
+    const body = (await get(F, tok, '/dashboard')).body;
+    expect(body.series.monthly).toHaveLength(12);
+    expect(body.kpis.ytd.kpi.days).toBe(316);
+  });
+});
