@@ -250,3 +250,39 @@ Migration `20261205000000_l15_portal` (additive, RLS + FORCE RLS + droits `hm_ap
 - **Lien magique** : jeton à usage unique (15 min) stocké dans Redis sous `hm:gmagic:{tenant}:{hash}` (jamais en base), consommé par `GETDEL`.
 - **Fusion / anonymisation** : `booking_requests.guest_id` et `guest_data_requests.guest_id` sont repointés par la fusion de fiches ; l'anonymisation purge leurs données personnelles. Les consentements restent en ajout seul (nouvelle ligne à chaque choix).
 - **Temps réel** : cible outbox `guest` (room `guestAccountId`, rejointe côté serveur) ; évènement `portal.guest_request.updated`.
+
+## Lot L16 — Tableaux de bord & rapports (OP-100 à OP-104)
+
+Migration `20261206000000_l16_analytics` (additive, RLS + FORCE RLS + droits `hm_app`). Aucun agrégat nouveau : les jours clos viennent de `daily_stats_property` / `daily_stats_department` alimentés par l'audit de nuit (immuables une fois la journée close) ; seule la journée d'exploitation ouverte est **estimée** et marquée comme telle.
+
+- **`report_schedules`** : envoi planifié d'un rapport (`report_key`, `frequency` `DAILY|WEEKLY|MONTHLY`, `weekday` 1-7 ou `month_day` 1-28 selon la fréquence — contrainte CHECK —, `send_time` local « HH:MM », fuseau de l'établissement, `formats` `CSV|XLSX|PDF`, `locale`, `recipient_user_ids` = utilisateurs du tenant autorisés à lire ce rapport, `next_run_at` UTC maintenu par le dispatcher BullMQ).
+- **`report_deliveries`** : historique des envois (`SENT|FAILED|SKIPPED`, période couverte, destinataires figés à l'envoi, pièces jointes dans `files`). `UNIQUE (schedule_id, run_key)` : un job rejoué n'envoie pas deux fois. Jamais supprimé : un plan déjà utilisé est seulement désactivé.
+- **Index** (lecture) : `appointments (property_id, business_date)`, `maintenance_requests (property_id, created_at)`, plus les index des deux tables.
+- **Jobs** (BullMQ, pas de `node-cron`) : un dispatcher répétable réclame les plans échus (`UPDATE … RETURNING`, recalcul de `next_run_at`) puis met en file un job d'envoi par plan, dans le contexte du tenant, idempotent.
+
+### Définitions des indicateurs
+
+| Indicateur | Définition |
+|---|---|
+| **TO** (occupation) | chambres vendues ÷ chambres disponibles. Une chambre hors service (blocage) n'est pas disponible. En points de base (6 667 = 66,67 %). |
+| **ADR** | CA hébergement HT ÷ chambres vendues. |
+| **RevPAR** | CA hébergement HT ÷ chambres disponibles (= TO × ADR). |
+| Période | Les numérateurs et dénominateurs se somment ; on ne moyenne jamais des ratios journaliers. Arrondi à l'entier le plus proche, demi supérieur en valeur absolue. |
+| Comparaisons | **N-1** = même période un an plus tôt (29 février → 28 février) ; **période précédente** = veille (jour) ou mois précédent (mois en cours, plafonné à sa longueur). L'année en cours n'a que N-1. Variation en points de base ; l'occupation se compare en points. |
+| Jour estimé | Jour d'exploitation ouvert : chambres vendues = nuits `CONFIRMED` + `CHECKED_IN` ; CA = prix figés HT des nuits + écritures déjà passées des autres départements. Signalé « Estimé » dans l'interface. |
+
+### Prévisions à 30 / 60 / 90 jours (OP-102)
+
+Déterministes, sans aléa. **Sur réservations (OTB)** = nuits `CONFIRMED` + `CHECKED_IN` valorisées HT ; les réservations **en attente (`PENDING`) sont à part** et jamais comptées. **Projection** = OTB × pick-up (chambres finalement vendues N-1 ÷ chambres déjà réservées N-1 à la même avance, par bloc de 7 jours, borné à [1 ; 3]) ; à défaut d'historique de réservations, nuit N-1 × tendance des 28 derniers jours (bornée à [0,5 ; 1,5]). Jamais en dessous de l'OTB, jamais au-dessus des chambres disponibles. CA projeté = CA OTB + chambres ajoutées × ADR du bloc. Chaque nuit porte sa base (`bookings` ou `projection`) et sa méthode.
+
+### Indicateurs par département et personnel (OP-101, OP-103)
+
+Un bloc n'est calculé que si la fonctionnalité de son module est dans l'offre (restaurant, spa, activités, maintenance, housekeeping, stocks). Couverts = personnes servies ; ticket moyen = ventes réglées TTC ÷ commandes réglées ; occupation praticien / cabine = minutes réservées ÷ minutes d'ouverture ; remplissage = participants ÷ capacité des créneaux non annulés ; temps de résolution = `resolved_at − created_at` des demandes résolues sur la période ; valeur de stock = quantité × coût moyen pondéré, rupture = quantité ≤ 0. La performance individuelle (ponctualité, tâches, ventes par serveur) exige `analytics.staff`, absente du rôle Front Desk.
+
+### Plans et droits
+
+`analytics.read` (tableau de bord TO / ADR / RevPAR et rapports de base : tous les plans), `analytics.advanced` + fonctionnalité `analytics.advanced` (départements, prévisions : Medium et Premium), `analytics.staff` (personnel), `reports.export` (CSV / Excel / PDF ; permis en `SUSPENDED`, c'est une lecture), `reports.schedule` + fonctionnalité `reports.scheduled` (envois planifiés : Premium ; refusés en `SUSPENDED` par le garde d'abonnement). Une fonctionnalité absente du plan répond `402 FEATURE_NOT_IN_PLAN`.
+
+### Graine de démonstration
+
+`seeds/demo-analytics.ts` : ~25 mois de jours clos (audits de nuit + agrégats propriété et départements) pour Hôtel 2 Février et Jess Hôtel, jusqu'à la veille de la date d'exploitation. Déterministe (aucun aléa : le bruit dérive du numéro de jour) et relatif à `seedToday()` ; saisonnalité, croissance annuelle et chambres hors service. Hôtel 2 Février reçoit en plus un envoi hebdomadaire (lundi 07:00) et quatre envois passés.
