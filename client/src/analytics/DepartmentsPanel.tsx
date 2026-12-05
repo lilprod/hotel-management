@@ -7,7 +7,7 @@ import { aKeys, aget, qs } from './api';
 import type { DepartmentKey, DepartmentsResponse } from './api';
 import { BarSeriesChart } from './charts';
 import { State } from './common';
-import { compact, durationText, money } from './format';
+import { compact, durationText, money, num } from './format';
 
 const pct = (v: number) => <Progress percent={Math.min(100, Math.round(v))} size="small" style={{ minWidth: 90 }} />;
 
@@ -106,8 +106,8 @@ export function DepartmentsPanel({ propertyId, from, to }: { propertyId: string 
                 items={[
                   { title: t('departments.appointments'), value: b.spa.appointments },
                   { title: t('departments.revenue'), value: money(b.spa.revenue, cur) },
-                  { title: t('departments.practitionerOcc'), value: `${b.spa.therapistOccupancyPct} %` },
-                  { title: t('departments.cabinOcc'), value: `${b.spa.roomOccupancyPct} %` },
+                  { title: t('departments.practitionerOcc'), value: `${num(b.spa.therapistOccupancyPct, lang)} %` },
+                  { title: t('departments.cabinOcc'), value: `${num(b.spa.roomOccupancyPct, lang)} %` },
                 ]}
               />
               <Row gutter={[16, 16]}>
@@ -149,7 +149,7 @@ export function DepartmentsPanel({ propertyId, from, to }: { propertyId: string 
               <Stats
                 items={[
                   { title: t('departments.participants'), value: b.activities.participants },
-                  { title: t('departments.fillRate'), value: `${b.activities.fillRatePct} %` },
+                  { title: t('departments.fillRate'), value: `${num(b.activities.fillRatePct, lang)} %` },
                   { title: t('departments.slots'), value: b.activities.slots },
                   { title: t('departments.revenue'), value: money(b.activities.revenue, cur) },
                 ]}

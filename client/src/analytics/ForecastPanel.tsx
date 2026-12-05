@@ -7,7 +7,7 @@ import { aKeys, aget, qs } from './api';
 import type { ForecastResponse } from './api';
 import { BarSeriesChart } from './charts';
 import { State } from './common';
-import { bpText, compact, money } from './format';
+import { bpText, compact, money, num } from './format';
 
 const HORIZONS = [30, 60, 90] as const;
 
@@ -64,7 +64,7 @@ export function ForecastPanel({ propertyId }: { propertyId: string | null }) {
                     <Statistic title={t('kpi.occupancy')} value={bpText(win.otbOccupancyBp, lang)} />
                   </Col>
                   <Col xs={12}>
-                    <Statistic title={t('forecast.rooms')} value={`${win.otbRooms} / ${win.available}`} />
+                    <Statistic title={t('forecast.rooms')} value={`${num(win.otbRooms, lang)} / ${num(win.available, lang)}`} />
                   </Col>
                   <Col xs={24}>
                     <Statistic title={t('forecast.revenue')} value={money(win.otbRevenue, cur)} />
@@ -79,7 +79,7 @@ export function ForecastPanel({ propertyId }: { propertyId: string | null }) {
                     <Statistic title={t('kpi.occupancy')} value={bpText(win.projectedOccupancyBp, lang)} />
                   </Col>
                   <Col xs={12}>
-                    <Statistic title={t('forecast.rooms')} value={`${win.projectedRooms} / ${win.available}`} />
+                    <Statistic title={t('forecast.rooms')} value={`${num(win.projectedRooms, lang)} / ${num(win.available, lang)}`} />
                   </Col>
                   <Col xs={24}>
                     <Statistic title={t('forecast.revenue')} value={money(win.projectedRevenue, cur)} />

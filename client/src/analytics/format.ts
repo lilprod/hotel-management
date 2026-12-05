@@ -50,3 +50,6 @@ export const today = () => new Date().toISOString().slice(0, 10);
 export const addDays = (day: string, n: number) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 export const startOfMonth = (day: string) => `${day.slice(0, 7)}-01`;
+
+/** Locale number (thousands separator, decimal comma in French). */
+export const num = (n: number, lang: string): string => new Intl.NumberFormat(lang).format(n);

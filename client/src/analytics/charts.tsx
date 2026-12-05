@@ -27,7 +27,7 @@ export function useChartColors() {
     surface: token.colorBgElevated,
     border: token.colorBorder,
     // Categorical series: brand first, then hues that stay apart in light and dark.
-    series: [token.colorPrimary, token.colorSuccess, token.colorWarning, token.colorInfo, token.colorError],
+    series: [token.colorPrimary, token.colorWarning, token.colorInfo, token.colorError, token.colorSuccess],
     muted: token.colorTextQuaternary,
   };
 }
