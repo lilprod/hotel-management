@@ -786,3 +786,39 @@ describe('seeds relative to today (demo-today)', () => {
       expect(Math.abs(c.countedAt.getTime() - today.getTime())).toBeLessThan(86_400_000);
   });
 });
+
+describe('analytics history (demo-analytics)', () => {
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+
+  it('closes 12+ months and the year before, for the Premium and Medium hotels only', async () => {
+    const today = seedToday();
+    for (const tenantId of [LOME_ID, JESS_ID]) {
+      const stats = await admin.dailyStatsProperty.findMany({
+        where: { tenantId },
+        orderBy: { businessDate: 'asc' },
+      });
+      expect(stats.length).toBeGreaterThanOrEqual(730);
+      // History stops the day before the business date; nothing is closed for the open day.
+      expect(day(stats.at(-1)!.businessDate)).toBe(day(new Date(today.getTime() - 86_400_000)));
+      expect(new Set(stats.map((s) => s.businessDate.getUTCFullYear())).size).toBeGreaterThanOrEqual(2);
+      for (const s of stats.slice(0, 400)) {
+        expect(s.occupied).toBeLessThanOrEqual(s.available);
+        expect(s.revenueTotal).toBeGreaterThanOrEqual(s.revenueRoom);
+      }
+      const audits = await admin.nightAudit.count({ where: { tenantId, status: 'COMPLETED' } });
+      expect(audits).toBeGreaterThanOrEqual(stats.length);
+    }
+    expect(await admin.dailyStatsProperty.count({ where: { tenantId: KPALIME_ID } })).toBe(0);
+  });
+
+  it('plans a weekly report for Hôtel 2 Février with its past sends', async () => {
+    const schedules = await admin.reportSchedule.findMany({
+      where: { tenantId: { in: SEEDED_TENANTS } },
+    });
+    expect(schedules).toHaveLength(1);
+    expect(schedules[0]).toMatchObject({ tenantId: LOME_ID, frequency: 'WEEKLY', weekday: 1, isActive: true });
+    expect(schedules[0]!.nextRunAt!.getUTCDay()).toBe(1);
+    expect(schedules[0]!.nextRunAt!.getTime()).toBeGreaterThan(seedToday().getTime());
+    expect(await admin.reportDelivery.count({ where: { scheduleId: schedules[0]!.id } })).toBe(4);
+  });
+});

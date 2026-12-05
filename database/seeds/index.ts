@@ -18,6 +18,7 @@ import { seedDemoStock } from './demo-stock.js';
 import { seedDemoSpa } from './demo-spa.js';
 import { seedDemoHr } from './demo-hr.js';
 import { seedDemoToday } from './demo-today.js';
+import { seedDemoAnalytics } from './demo-analytics.js';
 import { seedDemoPortal } from './demo-portal.js';
 import { seedDemoReservations } from './demo-reservations.js';
 import { seedDemoKpalime } from './demo-kpalime.js';
@@ -47,6 +48,7 @@ export interface SeedSummary {
   hr: Awaited<ReturnType<typeof seedDemoHr>>;
   portal: Awaited<ReturnType<typeof seedDemoPortal>>;
   today: Awaited<ReturnType<typeof seedDemoToday>>;
+  analytics: Awaited<ReturnType<typeof seedDemoAnalytics>>;
 }
 
 export function seedOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): SeedOptions {
@@ -81,7 +83,9 @@ export async function runSeeds(
   const portal = await seedDemoPortal(admin, { demoPassword: options.demoPassword, log });
   // Last: "today" data (table/activity bookings, housekeeping, minibar) relative to the seed date.
   const today = await seedDemoToday(admin, { log, demoPassword: options.demoPassword });
-  return { platform, togo, lome, kpalime, jess, reservations, crm, loyalty, stock, spa, hr, portal, today };
+  // Rolling history of closed days (night audits, daily stats) up to the day before the business date.
+  const analytics = await seedDemoAnalytics(admin, { log });
+  return { platform, togo, lome, kpalime, jess, reservations, crm, loyalty, stock, spa, hr, portal, today, analytics };
 }
 
 // CLI entry point (pnpm db:seed).
