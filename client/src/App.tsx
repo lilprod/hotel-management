@@ -20,6 +20,7 @@ import {
   ForgotPasswordPage,
   ResetPasswordPage,
 } from './pages/auth/PasswordForms';
+import { ReportsPage } from './analytics/ReportsPage';
 import { DashboardPage } from './onboarding/DashboardPage';
 import { OnboardingPage } from './onboarding/OnboardingPage';
 import { ModulePage } from './pages/ModulePage';
@@ -199,6 +200,12 @@ function moduleElement(m: (typeof modules)[number]) {
     return (
       <Guard {...guard}>
         <LoyaltyReportPage />
+      </Guard>
+    );
+  if (m.key === 'reports')
+    return (
+      <Guard {...guard}>
+        <ReportsPage />
       </Guard>
     );
   if (m.key === 'night-audit')

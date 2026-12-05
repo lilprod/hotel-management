@@ -4,6 +4,7 @@ import { Navigate } from 'react-router-dom';
 
 import { EmptyState, PageHeader, useSessionStore } from '@hm/ui';
 
+import { DashboardView } from '../analytics/DashboardView';
 import { useCan } from '../auth/useCan';
 import { ChecklistCard } from './Checklist';
 import { useOnboarding } from './api';
@@ -34,10 +35,14 @@ export function DashboardPage() {
         subtitle={user?.name ? t('onboarding:dashboard.welcome', { name: user.name }) : undefined}
       />
       {manage && data && data.status !== 'completed' ? <ChecklistCard view={data} /> : null}
-      <EmptyState
-        title={t('onboarding:dashboard.title')}
-        description={t('onboarding:dashboard.placeholder')}
-      />
+      {can('analytics.read') ? (
+        <DashboardView />
+      ) : (
+        <EmptyState
+          title={t('onboarding:dashboard.title')}
+          description={t('onboarding:dashboard.placeholder')}
+        />
+      )}
     </>
   );
 }

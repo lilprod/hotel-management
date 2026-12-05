@@ -6,11 +6,13 @@ import { useTranslation } from 'react-i18next';
 import { qs, sKeys, sget } from './api';
 import type { OccupancyReport, RevenueReport } from './api';
 import { NoProperty, QueryState, addDays, money, today } from './common';
+import { BarSeriesChart } from '../analytics/charts';
+import { compact } from '../analytics/format';
 import { DateInput } from '../components/DateInput';
 
 /** Spa reports: revenue by therapist / treatment / day and occupancy of therapists and rooms. */
 export function ReportsTab({ propertyId }: { propertyId: string | null }) {
-  const { t } = useTranslation('spa');
+  const { t, i18n } = useTranslation('spa');
   const [from, setFrom] = useState(addDays(today(), -30));
   const [to, setTo] = useState(today());
   const revenue = useQuery({
@@ -26,7 +28,6 @@ export function ReportsTab({ propertyId }: { propertyId: string | null }) {
   if (!propertyId) return <NoProperty />;
   const r = revenue.data;
   const o = occupancy.data;
-  const max = Math.max(1, ...(r?.byDay.map((d) => d.revenue) ?? [1]));
   return (
     <>
       <Space wrap style={{ marginBottom: 12 }}>
@@ -89,15 +90,16 @@ export function ReportsTab({ propertyId }: { propertyId: string | null }) {
               </Col>
             </Row>
             <Card size="small" title={t('reports.byDay')} style={{ marginTop: 16 }}>
-              <div role="img" aria-label={t('reports.byDay')} style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 120, overflowX: 'auto' }}>
-                {r.byDay.map((d) => (
-                  <div
-                    key={d.date}
-                    title={`${d.date} : ${money(d.revenue, r.currency)}`}
-                    style={{ flex: '1 0 6px', minWidth: 6, height: `${(d.revenue / max) * 100}%`, background: '#1677ff', opacity: d.revenue ? 1 : 0.15, minHeight: 2 }}
-                  />
-                ))}
-              </div>
+              <BarSeriesChart
+                label={t('reports.byDay')}
+                data={r.byDay.map((d) => ({ date: d.date, revenue: d.revenue }))}
+                xKey="date"
+                xFormat={(v) => v.slice(5)}
+                series={[{ key: 'revenue', label: t('reports.revenue') }]}
+                yFormat={(v) => compact(v, i18n.language)}
+                tooltipFormat={(v) => money(v, r.currency)}
+                height={180}
+              />
             </Card>
           </>
         ) : null}

@@ -4,6 +4,7 @@ import { initReactI18next } from 'react-i18next';
 import { errorMessages, useUiStore } from '@hm/ui';
 
 import enActivities from './locales/en/activities.json';
+import enAnalytics from './locales/en/analytics.json';
 import enAuth from './locales/en/auth.json';
 import enBilling from './locales/en/billing.json';
 import enBranding from './locales/en/branding.json';
@@ -27,6 +28,7 @@ import enSignup from './locales/en/signup.json';
 import enSettings from './locales/en/settings.json';
 import enSubscription from './locales/en/subscription.json';
 import frActivities from './locales/fr/activities.json';
+import frAnalytics from './locales/fr/analytics.json';
 import frAuth from './locales/fr/auth.json';
 import frBilling from './locales/fr/billing.json';
 import frBranding from './locales/fr/branding.json';
@@ -54,6 +56,7 @@ void i18n.use(initReactI18next).init({
   resources: {
     fr: {
       activities: frActivities,
+      analytics: frAnalytics,
       auth: frAuth,
       billing: frBilling,
       branding: frBranding,
@@ -80,6 +83,7 @@ void i18n.use(initReactI18next).init({
     },
     en: {
       activities: enActivities,
+      analytics: enAnalytics,
       auth: enAuth,
       billing: enBilling,
       branding: enBranding,
@@ -110,6 +114,7 @@ void i18n.use(initReactI18next).init({
   supportedLngs: ['fr', 'en'],
   ns: [
     'activities',
+    'analytics',
     'auth',
     'billing',
     'branding',

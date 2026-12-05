@@ -261,6 +261,8 @@
     "schedule": "Planifier",
     "sensitive_read": "Lire les données sensibles (salaire, pièce d’identité)",
     "self": "Espace personnel (pointage, planning, congés)",
-    "timeclock_kiosk": "Utiliser la tablette de pointage"
+    "timeclock_kiosk": "Utiliser la tablette de pointage",
+    "advanced": "Analyses avancées (départements, prévisions)",
+    "staff": "Performance du personnel"
   }
 }

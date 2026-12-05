@@ -17,3 +17,19 @@ if (!window.matchMedia) {
       dispatchEvent: () => false,
     }) as MediaQueryList;
 }
+
+// Recharts (ResponsiveContainer) observes its parent: jsdom has no layout, a no-op observer is enough.
+if (!('ResizeObserver' in globalThis)) {
+  class NoopResizeObserver {
+    observe() {
+      /* no layout in jsdom */
+    }
+    unobserve() {
+      /* no layout in jsdom */
+    }
+    disconnect() {
+      /* no layout in jsdom */
+    }
+  }
+  (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = NoopResizeObserver;
+}

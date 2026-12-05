@@ -209,7 +209,7 @@ export const modules: readonly ModuleDef[] = [
     labelKey: 'nav:reports',
     icon: <BarChartOutlined />,
     path: '/reports',
-    requiredPermission: 'reports.read',
+    requiredPermission: 'analytics.read',
   },
   {
     key: 'settings',
