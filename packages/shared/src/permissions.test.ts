@@ -90,3 +90,19 @@ describe('catalog and roles', () => {
     expect(hasPermission(SYSTEM_ROLE_PERMISSIONS.FRONT_DESK, 'settings.read')).toBe(false);
   });
 });
+
+describe('analytics permissions (L16)', () => {
+  it('gives the front desk the base dashboard but not the staff performance', () => {
+    expect(hasPermission(SYSTEM_ROLE_PERMISSIONS.FRONT_DESK, 'analytics.read')).toBe(true);
+    expect(hasPermission(SYSTEM_ROLE_PERMISSIONS.FRONT_DESK, 'analytics.advanced')).toBe(false);
+    expect(hasPermission(SYSTEM_ROLE_PERMISSIONS.FRONT_DESK, 'analytics.staff')).toBe(false);
+    expect(hasPermission(SYSTEM_ROLE_PERMISSIONS.FRONT_DESK, 'reports.export')).toBe(false);
+  });
+  it('gives managers and admins the whole analytics module and the exports', () => {
+    for (const role of ['MANAGER', 'ADMIN'] as const) {
+      expect(hasPermission(SYSTEM_ROLE_PERMISSIONS[role], 'analytics.staff')).toBe(true);
+      expect(hasPermission(SYSTEM_ROLE_PERMISSIONS[role], 'reports.schedule')).toBe(true);
+    }
+    expect(hasPermission(SYSTEM_ROLE_PERMISSIONS.ACCOUNTANT, 'analytics.staff')).toBe(false);
+  });
+});

@@ -35,7 +35,7 @@ export interface DeliverData {
 const DB_CHANNEL = { email: 'EMAIL', sms: 'SMS', whatsapp: 'WHATSAPP' } as const;
 
 /** Adapter chosen by tenant settings (falls back to the console stub when unavailable). */
-async function resolveProvider(
+export async function resolveProvider(
   services: Services,
   tenantId: string,
   channel: DeliverData['channel'],

@@ -72,6 +72,11 @@ export const PERMISSION_CATALOG = {
   maintenance: ['read', 'create', 'update', 'assign', 'preventive.manage'],
   housekeeping: ['read', 'update', 'assign', 'inspect'],
   lost_found: ['read', 'declare', 'manage'],
+  // L16: dashboards and reports. `analytics.read` = TO / ADR / RevPAR and base reports,
+  // `analytics.advanced` = department KPIs and forecasts (plan feature `analytics.advanced`),
+  // `analytics.staff` = individual staff performance (restricted, audited).
+  analytics: ['read', 'advanced', 'staff'],
+  // `reports.export` = CSV / Excel / PDF exports, `reports.schedule` = scheduled e-mailing.
   reports: ['read', 'export', 'schedule'],
   exports: ['read', 'create'],
   branding: ['read', 'manage'],
@@ -121,6 +126,7 @@ export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
   'security.manage',
   'billing.manage',
   'guests.export',
+  'analytics.staff',
 ];
 
 export function isSensitivePermission(permission: string): boolean {
@@ -179,6 +185,7 @@ const OPERATIONAL_MODULES: readonly PermissionModule[] = [
   'city_ledger',
   'loyalty',
   'portal',
+  'analytics',
   'hr',
   'tasks',
   'messaging',
@@ -242,6 +249,8 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     // L15: portal queues of the reception (bookings, declared deposits, guest requests).
     'portal.read',
     'portal.manage',
+    // L16: base dashboard (TO / ADR / RevPAR, arrivals and departures); no staff performance.
+    'analytics.read',
     // L10: every operational employee clocks in, reads the planning and their own tasks.
     'hr.self',
     'tasks.read',
@@ -299,5 +308,13 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
   ],
   CASHIER: ['folio.pay', 'cash.*', 'catalog.read'],
   // L9b: loyalty.read for the outstanding points / liability report.
-  ACCOUNTANT: ['reports.*', 'invoices.read', 'city_ledger.*', 'exports.*', 'loyalty.read'],
+  ACCOUNTANT: [
+    'reports.*',
+    'analytics.read',
+    'analytics.advanced',
+    'invoices.read',
+    'city_ledger.*',
+    'exports.*',
+    'loyalty.read',
+  ],
 };

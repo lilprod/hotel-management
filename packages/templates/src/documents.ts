@@ -12,6 +12,7 @@ export const DOCUMENT_TYPES = [
   'police_register',
   'night_audit_report',
   'purchase_order',
+  'report',
 ] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 
@@ -189,6 +190,31 @@ export interface PurchaseOrderData {
   notes?: string;
 }
 
+/**
+ * Analytics report (L16, OP-104): titled tables with a summary block. Cells are already formatted
+ * by the server in the locale of the document (amounts are integers + currency).
+ */
+export interface ReportSection {
+  title?: string;
+  columns: { label: string; align?: 'left' | 'right' }[];
+  rows: string[][];
+  /** Optional totals row (same width as `columns`). */
+  totals?: string[];
+}
+
+export interface ReportDocumentData {
+  hotel: DocParty;
+  title: string;
+  /** Period / property line under the title. */
+  subtitle?: string;
+  /** ISO instant of the generation. */
+  generatedAt: string;
+  filters?: { label: string; value: string }[];
+  summary?: { label: string; value: string }[];
+  sections: ReportSection[];
+  notes?: string[];
+}
+
 export type DocumentData = {
   invoice: InvoiceData;
   receipt: ReceiptData;
@@ -197,6 +223,7 @@ export type DocumentData = {
   police_register: PoliceRegisterData;
   night_audit_report: NightAuditReportData;
   purchase_order: PurchaseOrderData;
+  report: ReportDocumentData;
 };
 
 const L = {
@@ -549,6 +576,7 @@ export const DOCUMENT_PAPER: Record<DocumentType, 'A4' | 'ticket80'> = {
   police_register: 'A4',
   night_audit_report: 'A4',
   purchase_order: 'A4',
+  report: 'A4',
 };
 
 const NA = {
@@ -736,6 +764,42 @@ ${d.notes ? `<p style="margin-top:14px"><strong>${t.notes}</strong><br/>${e(d.no
   return shell(`${t.title} ${d.number}`, BASE_CSS(b, 'A4'), body, lang);
 }
 
+const RP = {
+  fr: { generated: 'Édité le', empty: 'Aucune donnée sur la période', total: 'Total' },
+  en: { generated: 'Generated on', empty: 'No data for the period', total: 'Total' },
+} as const;
+
+function reportHtml(d: ReportDocumentData, b: Branding, lang: Locale): string {
+  const t = RP[lang];
+  const section = (x: ReportSection): string => {
+    const align = (i: number) => (x.columns[i]?.align === 'right' ? ' class="r"' : '');
+    const head = x.columns.map((c, i) => `<th${align(i)}>${e(c.label)}</th>`).join('');
+    const rows = x.rows.length
+      ? x.rows.map((r) => `<tr>${r.map((c, i) => `<td${align(i)}>${e(c)}</td>`).join('')}</tr>`).join('')
+      : `<tr><td colspan="${x.columns.length}" class="muted">${t.empty}</td></tr>`;
+    const totals = x.totals
+      ? `<tr class="grand">${x.totals.map((c, i) => `<td${align(i)}>${e(c)}</td>`).join('')}</tr>`
+      : '';
+    return `${x.title ? `<h3 style="margin-top:14px">${e(x.title)}</h3>` : ''}<table style="margin-top:6px"><thead><tr>${head}</tr></thead><tbody>${rows}${totals}</tbody></table>`;
+  };
+  const summary = d.summary?.length
+    ? `<table class="totals" style="margin:10px 0">${d.summary.map((s) => `<tr><td>${e(s.label)}</td><td class="r"><strong>${e(s.value)}</strong></td></tr>`).join('')}</table>`
+    : '';
+  const filters = d.filters?.length
+    ? `<p class="muted">${d.filters.map((f) => `${e(f.label)} : ${e(f.value)}`).join(' &middot; ')}</p>`
+    : '';
+  const notes = d.notes?.length
+    ? `<ul class="muted" style="font-size:9px">${d.notes.map((n) => `<li>${e(n)}</li>`).join('')}</ul>`
+    : '';
+  const body = `<div style="padding:15mm">
+<table><tr><td style="border:0">${logo(b, d.hotel.name)}</td><td style="border:0" class="r"><h1>${e(d.title)}</h1>${d.subtitle ? e(d.subtitle) : ''}<br/><span class="muted">${t.generated} ${e(formatInstant(d.generatedAt, lang))}</span></td></tr></table>
+${filters}${summary}
+${d.sections.map(section).join('\n')}
+${notes}
+<p class="muted" style="margin-top:20px;text-align:center;font-size:9px">${footerHtml(d.hotel, b, L[lang])}</p></div>`;
+  return shell(d.title, BASE_CSS(b, 'A4'), body, lang);
+}
+
 /** Pure HTML rendering of a printable document. The PDF step (Gotenberg) lives in the server. */
 export function renderDocumentHtml<T extends DocumentType>(
   type: T,
@@ -760,6 +824,8 @@ export function renderDocumentHtml<T extends DocumentType>(
       return nightAuditHtml(data as NightAuditReportData, b, lang);
     case 'purchase_order':
       return purchaseOrderHtml(data as PurchaseOrderData, b, lang);
+    case 'report':
+      return reportHtml(data as ReportDocumentData, b, lang);
     default:
       throw new Error(`Unknown document type ${String(type)}`);
   }

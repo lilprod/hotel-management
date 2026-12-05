@@ -12,3 +12,4 @@ export * from './crm.js';
 export * from './loyalty.js';
 export * from './restaurant.js';
 export * from './spa.js';
+export * from './analytics.js';

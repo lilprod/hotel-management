@@ -215,6 +215,8 @@ model Tenant {
   depositDeclarations     DepositDeclaration[]
   bookingRequests         BookingRequest[]
   guestDataRequests       GuestDataRequest[]
+  reportSchedules         ReportSchedule[]
+  reportDeliveries        ReportDelivery[]
   guestPreferences        GuestPreference[]
   communications          Communication[]
   consents                Consent[]
@@ -1065,6 +1067,7 @@ model Property {
   purchaseOrders        PurchaseOrder[]
   guestRequests         GuestRequest[]
   bookingRequests       BookingRequest[]
+  reportSchedules       ReportSchedule[]
   departments           Department[]
   tasks                 Task[]
   conversations         Conversation[]
@@ -3425,6 +3428,7 @@ model Appointment {
 
   @@index([tenantId, guestId])
   @@index([tenantId, propertyId, startAt])
+  @@index([propertyId, businessDate])
   @@index([propertyId])
   @@index([reservationId])
   @@index([guestId])
@@ -3982,6 +3986,7 @@ model MaintenanceRequest {
 
   @@unique([preventivePlanId, preventiveDueDate])
   @@index([tenantId, status, priority])
+  @@index([propertyId, createdAt])
   @@index([propertyId])
   @@index([roomId])
   @@index([assetId])
@@ -4496,6 +4501,70 @@ model DailyStatsDepartment {
   @@unique([propertyId, businessDate, departmentCode])
   @@index([tenantId])
   @@map("daily_stats_department")
+}
+
+/// L16 — Scheduled report e-mailing (OP-104, feature `reports.scheduled`): one row per planned
+/// report. `next_run_at` is the next due instant (UTC), maintained by the dispatcher job.
+model ReportSchedule {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  tenantId         String          @map("tenant_id") @db.Uuid
+  tenant           Tenant          @relation(fields: [tenantId], references: [id])
+  /// Property the report covers (its time zone drives the send time); null = every property.
+  propertyId       String?         @map("property_id") @db.Uuid
+  property         Property?       @relation(fields: [propertyId], references: [id])
+  reportKey        String          @map("report_key")
+  name             String
+  frequency        ReportFrequency
+  /// ISO weekday 1 (Monday) to 7, WEEKLY only.
+  weekday          Int?
+  /// Day of the month 1 to 28, MONTHLY only.
+  monthDay         Int?            @map("month_day")
+  /// Local send time "HH:MM".
+  sendTime         String          @default("07:00") @map("send_time")
+  timezone         String          @default("Africa/Lome")
+  formats          ReportFormat[]
+  locale           String          @default("fr")
+  /// Staff users receiving the report (e-mail of the account).
+  recipientUserIds String[]        @map("recipient_user_ids") @db.Uuid
+  isActive         Boolean         @default(true) @map("is_active")
+  nextRunAt        DateTime?       @map("next_run_at") @db.Timestamptz(6)
+  lastRunAt        DateTime?       @map("last_run_at") @db.Timestamptz(6)
+  createdBy        String?         @map("created_by") @db.Uuid
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deliveries       ReportDelivery[]
+
+  @@index([tenantId])
+  @@index([isActive, nextRunAt])
+  @@index([propertyId])
+  @@map("report_schedules")
+}
+
+/// L16 — History of the scheduled sends. `run_key` (the local day of the run) makes a replayed
+/// job idempotent: one delivery per schedule and run.
+model ReportDelivery {
+  id         String               @id @default(uuid(7)) @db.Uuid
+  tenantId   String               @map("tenant_id") @db.Uuid
+  tenant     Tenant               @relation(fields: [tenantId], references: [id])
+  scheduleId String               @map("schedule_id") @db.Uuid
+  schedule   ReportSchedule       @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  runKey     String               @map("run_key")
+  reportKey  String               @map("report_key")
+  periodFrom DateTime?            @map("period_from") @db.Date
+  periodTo   DateTime?            @map("period_to") @db.Date
+  status     ReportDeliveryStatus
+  formats    ReportFormat[]
+  /// [{userId, email}] at send time.
+  recipients Json                 @default("[]")
+  /// Attachments kept in `files` (signed-URL download).
+  fileIds    String[]             @map("file_ids") @db.Uuid
+  error      String?
+  sentAt     DateTime?            @map("sent_at") @db.Timestamptz(6)
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([scheduleId, runKey])
+  @@index([tenantId, createdAt])
+  @@map("report_deliveries")
 }
 
 enum PlatformRole {
@@ -5273,4 +5342,28 @@ enum WebhookDeliveryStatus {
   RETRYING
 
   @@map("webhook_delivery_status")
+}
+
+enum ReportFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+
+  @@map("report_frequency")
+}
+
+enum ReportFormat {
+  CSV
+  XLSX
+  PDF
+
+  @@map("report_format")
+}
+
+enum ReportDeliveryStatus {
+  SENT
+  FAILED
+  SKIPPED
+
+  @@map("report_delivery_status")
 }

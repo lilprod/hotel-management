@@ -529,3 +529,30 @@ describe('purchase order document (L12)', () => {
     expect(DOCUMENT_PAPER.purchase_order).toBe('A4');
   });
 });
+
+describe('report document (L16)', () => {
+  const data = {
+    hotel: { name: 'Hôtel 2 Février' },
+    title: 'Indicateurs <TO>',
+    subtitle: '01/12/2026 - 07/12/2026',
+    generatedAt: '2026-12-08T07:00:00.000Z',
+    summary: [{ label: 'TO', value: '66.7 %' }],
+    sections: [
+      {
+        title: 'Par jour',
+        columns: [{ label: 'Date' }, { label: 'ADR', align: 'right' as const }],
+        rows: [['01/12/2026', '45 000 FCFA']],
+        totals: ['Total', '45 000 FCFA'],
+      },
+    ],
+  };
+  it('renders the table, summary and totals with escaped values in FR and EN', () => {
+    const fr = renderDocumentHtml('report', data);
+    expect(fr).toContain('Indicateurs &lt;TO&gt;');
+    expect(fr).toContain('66.7 %');
+    expect(fr).toContain('45 000 FCFA');
+    expect(fr).toContain('Édité le');
+    expect(renderDocumentHtml('report', { ...data, sections: [{ columns: [{ label: 'A' }], rows: [] }] }, {}, 'en')).toContain('No data for the period');
+    expect(DOCUMENT_PAPER.report).toBe('A4');
+  });
+});
