@@ -9,6 +9,7 @@ import { useCan } from '../auth/useCan';
 import { aKeys, adel, aget, apatch, apost, qs, useCatalogue } from './api';
 import type { Delivery, Recipient, Schedule } from './api';
 import { Locked, State } from './common';
+import { rangeText } from './format';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
@@ -299,7 +300,7 @@ export function SchedulesPanel({ propertyId }: { propertyId: string | null }) {
               },
               { title: t('schedules.name'), dataIndex: 'scheduleName' },
               { title: t('schedules.report'), render: (_, d) => t(`report.${d.reportKey}`) },
-              { title: t('schedules.period'), render: (_, d) => (d.periodFrom ? `${d.periodFrom} → ${d.periodTo}` : '—') },
+              { title: t('schedules.period'), render: (_, d) => (d.periodFrom && d.periodTo ? rangeText(d.periodFrom, d.periodTo, i18n.language) : '—') },
               { title: t('schedules.formats'), render: (_, d) => d.formats.map((f) => <Tag key={f}>{f.toUpperCase()}</Tag>) },
               { title: t('schedules.recipients'), render: (_, d) => d.recipients.map((r) => r.email).join(', ') },
               {

@@ -10,7 +10,7 @@ import { useDashboardLive, useDashboard } from './api';
 import type { Dashboard, Kpi, KpiBlock } from './api';
 import { BarSeriesChart, LineSeriesChart } from './charts';
 import { Delta, State, UpsellBanner } from './common';
-import { bpText, compact, money, pointsText } from './format';
+import { bpText, compact, dayText, money, pointsText, rangeText } from './format';
 
 const ALL = 'all';
 
@@ -319,7 +319,7 @@ export function DashboardView() {
                   title={t('periods.day')}
                   block={d.kpis.day}
                   currency={d.currency}
-                  hint={d.kpis.day.period.from}
+                  hint={dayText(d.kpis.day.period.from, i18n.language)}
                 />
               </Col>
               <Col xs={24} md={8}>
@@ -327,7 +327,7 @@ export function DashboardView() {
                   title={t('periods.mtd')}
                   block={d.kpis.mtd}
                   currency={d.currency}
-                  hint={`${d.kpis.mtd.period.from} → ${d.kpis.mtd.period.to}`}
+                  hint={rangeText(d.kpis.mtd.period.from, d.kpis.mtd.period.to, i18n.language)}
                 />
               </Col>
               <Col xs={24} md={8}>
@@ -335,7 +335,7 @@ export function DashboardView() {
                   title={t('periods.ytd')}
                   block={d.kpis.ytd}
                   currency={d.currency}
-                  hint={`${d.kpis.ytd.period.from} → ${d.kpis.ytd.period.to}`}
+                  hint={rangeText(d.kpis.ytd.period.from, d.kpis.ytd.period.to, i18n.language)}
                 />
               </Col>
             </Row>

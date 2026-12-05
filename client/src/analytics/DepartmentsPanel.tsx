@@ -20,11 +20,12 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Stats({ items }: { items: { title: string; value: ReactNode }[] }) {
+  const lang = useTranslation('analytics').i18n.language;
   return (
     <Row gutter={[16, 12]} style={{ marginBottom: 12 }}>
       {items.map((i) => (
         <Col key={i.title} xs={12} md={6}>
-          <Statistic title={i.title} value={i.value as string | number} valueStyle={{ fontSize: 20 }} />
+          <Statistic title={i.title} value={typeof i.value === 'number' ? num(i.value, lang) : (i.value as string)} valueStyle={{ fontSize: 20 }} />
         </Col>
       ))}
     </Row>

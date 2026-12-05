@@ -7,13 +7,13 @@ import { aKeys, aget, qs } from './api';
 import type { ForecastResponse } from './api';
 import { BarSeriesChart } from './charts';
 import { State } from './common';
-import { bpText, compact, money, num } from './format';
+import { bpText, compact, dayText, money, num } from './format';
 
 const HORIZONS = [30, 60, 90] as const;
 
 /**
  * Forecast at 30 / 60 / 90 days (OP-102, `analytics.advanced`). Deterministic: what is on the books
- * (confirmed and checked-in) is shown apart from the projection (pick-up / N-1 rhythm), and pending
+ * (confirmed and checked-in) is shown apart from the projection (expected pick-up from the N-1 level), and pending
  * reservations are never counted in either.
  */
 export function ForecastPanel({ propertyId }: { propertyId: string | null }) {
@@ -52,7 +52,7 @@ export function ForecastPanel({ propertyId }: { propertyId: string | null }) {
               options={HORIZONS.map((h) => ({ value: h, label: t('forecast.days', { count: h }) }))}
             />
             <Typography.Text type="secondary">
-              {t('forecast.window', { from: win.from, to: win.to })}
+              {t('forecast.window', { from: dayText(win.from, lang), to: dayText(win.to, lang) })}
             </Typography.Text>
           </Flex>
           <Alert type="info" showIcon message={t('forecast.explain')} />
@@ -122,7 +122,7 @@ export function ForecastPanel({ propertyId }: { propertyId: string | null }) {
               scroll={{ x: 'max-content' }}
               dataSource={days}
               columns={[
-                { title: t('forecast.date'), dataIndex: 'date' },
+                { title: t('forecast.date'), dataIndex: 'date', render: (v: string) => dayText(v, lang, 'short') },
                 { title: t('forecast.bookedRooms'), dataIndex: 'otbRooms', align: 'right' },
                 { title: t('forecast.pendingRooms'), dataIndex: 'pendingRooms', align: 'right' },
                 { title: t('forecast.projectedRooms'), dataIndex: 'projectedRooms', align: 'right' },

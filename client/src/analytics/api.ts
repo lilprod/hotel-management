@@ -213,7 +213,7 @@ export interface ForecastDay {
   projectedRooms: number;
   projectedRevenue: number;
   basis: 'bookings' | 'projection';
-  method: 'pickup' | 'rhythm' | 'none';
+  method: 'pickup' | 'curve' | 'none';
 }
 export interface ForecastWindow {
   horizon: number;

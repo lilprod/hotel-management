@@ -357,6 +357,15 @@ describe('billing banners', () => {
     expect(screen.getByRole('button', { name: "Voir l'abonnement" })).toBeInTheDocument();
   });
 
+  it('keeps a gap between the banners and the page title below', async () => {
+    await show(
+      [{ kind: 'trial', severity: 'info', daysLeft: 12, endsAt: '2026-11-30' }],
+      'TRIALING',
+    );
+    await screen.findByText(/Période d'essai : J-12/);
+    expect(screen.getByRole('region')).toHaveStyle({ marginBottom: '16px' });
+  });
+
   it('due soon is a warning', async () => {
     await show([
       {

@@ -45,8 +45,8 @@ export function ReportsPage() {
   const { t } = useTranslation('analytics');
   const { can, has } = useCan();
   const { properties, propertyId, setPropertyId } = useActiveProperty();
-  const [range, setRange] = useState(() => presetRange('mtd', today()));
-  const [preset, setPreset] = useState<Preset | 'custom'>('mtd');
+  const [range, setRange] = useState(() => presetRange('last30', today()));
+  const [preset, setPreset] = useState<Preset | 'custom'>('last30');
   const advanced = has('analytics.advanced');
   const filters = { propertyId, from: range.from, to: range.to };
 

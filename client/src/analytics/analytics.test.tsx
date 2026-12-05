@@ -134,7 +134,7 @@ const DEPTS: DepartmentsResponse = {
   available: ['restaurant', 'maintenance'],
   blocks: {
     restaurant: {
-      covers: 120,
+      covers: 1802,
       orders: 60,
       revenue: 900_000,
       averageTicket: 15_000,
@@ -329,7 +329,8 @@ describe('reports page (OP-101 to OP-104)', () => {
     wrap(<ReportsPage />);
     expect(await screen.findByText('Indicateurs d’hébergement (TO, ADR, RevPAR)', { selector: 'strong, span' })).toBeInTheDocument();
     // The report shown on screen: integer basis points rendered as a percentage.
-    expect(await screen.findByText('2026-11-05')).toBeInTheDocument();
+    expect(await screen.findByText('05/11/2026')).toBeInTheDocument();
+    expect(screen.queryByText('2026-11-05')).toBeNull();
     expect(screen.getAllByText('40,00 %').length).toBeGreaterThan(0);
     expect(screen.getByText('Jours clôturés uniquement')).toBeInTheDocument();
     // Locked entries say why.
@@ -339,7 +340,7 @@ describe('reports page (OP-101 to OP-104)', () => {
     expect(screen.getByText('Offre')).toBeInTheDocument();
     const report = calls.find((c) => c.path === '/analytics/reports/kpi')!;
     expect(report.query).toContain('propertyId=p1');
-    expect(report.query).toMatch(/from=\d{4}-\d{2}-01/);
+    expect(report.query).toMatch(/from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}/);
   });
 
   it('opens the export dialog with PDF, Excel and CSV and downloads through the API', async () => {
@@ -368,6 +369,8 @@ describe('reports page (OP-101 to OP-104)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('tab', { name: 'Départements' }));
     expect((await screen.findAllByText('Couverts')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('1,802')).toBeNull();
+    expect(screen.getByText(/^1\s802$/)).toBeInTheDocument();
     expect(screen.getByText('Ticket moyen')).toBeInTheDocument();
     expect(screen.getByText('Kodjo Mensah')).toBeInTheDocument();
     expect(screen.getByText('2 h 05')).toBeInTheDocument(); // mean resolution time
@@ -385,7 +388,9 @@ describe('reports page (OP-101 to OP-104)', () => {
     expect(screen.getByText('En attente de confirmation (non comptées)')).toBeInTheDocument();
     expect(screen.getByText(/6 chambres-nuits pour 180\s?000 XOF/)).toBeInTheDocument();
     await user.click(screen.getByText('60 jours'));
-    expect(await screen.findByText('Du 2026-11-12 au 2027-01-10')).toBeInTheDocument();
+    expect(await screen.findByText('Du 12 nov. 2026 au 10 janv. 2027')).toBeInTheDocument();
+    expect(screen.getByText(/90 % des nuits comportent une projection/)).toBeInTheDocument();
+    expect(screen.getAllByText('12/11/2026').length).toBeGreaterThan(0);
   });
 
   it('hides the advanced tabs without the feature and the staff tab without analytics.staff', async () => {
@@ -460,6 +465,7 @@ describe('reports page (OP-101 to OP-104)', () => {
     expect(await screen.findByText('Chaque lundi à 07:00')).toBeInTheDocument();
     expect(screen.getByText('owner@demo.test')).toBeInTheDocument();
     expect(screen.getByText('Envoyé')).toBeInTheDocument();
+    expect(screen.getByText('2 nov. 2026 → 8 nov. 2026')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Nouvel envoi/ })).toBeInTheDocument();
   });
 });

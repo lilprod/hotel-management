@@ -53,3 +53,24 @@ export const startOfMonth = (day: string) => `${day.slice(0, 7)}-01`;
 
 /** Locale number (thousands separator, decimal comma in French). */
 export const num = (n: number, lang: string): string => new Intl.NumberFormat(lang).format(n);
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * A business date for people: « 5 déc. 2026 » (`medium`) or « 05/12/2026 » (`short`, table cells).
+ * Anything that is not a plain ISO date is returned unchanged.
+ */
+export function dayText(iso: string | null | undefined, lang: string, style: 'medium' | 'short' = 'medium'): string {
+  if (!iso) return '—';
+  if (!ISO_DAY.test(iso)) return iso;
+  return new Intl.DateTimeFormat(
+    lang,
+    style === 'short'
+      ? { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }
+      : { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },
+  ).format(new Date(`${iso}T00:00:00Z`));
+}
+
+/** « 1 déc. 2026 → 5 déc. 2026 ». */
+export const rangeText = (from: string, to: string, lang: string) =>
+  `${dayText(from, lang)} → ${dayText(to, lang)}`;

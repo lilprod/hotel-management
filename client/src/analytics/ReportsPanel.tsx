@@ -9,7 +9,7 @@ import { REPORT_GROUPS } from '@hm/shared';
 import { aKeys, aget, downloadExport, qs, useCatalogue } from './api';
 import type { Cell, CatalogueEntry, ColumnType, ReportFormat, TabularReport } from './api';
 import { State } from './common';
-import { bpText, money } from './format';
+import { bpText, dayText, money } from './format';
 
 export interface Filters {
   propertyId: string | null;
@@ -20,7 +20,7 @@ export interface Filters {
 /** One cell as the screen shows it (integers in minor units for money, basis points for ratios). */
 function cellText(v: Cell, type: ColumnType, cur: string, lang: string): string {
   if (v === null || v === undefined) return '';
-  if (typeof v === 'string') return v;
+  if (typeof v === 'string') return type === 'date' ? dayText(v, lang, 'short') : v;
   switch (type) {
     case 'money':
       return money(v, cur);
@@ -183,7 +183,7 @@ export function ExportModal({
           </div>
         </div>
         <Typography.Text type="secondary">
-          {period ? t('export.period', { from: filters.from, to: filters.to }) : t('export.snapshot')}
+          {period ? t('export.period', { from: dayText(filters.from, i18n.language), to: dayText(filters.to, i18n.language) }) : t('export.snapshot')}
         </Typography.Text>
       </Space>
     </Modal>

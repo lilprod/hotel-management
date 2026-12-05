@@ -60,7 +60,7 @@ export function BillingBanners() {
   if (!allowed || !q.data?.items.length) return null;
   const tt = t as unknown as Parameters<typeof bannerText>[1];
   return (
-    <div role="region" aria-label={t('title')}>
+    <div role="region" aria-label={t('title')} style={{ marginBottom: 16 }}>
       {q.data.items.map((b) => {
         const critical = b.kind === 'suspended' || b.kind === 'overdue';
         return (

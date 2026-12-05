@@ -206,12 +206,12 @@
     "horizon": "Horizon",
     "days": "{{count}} days",
     "window": "From {{from}} to {{to}}",
-    "explain": "The \"on the books\" figures count confirmed and in-house reservations only. The \"projection\" adds what last year's trends suggest. The two are shown apart.",
+    "explain": "The \"on the books\" figures count confirmed and in-house reservations only. The \"projection\" completes them with what last year's level still lets us expect, depending on the lead time: nothing for tonight, more and more for distant nights. The two are shown apart.",
     "onTheBooks": "On the books",
     "projection": "Projection",
     "basisBookings": "Bookings",
     "basisProjection": "Projection",
-    "projectionShare": "{{pct}} of the nights rely on a trend.",
+    "projectionShare": "{{pct}} of the nights carry a projection; the others rest on the bookings alone.",
     "rooms": "Room nights",
     "revenue": "Room revenue excl. tax",
     "pendingTitle": "Pending confirmation (not counted)",
@@ -231,8 +231,9 @@
     "methodTitle": "How it is computed",
     "method": {
       "onTheBooks": "On the books",
-      "pickup": "Pick-up",
-      "rhythm": "N-1 rhythm",
+      "projection": "Projection",
+      "pickup": "Expected pick-up",
+      "curve": "Booking curve",
       "bounds": "Bounds",
       "revenue": "Revenue"
     }

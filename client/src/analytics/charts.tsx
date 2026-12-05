@@ -85,7 +85,7 @@ export function LineSeriesChart(p: Common) {
   const hasRight = p.series.some((s) => s.axis === 'right');
   return (
     <Frame label={p.label} height={h}>
-      <LineChart data={p.data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+      <LineChart data={p.data} margin={{ top: 8, right: 24, bottom: 0, left: 0 }}>
         <CartesianGrid stroke={c.grid} strokeDasharray="3 3" vertical={false} />
         <XAxis
           dataKey={p.xKey}
@@ -149,7 +149,7 @@ export function BarSeriesChart(
       <Chart
         data={p.data}
         layout={p.horizontal ? 'vertical' : 'horizontal'}
-        margin={{ top: 8, right: 8, bottom: 0, left: p.horizontal ? 16 : 0 }}
+        margin={{ top: 8, right: 24, bottom: 0, left: p.horizontal ? 16 : 0 }}
       >
         <CartesianGrid stroke={c.grid} strokeDasharray="3 3" vertical={!!p.horizontal} horizontal={!p.horizontal} />
         {p.horizontal ? (
@@ -159,7 +159,7 @@ export function BarSeriesChart(
           </>
         ) : (
           <>
-            <XAxis dataKey={p.xKey} tick={tick} tickFormatter={p.xFormat} stroke={c.grid} minTickGap={12} />
+            <XAxis dataKey={p.xKey} tick={tick} tickFormatter={p.xFormat} stroke={c.grid} minTickGap={28} />
             <YAxis yAxisId="left" tick={tick} tickFormatter={p.yFormat} stroke={c.grid} width={52} />
             {hasRight ? (
               <YAxis

@@ -206,12 +206,12 @@
     "horizon": "Horizon",
     "days": "{{count}} jours",
     "window": "Du {{from}} au {{to}}",
-    "explain": "Les chiffres « sur réservations » comptent uniquement les réservations confirmées et en séjour. La « projection » ajoute ce que les tendances de l’an dernier laissent attendre. Les deux sont présentés séparément.",
+    "explain": "Les chiffres « sur réservations » comptent uniquement les réservations confirmées et en séjour. La « projection » complète ces réservations par ce que le niveau de l’an dernier laisse encore attendre, selon le délai : rien pour la nuit en cours, de plus en plus pour les nuits lointaines. Les deux sont présentés séparément.",
     "onTheBooks": "Sur réservations",
     "projection": "Projection",
     "basisBookings": "Réservations",
     "basisProjection": "Projection",
-    "projectionShare": "{{pct}} des nuits reposent sur une tendance.",
+    "projectionShare": "{{pct}} des nuits comportent une projection ; les autres reposent sur les seules réservations.",
     "rooms": "Chambres-nuits",
     "revenue": "CA hébergement HT",
     "pendingTitle": "En attente de confirmation (non comptées)",
@@ -231,8 +231,9 @@
     "methodTitle": "Méthode de calcul",
     "method": {
       "onTheBooks": "Sur réservations",
-      "pickup": "Pick-up",
-      "rhythm": "Rythme N-1",
+      "projection": "Projection",
+      "pickup": "Pick-up attendu",
+      "curve": "Courbe de réservation",
       "bounds": "Bornes",
       "revenue": "Chiffre d’affaires"
     }
