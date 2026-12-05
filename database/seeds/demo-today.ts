@@ -93,7 +93,8 @@ async function activityBookings(
   propertyId: string,
 ) {
   const slots = await admin.activitySlot.findMany({
-    where: { tenantId, activity: { propertyId } },
+    // Upcoming slots only: the past ones belong to the analytics history.
+    where: { tenantId, activity: { propertyId }, startAt: { gte: seedToday() } },
     include: { activity: true },
     orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
   });

@@ -15,6 +15,8 @@ const LOME_ID = seedId(`tenant:${LOME_SLUG}`);
 const KPALIME_ID = seedId(`tenant:${KPALIME_SLUG}`);
 const JESS_ID = seedId(`tenant:${JESS_SLUG}`);
 const SEEDED_TENANTS = [LOME_ID, KPALIME_ID, JESS_ID];
+/** Showcase reservations (numbers below 001000); the generated order book is numbered from 001000. */
+const HANDWRITTEN = { number: { lt: `RES-${utcDay().slice(0, 4)}-001000` } };
 const SEED_OPTIONS = {
   superAdminEmail: 'superadmin@seed.example.invalid',
   superAdminPassword: 'seed-superadmin-pass-1',
@@ -182,7 +184,9 @@ describe('seeds', () => {
   it('seeds the three demo tenants with their expected sizes', async () => {
     expect(first.tenants).toBe(3);
     expect(first.roles).toBe(30); // 10 system roles x 3 tenants
-    expect(first.users).toBe(6); // one owner + one housekeeping agent (demo-today) per tenant
+    // One owner + one housekeeping agent (demo-today) per tenant, and an account for each employee
+    // without one (analytics activity: tasks, orders and rounds are attributed to a person).
+    expect(first.users).toBe(6 + first.employees - 2);
     expect(first.rooms).toBe(110); // 60 (2 Février) + 20 (Kpalimé) + 30 (Jess)
     expect(first.guests).toBe(33); // 10 demo guests + 1 detectable duplicate per tenant
 
@@ -205,7 +209,15 @@ describe('seeds', () => {
 
   it('seeds maintenance, preventive plans and found items for each tenant (L14)', async () => {
     expect(first.assets).toBe(9); // 3 per tenant
-    expect(first.maintenanceRequests).toBe(9);
+    // 3 showcase requests per tenant; the resolved ones of the last 30 days are analytics activity.
+    const recent = [LOME_SLUG, JESS_SLUG].flatMap((slug) =>
+      Array.from({ length: 12 }, (_, i) => seedId(`maintenance-request:${slug}:perf:${i}`)),
+    );
+    expect(
+      await admin.maintenanceRequest.count({
+        where: { tenantId: { in: SEEDED_TENANTS }, id: { notIn: recent } },
+      }),
+    ).toBe(9);
     expect(first.workOrders).toBe(6); // in progress + done per tenant
     expect(first.preventivePlans).toBe(9); // 3 per tenant
     expect(first.lostFoundItems).toBe(6); // 2 per tenant
@@ -277,7 +289,7 @@ describe('seeds', () => {
     const countsOf = async (tenantId: string) => {
       const rows = await admin.reservation.groupBy({
         by: ['status'],
-        where: { tenantId },
+        where: { tenantId, ...HANDWRITTEN },
         _count: { _all: true },
       });
       return Object.fromEntries(rows.map((r) => [r.status, r._count._all]));
@@ -321,7 +333,7 @@ describe('seeds', () => {
 
     const today = utcDay();
     const inHouse = await admin.reservation.findMany({
-      where: { tenantId: LOME_ID, status: 'CHECKED_IN' },
+      where: { tenantId: LOME_ID, status: 'CHECKED_IN', ...HANDWRITTEN },
     });
     expect(inHouse).toHaveLength(4);
     for (const r of inHouse) {
@@ -336,7 +348,7 @@ describe('seeds', () => {
       const prop = await admin.property.findFirstOrThrow({ where: { tenantId } });
       expect(prop.businessDate.toISOString().slice(0, 10)).toBe(today);
       const lines = await admin.reservationRoom.findMany({
-        where: { tenantId, status: 'CHECKED_IN' },
+        where: { tenantId, status: 'CHECKED_IN', reservation: HANDWRITTEN },
         include: { stay: { include: { policeRecords: true } } },
       });
       expect(lines.length).toBeGreaterThan(0);
@@ -678,7 +690,18 @@ describe('seeds', () => {
     expect(first.therapists).toBe(6);
     expect(first.packages).toBe(2);
     expect(first.packageComponents).toBe(4);
-    expect(first.appointments).toBe(8);
+    expect(
+      await admin.appointment.count({
+        where: {
+          tenantId: { in: SEEDED_TENANTS },
+          id: {
+            in: [LOME_SLUG, JESS_SLUG].flatMap((slug) =>
+              [1, 2, 3, 4].map((n) => seedId(`appointment:${slug}:${n}`)),
+            ),
+          },
+        },
+      }),
+    ).toBe(8);
     for (const tenantId of [KPALIME_ID])
       for (const n of [
         await admin.therapist.count({ where: { tenantId } }),
@@ -753,7 +776,10 @@ describe('seeds relative to today (demo-today)', () => {
     const lower = today.getTime() - 2 * 86_400_000;
     const upper = today.getTime() + 6 * 86_400_000;
     const within = (d: Date) => d.getTime() >= lower && d.getTime() <= upper;
-    const appts = await admin.appointment.findMany({ where: { tenantId: LOME_ID } });
+    // The treatments of the last 30 days (analytics activity) are not the showcase ones.
+    const appts = await admin.appointment.findMany({
+      where: { tenantId: LOME_ID, id: { in: [1, 2, 3, 4].map((n) => seedId(`appointment:${LOME_SLUG}:${n}`)) } },
+    });
     expect(appts.length).toBe(4);
     for (const a of appts) expect(within(a.startAt)).toBe(true);
     expect(
@@ -766,12 +792,12 @@ describe('seeds relative to today (demo-today)', () => {
     for (const t of tables) expect(within(t.startAt)).toBe(true);
     expect(tables.some((t) => t.startAt.getTime() < today.getTime() + 86_400_000)).toBe(true);
     const bookings = await admin.activityBooking.findMany({
-      where: { tenantId: LOME_ID },
+      where: { tenantId: LOME_ID, status: 'BOOKED' },
       include: { slot: true },
     });
     expect(bookings.length).toBeGreaterThan(0);
     for (const b of bookings) expect(within(b.slot.startAt)).toBe(true);
-    const tasks = await admin.hkTask.findMany({ where: { tenantId: LOME_ID } });
+    const tasks = await admin.hkTask.findMany({ where: { tenantId: LOME_ID, status: 'TODO' } });
     expect(tasks.length).toBeGreaterThan(0);
     const prop = await admin.property.findUniqueOrThrow({
       where: { id: seedId(`property:${LOME_SLUG}`) },
@@ -820,5 +846,105 @@ describe('analytics history (demo-analytics)', () => {
     expect(schedules[0]!.nextRunAt!.getUTCDay()).toBe(1);
     expect(schedules[0]!.nextRunAt!.getTime()).toBeGreaterThan(seedToday().getTime());
     expect(await admin.reportDelivery.count({ where: { scheduleId: schedules[0]!.id } })).toBe(4);
+  });
+
+  /** Rooms sold per night, from the unit nights (CONFIRMED, CHECKED_IN, PENDING hold a unit). */
+  async function soldOn(tenantId: string, from: string, to: string) {
+    const rows = await admin.$queryRaw<{ night: string; rooms: number }[]>`
+      SELECT un.night::text AS night, count(*)::int AS rooms
+        FROM unit_nights un
+        JOIN reservation_rooms rr ON rr.id = un.reservation_room_id
+       WHERE un.tenant_id = ${tenantId}::uuid AND rr.status::text IN ('CONFIRMED', 'CHECKED_IN')
+         AND un.night BETWEEN ${from}::date AND ${to}::date
+       GROUP BY 1`;
+    return new Map(rows.map((r) => [r.night, r.rooms]));
+  }
+
+  it('gives Hôtel 2 Février a realistic order book: the day in line with the history, decreasing density to J+90', async () => {
+    const today = seedToday();
+    const at = (n: number) => day(new Date(today.getTime() + n * 86_400_000));
+    const sold = await soldOn(LOME_ID, at(0), at(89));
+    const available = 58; // 60 rooms, 2 out of order
+    const rate = (a: number, b: number) => {
+      let rooms = 0;
+      for (let n = a; n <= b; n++) rooms += sold.get(at(n)) ?? 0;
+      return rooms / ((b - a + 1) * available);
+    };
+    // Tonight is in line with the closed days (yesterday: ~85-95 %), no vertical drop at the right of the curve.
+    const yesterday = await admin.dailyStatsProperty.findFirstOrThrow({
+      where: { tenantId: LOME_ID, businessDate: new Date(today.getTime() - 86_400_000) },
+    });
+    const tonight = sold.get(at(0)) ?? 0;
+    expect(Math.abs(tonight - yesterday.occupied)).toBeLessThanOrEqual(12);
+    expect(tonight / available).toBeGreaterThan(0.7);
+    expect(rate(1, 7)).toBeGreaterThan(0.6);
+    expect(rate(1, 7)).toBeLessThan(0.8);
+    expect(rate(60, 89)).toBeGreaterThan(0.18);
+    expect(rate(60, 89)).toBeLessThan(0.32);
+    expect(rate(0, 6)).toBeGreaterThan(rate(14, 20));
+    expect(rate(14, 20)).toBeGreaterThan(rate(30, 36));
+    expect(rate(30, 36)).toBeGreaterThan(rate(80, 86));
+    // Arrivals and departures of the day, stays in house; no unit booked twice (checked above).
+    const lines = await admin.reservationRoom.findMany({
+      where: { tenantId: LOME_ID, status: { in: ['CONFIRMED', 'CHECKED_IN'] } },
+      select: { arrival: true, departure: true, status: true },
+    });
+    const todayIso = day(today);
+    expect(lines.filter((l) => day(l.arrival) === todayIso).length).toBeGreaterThanOrEqual(10);
+    expect(lines.filter((l) => day(l.departure) === todayIso && l.status === 'CHECKED_IN').length).toBeGreaterThanOrEqual(10);
+    // Reservations are created well before their arrival, spread over time (feeds the pick-up).
+    const generated = await admin.reservation.findMany({
+      where: { tenantId: LOME_ID, number: { gte: `RES-${todayIso.slice(0, 4)}-001000` } },
+      select: { createdAt: true, confirmedAt: true, arrival: true, status: true },
+    });
+    expect(generated.length).toBeGreaterThan(300);
+    expect(generated.every((r) => r.createdAt.getTime() < today.getTime())).toBe(true);
+    expect(generated.every((r) => r.createdAt.getTime() < r.arrival.getTime())).toBe(true);
+    expect(new Set(generated.map((r) => day(r.createdAt))).size).toBeGreaterThan(60);
+    expect(generated.filter((r) => r.status === 'CONFIRMED').length).toBeGreaterThan(250);
+  });
+
+  it('feeds the staff performance and the departments over the last 30 days', async () => {
+    const today = seedToday();
+    const from = new Date(today.getTime() - 30 * 86_400_000);
+    for (const tenantId of [LOME_ID, JESS_ID]) {
+      const orders = await admin.order.findMany({
+        where: { tenantId, status: 'PAID', businessDate: { gte: from, lt: today } },
+        select: { waiterId: true, total: true },
+      });
+      expect(orders.length).toBeGreaterThan(100);
+      expect(new Set(orders.map((o) => o.waiterId)).size).toBeGreaterThanOrEqual(2);
+      expect(orders.every((o) => o.waiterId !== null && o.total > 0n)).toBe(true);
+      const done = await admin.appointment.findMany({
+        where: { tenantId, status: 'COMPLETED', settlement: { in: ['ROOM', 'PAID'] }, businessDate: { gte: from, lt: today } },
+        select: { therapistId: true },
+      });
+      expect(done.length).toBeGreaterThan(60);
+      expect(new Set(done.map((a) => a.therapistId)).size).toBe(3);
+      const tasks = await admin.task.findMany({
+        where: { tenantId, status: 'DONE', completedAt: { gte: from, lt: today } },
+        select: { assignedToId: true, dueAt: true, completedAt: true },
+      });
+      expect(new Set(tasks.map((t) => t.assignedToId)).size).toBeGreaterThan(8);
+      expect(tasks.some((t) => t.completedAt! > t.dueAt!)).toBe(true); // some are late
+      expect(tasks.some((t) => t.completedAt! <= t.dueAt!)).toBe(true);
+      const entries = await admin.timeEntry.findMany({
+        where: { tenantId, workDate: { gte: from, lt: today } },
+      });
+      expect(entries.length).toBeGreaterThan(150);
+      expect(entries.some((e) => e.lateMinutes > 0)).toBe(true);
+      const cleaned = await admin.hkTask.count({
+        where: { tenantId, status: { in: ['DONE', 'INSPECTED'] }, date: { gte: from, lt: today } },
+      });
+      expect(cleaned).toBeGreaterThan(300);
+      const resolved = await admin.maintenanceRequest.count({
+        where: { tenantId, status: 'RESOLVED', resolvedAt: { gte: from, lt: today } },
+      });
+      expect(resolved).toBeGreaterThan(5);
+      const attended = await admin.activityBooking.count({
+        where: { tenantId, status: 'ATTENDED', settlement: { in: ['ROOM', 'PAID'] } },
+      });
+      expect(attended).toBeGreaterThan(10);
+    }
   });
 });

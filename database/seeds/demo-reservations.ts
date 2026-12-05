@@ -191,13 +191,13 @@ export function nightsFrom(arrival: string, count: number): string[] {
   return Array.from({ length: count }, (_, i) => addDays(arrival, i));
 }
 
-interface RoomUnit {
+export interface RoomUnit {
   number: string;
   roomTypeCode: string;
   id: string;
 }
 
-function roomsOf(slug: string, spec: DemoTenantSpec): RoomUnit[] {
+export function roomsOf(slug: string, spec: DemoTenantSpec): RoomUnit[] {
   return spec.roomTypes.flatMap((rt) =>
     Array.from({ length: rt.count }, (_, i) => {
       const number = `${rt.numberPrefix}${pad(rt.numberStart + i)}`;
@@ -217,7 +217,7 @@ interface NightPriceSnapshot {
 }
 
 /** Base price per night, or the season price for nights inside the high season. */
-function priceNights(slug: string, spec: DemoTenantSpec, rt: RoomTypeSpec, nights: string[]) {
+export function priceNights(slug: string, spec: DemoTenantSpec, rt: RoomTypeSpec, nights: string[]) {
   return nights.map((date): NightPriceSnapshot => {
     const inSeason = date >= spec.season.from && date <= spec.season.to;
     const price = inSeason ? rt.seasonPrice : rt.basePrice;
