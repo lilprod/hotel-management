@@ -1,7 +1,7 @@
 import { Prisma, type TransactionClient } from '@hm/database';
 import { reportDefinition, type FeatureKey, type ReportDefinition } from '@hm/shared';
 import { PermissionService } from '../../core/permissions.js';
-import { AppError, forbidden } from '../../lib/errors.js';
+import { AppError, forbidden, notFound } from '../../lib/errors.js';
 import { formatDay, assertPropertyAccess, invalid, parseDay } from '../property/common.js';
 import type { RCtx } from '../reservations/context.js';
 
@@ -43,6 +43,7 @@ export async function scopedProperties(ctx: Ctx, propertyId?: string): Promise<P
     select: { id: true, name: true, timezone: true, currency: true, businessDate: true },
     orderBy: [{ name: 'asc' }, { id: 'asc' }],
   });
+  if (propertyId && !rows.length) throw notFound('Property not found');
   return rows.map((p) => ({
     id: p.id,
     name: p.name,
