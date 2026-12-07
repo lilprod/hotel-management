@@ -55,12 +55,14 @@ const UPLOAD = {
 const calls: { method: string; url: string; body?: unknown }[] = [];
 let runs: unknown[] = [];
 let suggested: Record<string, string> = UPLOAD.suggestedMapping;
+let ran = false;
 
 beforeEach(async () => {
   await i18n.changeLanguage('fr');
   calls.length = 0;
   runs = [];
   suggested = UPLOAD.suggestedMapping;
+  ran = false;
   signIn({ permissions: ['imports.read', 'imports.run'] });
   vi.stubGlobal(
     'fetch',
@@ -77,6 +79,10 @@ beforeEach(async () => {
       if (url.includes('/imports/runs')) return Promise.resolve(json(200, { items: runs, nextCursor: null }));
       if (url.match(/\/imports\/jobs\?/)) return Promise.resolve(json(200, { items: [], nextCursor: null }));
       if (url.endsWith('/imports/jobs') && method === 'POST') return Promise.resolve(json(201, { ...UPLOAD, suggestedMapping: suggested }));
+      if (url.endsWith('/run') && method === 'POST') {
+        ran = true;
+        return Promise.resolve(json(200, { ...JOB, status: 'RUNNING' }));
+      }
       if (url.includes('/preview'))
         return Promise.resolve(json(200, { ...JOB, status: 'VALIDATING' }));
       if (url.match(/\/imports\/jobs\/job-1\/rows/))
@@ -105,8 +111,8 @@ beforeEach(async () => {
           json(200, {
             job: {
               ...JOB,
-              status: 'READY',
-              totals: { phase: 'VALIDATE', total: 3, processed: 3, valid: 2, invalid: 1, created: 0, updated: 0, skipped: 0, failed: 0, warnings: 0, wouldCreate: 2, wouldUpdate: 0, wouldSkip: 0 },
+              status: ran ? 'COMPLETED' : 'READY',
+              totals: { phase: ran ? 'LIVE' : 'VALIDATE', total: 3, processed: 3, valid: 2, invalid: 1, created: 0, updated: 0, skipped: 0, failed: 0, warnings: 0, wouldCreate: 2, wouldUpdate: 0, wouldSkip: 0 },
             },
             headers: UPLOAD.headers,
             sample: UPLOAD.sample,
@@ -208,7 +214,7 @@ describe('ImportPage', () => {
     renderPage();
     await user.click(await screen.findByRole('tab', { name: 'Historique' }));
     expect(await screen.findByText('clients.csv')).toBeInTheDocument();
-    expect(screen.getByText('42 créées · 1 mises à jour · 2 ignorées · 3 en erreur')).toBeInTheDocument();
+    expect(screen.getByText('Créées : 42 · Mises à jour : 1 · Ignorées : 2 · En erreur : 3')).toBeInTheDocument();
     expect(screen.getByText('Demo User')).toBeInTheDocument();
   });
 
@@ -219,6 +225,21 @@ describe('ImportPage', () => {
     expect(screen.queryByRole('tab', { name: "Assistant d'import" })).not.toBeInTheDocument();
     expect(await screen.findByText('Aucun import pour le moment')).toBeInTheDocument();
   });
+
+  it('after the launch, polls the job until it is finished and shows the report', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(within(await screen.findByTestId('entity-guests')).getByRole('button', { name: 'Choisir' }));
+    await user.upload(
+      document.querySelector('input[type="file"]') as HTMLInputElement,
+      new File(['x'], 'c.csv', { type: 'text/csv' }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Contrôler le fichier' }));
+    await user.click(await screen.findByRole('button', { name: /Importer 2 ligne\(s\) valide\(s\)/ }));
+    const confirm = await screen.findByRole('dialog');
+    await user.click(within(confirm).getByRole('button', { name: /Importer 2 ligne/ }));
+    expect(await screen.findByText(/Import terminé/, undefined, { timeout: 6000 })).toBeInTheDocument();
+  }, 15000);
 
   it('is available in English', async () => {
     await i18n.changeLanguage('en');

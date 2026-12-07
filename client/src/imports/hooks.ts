@@ -52,7 +52,7 @@ export interface LiveProgress {
  * The job of the wizard: refetched while it runs (polling fallback) and refreshed by the
  * `imports.progress` events pushed to the importing user (Socket.io, room of the user).
  */
-export function useJob(jobId: string | null) {
+export function useJob(jobId: string | null, opts: { untilFinished?: boolean } = {}) {
   const qc = useQueryClient();
   const [live, setLive] = useState<LiveProgress | null>(null);
   const query = useQuery({
@@ -61,6 +61,7 @@ export function useJob(jobId: string | null) {
     enabled: !!jobId,
     refetchInterval: (q) => {
       const s = q.state.data?.job.status;
+      if (opts.untilFinished) return s === 'COMPLETED' || s === 'CANCELLED' || s === 'FAILED' ? false : 1500;
       return s === 'VALIDATING' || s === 'RUNNING' ? 1500 : false;
     },
   });

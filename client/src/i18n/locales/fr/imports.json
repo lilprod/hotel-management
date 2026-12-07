@@ -192,7 +192,7 @@
     "open": "Rapport",
     "close": "Fermer",
     "all": "Tous les types",
-    "totals": "{{created}} créées · {{updated}} mises à jour · {{skipped}} ignorées · {{bad}} en erreur"
+    "totals": "Créées : {{created}} · Mises à jour : {{updated}} · Ignorées : {{skipped}} · En erreur : {{bad}}"
   },
   "status": {
     "VALID": "Valide",

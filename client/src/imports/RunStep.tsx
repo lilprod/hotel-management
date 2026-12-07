@@ -18,7 +18,7 @@ export function RunStep({ jobId, onFinished, onCancelled }: Props) {
   const { message } = AntApp.useApp();
   const qc = useQueryClient();
   const toMessage = useImportError();
-  const { job, live } = useJob(jobId);
+  const { job, live } = useJob(jobId, { untilFinished: true });
 
   useEffect(() => {
     if (job?.status === 'COMPLETED') onFinished();
@@ -37,7 +37,8 @@ export function RunStep({ jobId, onFinished, onCancelled }: Props) {
     onError: (e) => void message.error(toMessage(e)),
   });
 
-  const totals = job?.totals;
+  // Counters of an earlier phase (validation, simulation) are not the progress of the real run.
+  const totals = job?.totals?.phase === 'LIVE' ? job.totals : null;
   const total = live?.total ?? totals?.total ?? job?.rowCount ?? 0;
   const done = Math.min(total, live?.processed ?? totals?.processed ?? 0);
   const percent = total ? Math.round((done / total) * 100) : 0;
