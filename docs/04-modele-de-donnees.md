@@ -115,7 +115,7 @@ Remarques :
 | RH | `employee_documents` | employee_id, kind (contrat, pièce d'identité…), name, storage_key, mime_type, size_bytes, uploaded_by, deleted_at — accès `hr.sensitive.read`, URL signée courte |
 | Tâches | `tasks` | property_id, title, description, department_id, assigned_to, due_at, priority (`URGENT`/`HIGH`/`NORMAL`/`LOW`), status (`TODO`/`IN_PROGRESS`/`DONE`/`CANCELLED`), proof_file_ids[], source_type, source_id, started_at, completed_at/by, created_by |
 | Tâches | `task_comments` | task_id, author_id, body |
-| Messagerie | `conversations`, `conversation_members`, `messages` | type (`DIRECT`/`DEPARTMENT`) ; message : sender_id, body, file_ids[], read_by |
+| Messagerie | `conversations`, `conversation_members`, `messages` | type (`DIRECT`/`DEPARTMENT`/`GROUP`) ; `unique_key` (`d:{uidBas}:{uidHaut}` ou `p:{department_id}`, unique par tenant, nul pour GROUP) ; `last_message_at` ; membre : `last_read_at` (accusés de lecture et non-lus dérivés), `auto` (membre synchronisé avec les RH, par opposition aux ajouts manuels) ; message : sender_id, body (≤ 4000, texte brut), `file_ids[]` (lignes de `files`, URL signée 5 min), `mention_ids[]`, `edited_at`, `deleted_at/by` (suppression logique par l'auteur, audit conservé ; DELETE révoqué sur `messages`) |
 | Notifications | `notifications` | user_id, type, title, body, link, read_at ; `notification_preferences` (user_id, type, channels) |
 | Restaurant | `outlets` | property_id, type (`RESTAURANT`/`BAR`/`ROOM_SERVICE`), name, opening_hours |
 | Restaurant | `floor_plans`, `dining_tables` | outlet_id ; table : number, zone, capacity, pos_x, pos_y, shape, status |
