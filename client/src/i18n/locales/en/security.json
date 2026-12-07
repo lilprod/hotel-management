@@ -221,6 +221,8 @@
     "void": "Void sale",
     "session": "Open session",
     "close": "Close",
+    "configure": "Configure",
+    "reopen": "Reopen",
     "close_with_variance": "Close with variance",
     "movements": "Movements",
     "issue": "Issue",

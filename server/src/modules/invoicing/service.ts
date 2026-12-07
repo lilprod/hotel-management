@@ -2,6 +2,7 @@ import type { Prisma } from '@hm/database';
 import type { InvoiceData } from '@hm/templates';
 import type { z } from 'zod';
 import { notFound } from '../../lib/errors.js';
+import { assertPeriodOpen } from '../accounting/lock.js';
 import { providerSettings } from '../../lib/providers/index.js';
 import { renderPdf } from '../notifications/jobs.js';
 import { notificationDeps } from '../notifications/deps.js';
@@ -375,6 +376,8 @@ export async function issueInvoice(ctx: FCtx, input: z.infer<typeof issueBody>) 
         'NIF_REQUIRED',
       );
     const prop = await loadProperty(tx, folio.propertyId);
+    // L22a: no invoice dated in a closed accounting month.
+    await assertPeriodOpen(tx, folio.propertyId, prop.businessDate);
     const year = Number(prop.businessDate.slice(0, 4));
     const seq = await nextSequence(tx, sequenceScope(ctx.tenantId, folio.propertyId), 'invoice', {
       year,
@@ -652,6 +655,8 @@ export async function issueCreditNote(
     if (!selected.length)
       throw conflict('Nothing left to credit on this invoice', { reason: 'NOTHING_TO_CREDIT' });
     const prop = await loadProperty(tx, folio.propertyId);
+    // L22a: the credit note is dated in the open period (never in a closed month).
+    await assertPeriodOpen(tx, folio.propertyId, prop.businessDate);
     const year = Number(prop.businessDate.slice(0, 4));
     const seq = await nextSequence(
       tx,

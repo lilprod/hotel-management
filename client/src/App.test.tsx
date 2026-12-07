@@ -51,6 +51,7 @@ describe('client shell', () => {
       'staff',
       'tasks',
       'messages',
+      'accounting',
       'reports',
       'settings',
       'security',

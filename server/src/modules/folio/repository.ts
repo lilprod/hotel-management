@@ -1,5 +1,6 @@
 import type { Prisma, TransactionClient } from '@hm/database';
 import { AppError } from '../../lib/errors.js';
+import { assertPeriodOpen } from '../accounting/lock.js';
 import { conflict, formatDay, must, num } from '../property/common.js';
 import { parsePercent } from './tax-math.js';
 
@@ -115,6 +116,8 @@ export async function assertDayOpen(
   await db.$queryRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${dayLockKey(propertyId)}, 0))::text AS l`;
   const closed = await lastClosedDate(db, propertyId);
   if (closed && date <= closed) throw dayClosed(date, closed);
+  // L22a: a day of a closed accounting month is final too (monthly closing, EX-55).
+  await assertPeriodOpen(db, propertyId, date);
 }
 
 export interface FolioSums {

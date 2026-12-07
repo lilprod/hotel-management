@@ -3,6 +3,7 @@ import {
   AuditOutlined,
   BankOutlined,
   BarChartOutlined,
+  CalculatorOutlined,
   CalendarOutlined,
   CheckSquareOutlined,
   ClearOutlined,
@@ -203,6 +204,13 @@ export const modules: readonly ModuleDef[] = [
     icon: <MessageOutlined />,
     path: '/messages',
     requiredPermission: 'messaging.read',
+  },
+  {
+    key: 'accounting',
+    labelKey: 'nav:accounting',
+    icon: <CalculatorOutlined />,
+    path: '/accounting',
+    requiredPermission: 'accounting.read',
   },
   {
     key: 'reports',

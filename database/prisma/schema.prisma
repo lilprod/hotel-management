@@ -4229,6 +4229,11 @@ model LedgerAccount {
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
   accountMappings AccountMapping[]
+  /// L22a: treasury journal of a cash / bank / mobile-money account (e.g. CA, BQ, MX).
+  journalCode     String?          @map("journal_code") @db.VarChar(8)
+  /// L22a: account proposed by default, to be validated with the chartered accountant.
+  toConfirm       Boolean          @default(false) @map("to_confirm")
+  description     String?
 
   @@unique([tenantId, code])
   @@map("ledger_accounts")
@@ -4246,6 +4251,9 @@ model AccountMapping {
   key             String
   createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  /// L22a: auxiliary (third-party) account of a company or supplier mapping.
+  auxiliary       String?            @db.VarChar(20)
+  updatedBy       String?            @map("updated_by") @db.Uuid
 
   @@unique([tenantId, propertyId, kind, key])
   @@index([propertyId])
@@ -4268,27 +4276,57 @@ model AccountingExport {
   createdAt   DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy   String?                @map("created_by") @db.Uuid
+  /// L22a: format profile (GENERIC, SAGE100, ODOO); `format` is the file format (CSV, XLSX).
+  profile     String                 @default("GENERIC")
+  journals    String[]
+  currency    String                 @default("XOF") @db.Char(3)
+  entryCount  Int                    @default(0) @map("entry_count")
+  lineCount   Int                    @default(0) @map("line_count")
+  totalDebit  BigInt                 @default(0) @map("total_debit")
+  totalCredit BigInt                 @default(0) @map("total_credit")
+  /// SHA-256 of the file bytes.
+  fileHash    String?                @map("file_hash") @db.Char(64)
+  fileName    String?                @map("file_name")
+  /// Closing the export was generated from (frozen period: identical re-export).
+  closingId   String?                @map("closing_id") @db.Uuid
+  closing     PeriodClosing?         @relation(fields: [closingId], references: [id], onDelete: Restrict)
 
   @@index([tenantId])
   @@index([propertyId])
+  @@index([closingId])
   @@map("accounting_exports")
 }
 
 model PeriodClosing {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  tenantId    String   @map("tenant_id") @db.Uuid
-  tenant      Tenant   @relation(fields: [tenantId], references: [id])
-  propertyId  String   @map("property_id") @db.Uuid
-  property    Property @relation(fields: [propertyId], references: [id])
-  periodStart DateTime @map("period_start") @db.Date
-  periodEnd   DateTime @map("period_end") @db.Date
-  closedAt    DateTime @default(now()) @map("closed_at") @db.Timestamptz(6)
-  isLocked    Boolean  @default(true) @map("is_locked")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy   String?  @map("created_by") @db.Uuid
+  id                String             @id @default(uuid(7)) @db.Uuid
+  tenantId          String             @map("tenant_id") @db.Uuid
+  tenant            Tenant             @relation(fields: [tenantId], references: [id])
+  propertyId        String             @map("property_id") @db.Uuid
+  property          Property           @relation(fields: [propertyId], references: [id])
+  periodStart       DateTime           @map("period_start") @db.Date
+  periodEnd         DateTime           @map("period_end") @db.Date
+  closedAt          DateTime           @default(now()) @map("closed_at") @db.Timestamptz(6)
+  isLocked          Boolean            @default(true) @map("is_locked")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy         String?            @map("created_by") @db.Uuid
+  /// L22a: append-only history. CLOSE locks the period, REOPEN (motive required) unlocks it; the
+  /// state of a period is its latest revision.
+  action            String             @default("CLOSE") @db.VarChar(8)
+  revision          Int                @default(1)
+  reason            String?
+  /// Results of the closing controls (audited days, cash sessions, mappings, balance).
+  checks            Json               @default("{}")
+  /// Frozen accounting parameters (resolved mappings, journals, revenue recognition).
+  snapshot          Json               @default("{}")
+  entryCount        Int                @default(0) @map("entry_count")
+  totalDebit        BigInt             @default(0) @map("total_debit")
+  totalCredit       BigInt             @default(0) @map("total_credit")
+  /// SHA-256 of the canonical entries of the period at closing.
+  entriesHash       String?            @map("entries_hash") @db.Char(64)
+  accountingExports AccountingExport[]
 
-  @@unique([propertyId, periodStart])
+  @@unique([propertyId, periodStart, revision])
   @@index([tenantId])
   @@map("period_closings")
 }
@@ -4523,32 +4561,32 @@ model DailyStatsDepartment {
 /// L16 — Scheduled report e-mailing (OP-104, feature `reports.scheduled`): one row per planned
 /// report. `next_run_at` is the next due instant (UTC), maintained by the dispatcher job.
 model ReportSchedule {
-  id               String          @id @default(uuid(7)) @db.Uuid
-  tenantId         String          @map("tenant_id") @db.Uuid
-  tenant           Tenant          @relation(fields: [tenantId], references: [id])
+  id               String           @id @default(uuid(7)) @db.Uuid
+  tenantId         String           @map("tenant_id") @db.Uuid
+  tenant           Tenant           @relation(fields: [tenantId], references: [id])
   /// Property the report covers (its time zone drives the send time); null = every property.
-  propertyId       String?         @map("property_id") @db.Uuid
-  property         Property?       @relation(fields: [propertyId], references: [id])
-  reportKey        String          @map("report_key")
+  propertyId       String?          @map("property_id") @db.Uuid
+  property         Property?        @relation(fields: [propertyId], references: [id])
+  reportKey        String           @map("report_key")
   name             String
   frequency        ReportFrequency
   /// ISO weekday 1 (Monday) to 7, WEEKLY only.
   weekday          Int?
   /// Day of the month 1 to 28, MONTHLY only.
-  monthDay         Int?            @map("month_day")
+  monthDay         Int?             @map("month_day")
   /// Local send time "HH:MM".
-  sendTime         String          @default("07:00") @map("send_time")
-  timezone         String          @default("Africa/Lome")
+  sendTime         String           @default("07:00") @map("send_time")
+  timezone         String           @default("Africa/Lome")
   formats          ReportFormat[]
-  locale           String          @default("fr")
+  locale           String           @default("fr")
   /// Staff users receiving the report (e-mail of the account).
-  recipientUserIds String[]        @map("recipient_user_ids") @db.Uuid
-  isActive         Boolean         @default(true) @map("is_active")
-  nextRunAt        DateTime?       @map("next_run_at") @db.Timestamptz(6)
-  lastRunAt        DateTime?       @map("last_run_at") @db.Timestamptz(6)
-  createdBy        String?         @map("created_by") @db.Uuid
-  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  recipientUserIds String[]         @map("recipient_user_ids") @db.Uuid
+  isActive         Boolean          @default(true) @map("is_active")
+  nextRunAt        DateTime?        @map("next_run_at") @db.Timestamptz(6)
+  lastRunAt        DateTime?        @map("last_run_at") @db.Timestamptz(6)
+  createdBy        String?          @map("created_by") @db.Uuid
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
   deliveries       ReportDelivery[]
 
   @@index([tenantId])
@@ -5333,6 +5371,8 @@ enum AccountMappingKind {
   PAYMENT_METHOD
   TAX
   OTHER
+  COMPANY
+  SUPPLIER
 
   @@map("account_mapping_kind")
 }

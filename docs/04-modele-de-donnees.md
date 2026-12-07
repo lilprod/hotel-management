@@ -286,3 +286,49 @@ Un bloc n'est calculé que si la fonctionnalité de son module est dans l'offre 
 ### Graine de démonstration
 
 `seeds/demo-analytics.ts` : ~25 mois de jours clos (audits de nuit + agrégats propriété et départements) pour Hôtel 2 Février et Jess Hôtel, jusqu'à la veille de la date d'exploitation. Déterministe (aucun aléa : le bruit dérive du numéro de jour) et relatif à `seedToday()` ; saisonnalité, croissance annuelle et chambres hors service. Hôtel 2 Février reçoit en plus un envoi hebdomadaire (lundi 07:00) et quatre envois passés. **Correctif FIX-7** : le même seed (`demo-analytics-model.ts`, `-book.ts`, `-activity.ts`) crée aussi un carnet futur réaliste (réservations avec `created_at` étalé selon une courbe de réservation, arrivées et départs du jour non nuls, occupation du jour cohérente avec les jours précédents, donc plus de chute de la courbe à 30 jours) et 30 jours glissants d'activité : commandes par serveur, soins par praticien, tâches de ménage et de maintenance, pointages. Déterministe et idempotent (`skipDuplicates`, commandes existantes ignorées au rejeu). La performance du personnel et les blocs départements étaient vides à cause du seed, non du calcul. Les dates ISO sont formatées par locale à l'écran (« 5 déc. 2026 », tableaux JJ/MM/AAAA) et dans le PDF ; CSV et Excel gardent l'ISO.
+
+## Lot L22a — Comptabilité SYSCOHADA, exports et clôture mensuelle (EX-50, EX-52, EX-55)
+
+Migration `20261207000100_l22_accounting` (additive ; RLS + FORCE RLS déjà actifs sur les quatre tables). Le moteur d'écritures est dans `@hm/database` (`accounting.*`) : le serveur et la graine produisent les mêmes écritures et les mêmes fichiers octet pour octet.
+
+- **`ledger_accounts`** (+ `journal_code` = journal de trésorerie d'un compte de classe 5, `to_confirm`, `description`) : plan SYSCOHADA du tenant, initialisé par « Compléter le plan » (jamais de modification d'un compte existant). Code contrôlé (`CHECK` : un chiffre de classe puis 1 à 19 caractères).
+- **`account_mappings`** (+ `auxiliary`, `updated_by` ; types `COMPANY`, `SUPPLIER` ajoutés) : niveau tenant (`property_id` NULL, index unique partiel `(tenant_id, kind, key)`) ou surcharge par établissement. Clés : code département → produit ; mode de paiement → trésorerie ; code taxe → compte de taxe ; société → 411 + auxiliaire ; fournisseur → 401 + auxiliaire ; `OTHER` : `GUEST_RECEIVABLE` (4111), `DEPOSITS` (419), `CASH_SHORTAGE` (658), `CASH_OVERAGE` (758), `CASH_TRANSFER` (585), `PURCHASES` (602). Un compte inactif ne résout plus sa correspondance.
+- **`period_closings`** (append-only) : une ligne par révision `(property_id, period_start, revision)` unique ; `action` `CLOSE|REOPEN`, motif obligatoire (≥ 5 caractères en base, 10 dans l'API) pour `REOPEN`, `checks` (résultat des contrôles), `snapshot` (**paramètres figés** : reconnaissance du CA, journaux, code analytique, devise, correspondances résolues), totaux (débit = crédit, `CHECK`) et `entries_hash` (SHA-256 de la forme canonique des écritures). L'état d'un mois est sa dernière révision.
+- **`accounting_exports`** (append-only) : période, `profile` `GENERIC|SAGE100|ODOO`, `format` `CSV|XLSX`, journaux, devise, nombres d'écritures et de lignes, totaux, `file_hash` (SHA-256 du fichier), `file_name`, `file_id` (S3, URL signée 5 min), `closing_id` (export d'un mois clôturé), auteur.
+- **Immutabilité** : `REVOKE UPDATE, DELETE` à `hm_app` et trigger `hm_reject_mutation` (code `HM001` → 409) sur les deux tables ; une réouverture est une nouvelle ligne.
+- **Verrou de période** : `hm_period_locked(property, day)` (dernière révision = `CLOSE`) et trigger `hm_period_lock_guard` `BEFORE INSERT` sur `folio_lines`, `folio_payments` (`business_date`) et `invoices` (`issue_date`) ; une ligne dont l'identifiant existe déjà passe (rejeu `ON CONFLICT DO NOTHING` des graines, jamais un nouveau document). Côté application, `assertPeriodOpen` répond 409 `PERIOD_CLOSED` avant toute écriture, paiement, facture ou avoir daté dans un mois clos.
+
+### Règles d'écriture (moteur déterministe, montants entiers)
+
+| Journal | Fait générateur | Écriture |
+|---|---|---|
+| **VT** ventes | Reconnaissance `AUDIT` (défaut, réglage `accounting.revenue_recognition`) : **main courante** par folio et date d'activité | D 4111 clients hébergés (folio société : 411 + auxiliaire) TTC / C produits HT par département (`H2F-ROOM`…) / C chaque taxe. Les lignes d'un avoir forment leur propre pièce, référencée par le numéro d'avoir. Les lignes de transfert vers compte débiteur ne sont jamais du CA. |
+| VT | Reconnaissance `INVOICE` : facture ou avoir à sa date d'émission | Même schéma sur les lignes du document (`totals.lineIds`). |
+| **CA / BQ / MX / MV…** (journal du compte de trésorerie) | Encaissement, remboursement (montant négatif) ou annulation | D trésorerie / C 4111 (ou 411 + auxiliaire). Un **acompte** (`is_deposit`) est crédité au **419**. |
+| **OD** | Imputation des acomptes à la facture du folio | D 419 / C 4111 du cumul des acomptes jusqu'à la date de facture, moins ce qu'une facture précédente a déjà imputé. |
+| OD | Transfert vers compte débiteur (`CITY_LEDGER`) | D 411 + auxiliaire de la société / C 4111 ; le règlement de la société passe ensuite en trésorerie contre 411. |
+| OD | Paiement en points de fidélité | D 4198 (dette de points) / C 4111. |
+| Caisse | Écart d'une session de caisse fermée (date locale de fermeture) | Manquant : D 658 / C 571 ; excédent : D 571 / C 758. |
+| Caisse | Mouvement manuel (hors rendu de monnaie) | 571 contre 585 (virements de fonds). |
+| **HA** achats | Réception de marchandises (date locale) | D 602 / C 401 + auxiliaire fournisseur, valorisée par les mouvements de stock (sinon quantité × coût). |
+
+Numéro de pièce stable `{journal}{AA}{MM}-{n°5}` trié par journal, date, référence, type et identifiant de la source ; date = date d'activité ; libellé, référence de la source (folio, facture, reçu, bon de commande) et code analytique (établissement, ou établissement-département pour les produits). Toute écriture est équilibrée par construction ; une correspondance absente n'est jamais devinée : elle est listée et **bloque** l'export et la clôture (liste renvoyée en 409 `MISSING_MAPPINGS`).
+
+### Exports (EX-50, fonctionnalité `accounting_export`, Medium et Premium)
+
+CSV (`;`, UTF-8 avec BOM, en-tête `Journal;Date;N° pièce;Compte;Compte auxiliaire;Libellé;Débit;Crédit;Référence;Analytique`, fin de ligne CRLF, formules neutralisées) ou Excel (exceljs, feuilles « Écritures » et « Balance », horodatages du zip normalisés pour un fichier déterministe). Profils : **Générique** ; **Sage 100** (import paramétrable : `;`, Windows-1252, sans en-tête, dates JJMMAA, libellé ≤ 35, référence ≤ 17) **[À CONFIRMER]** ; **Odoo** (import `account.move` : `,`, UTF-8, en-tête technique, champs de pièce sur la première ligne seulement) **[À CONFIRMER]**. Un mois clôturé est exporté depuis ses paramètres figés : un ré-export donne **le même fichier (même empreinte)**, même après une modification des correspondances.
+
+### Clôture mensuelle (EX-55, tous les plans)
+
+Contrôles : mois terminé, chaque jour clôturé par l'audit de nuit (ou antérieur à `closed_through_date`), aucune session de caisse ouverte avant la fin du mois, mois précédent clos (dès qu'une première clôture existe), correspondances complètes, écritures équilibrées. Échec : 409 `CLOSING_CHECKS_FAILED` avec le détail. Réouverture : `accounting.reopen` (sensible, Admin et Propriétaire), motif ≥ 10 caractères, refusée si un mois postérieur est clos (`LATER_PERIOD_CLOSED`), auditée. EX-52 : `GET /accounting/tax-statement` rapproche le rapport des taxes et les soldes des comptes de taxes du mois.
+
+### Hypothèses à faire valider par l'expert-comptable [À CONFIRMER]
+
+- Comptes marqués « À CONFIRMER » dans le plan par défaut : 4111 clients hébergés, 4198 dette de points de fidélité, 4432 TVA facturée sur prestations, 447 taxe de séjour collectée, 5521 Mixx by Yas, 5522 Moov Money, 585 virements de fonds, 602 achats de marchandises, 603 variation de stocks, 658 / 758 écarts de caisse, 7062 restauration, 7065 minibar, 7068 autres prestations.
+- Reconnaissance du CA à l'audit de nuit (main courante) par défaut plutôt qu'à la facturation ; transfert des acomptes 419 → 4111 à la facture.
+- Les achats sont comptés hors TVA déductible (pas de 4452) et sans variation de stock (603) : les réceptions de marchandises ne portent pas la TVA fournisseur.
+- Formats Sage 100 et Odoo : le logiciel du cabinet n'est pas encore choisi (doc 07 §11, doc 09 §10).
+
+### Graine de démonstration
+
+`seeds/demo-accounting.ts` (dernière section) : plan et correspondances complètes pour les trois hôtels ; pour Hôtel 2 Février et Jess Hôtel, un mois d'activité financière dans le mois précédant la date d'exploitation (séjours avec TVA et taxe de séjour, acomptes Mixx et carte, encaissements espèces, Moov, virement, transfert vers compte débiteur et règlement de la société, paiement en points, avoir et remboursement, trois sessions de caisse dont un manquant et un excédent, dépôt en banque), puis ce mois **clôturé** (instantané et empreinte calculés par le moteur du serveur) avec un export Générique CSV dans l'historique (fichier reconstruit et vérifié par son empreinte au téléchargement). Kpalimé (Standard) : plan seul ; la clôture est disponible, l'export affiche l'offre Medium. Déterministe, relatif à la date d'exploitation, idempotent (mois déjà clos = aucun ajout).

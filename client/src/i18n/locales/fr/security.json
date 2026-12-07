@@ -221,6 +221,8 @@
     "void": "Annuler une vente",
     "session": "Ouvrir une session",
     "close": "Clôturer",
+    "configure": "Paramétrer",
+    "reopen": "Rouvrir",
     "close_with_variance": "Clôturer avec écart",
     "movements": "Mouvements",
     "issue": "Émettre",

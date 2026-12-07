@@ -1,5 +1,6 @@
 import type { FolioPaymentMethod } from '@hm/database';
 import { AppError } from '../../lib/errors.js';
+import { assertPeriodOpen } from '../accounting/lock.js';
 import { renderPdf } from '../notifications/jobs.js';
 import { notificationDeps } from '../notifications/deps.js';
 import { conflict, formatDay, invalid, must, num, parseDay } from '../property/common.js';
@@ -117,6 +118,8 @@ export async function nextReceiptNumber(
 /** Columns every new folio payment carries: business day and receipt number. */
 async function paymentStamp(ctx: FCtx, tx: Tx, propertyId: string) {
   const prop = await loadProperty(tx, propertyId);
+  // L22a: no payment dated in a closed accounting month.
+  await assertPeriodOpen(tx, propertyId, prop.businessDate);
   return {
     businessDate: parseDay(prop.businessDate),
     receiptNumber: await nextReceiptNumber(ctx, tx, propertyId, prop.businessDate),

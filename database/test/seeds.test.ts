@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { DEFAULT_PLAN_CODES } from '@hm/shared';
-import { createAdminClient, createAppClient, runWithTenant } from '../src/index.js';
+import { accounting, createAdminClient, createAppClient, runWithTenant } from '../src/index.js';
 import type { AdminClient, AppClient } from '../src/index.js';
 import { runSeeds } from '../seeds/index.js';
 import { seedId, seedToday, SEED_BASE_DOMAIN } from '../seeds/common.js';
@@ -63,6 +63,10 @@ async function snapshot(db: AdminClient) {
     properties: await db.property.count({ where: inTenants }),
     departments: await db.department.count({ where: inTenants }),
     taxes: await db.tax.count({ where: inTenants }),
+    ledgerAccounts: await db.ledgerAccount.count({ where: inTenants }),
+    accountMappings: await db.accountMapping.count({ where: inTenants }),
+    periodClosings: await db.periodClosing.count({ where: inTenants }),
+    accountingExports: await db.accountingExport.count({ where: inTenants }),
     roomTypes: await db.roomType.count({ where: inTenants }),
     rooms: await db.room.count({ where: inTenants }),
     ratePlans: await db.ratePlan.count({ where: inTenants }),
@@ -782,7 +786,10 @@ describe('seeds relative to today (demo-today)', () => {
     const within = (d: Date) => d.getTime() >= lower && d.getTime() <= upper;
     // The treatments of the last 30 days (analytics activity) are not the showcase ones.
     const appts = await admin.appointment.findMany({
-      where: { tenantId: LOME_ID, id: { in: [1, 2, 3, 4].map((n) => seedId(`appointment:${LOME_SLUG}:${n}`)) } },
+      where: {
+        tenantId: LOME_ID,
+        id: { in: [1, 2, 3, 4].map((n) => seedId(`appointment:${LOME_SLUG}:${n}`)) },
+      },
     });
     expect(appts.length).toBe(4);
     for (const a of appts) expect(within(a.startAt)).toBe(true);
@@ -830,7 +837,9 @@ describe('analytics history (demo-analytics)', () => {
       expect(stats.length).toBeGreaterThanOrEqual(730);
       // History stops the day before the business date; nothing is closed for the open day.
       expect(day(stats.at(-1)!.businessDate)).toBe(day(new Date(today.getTime() - 86_400_000)));
-      expect(new Set(stats.map((s) => s.businessDate.getUTCFullYear())).size).toBeGreaterThanOrEqual(2);
+      expect(
+        new Set(stats.map((s) => s.businessDate.getUTCFullYear())).size,
+      ).toBeGreaterThanOrEqual(2);
       for (const s of stats.slice(0, 400)) {
         expect(s.occupied).toBeLessThanOrEqual(s.available);
         expect(s.revenueTotal).toBeGreaterThanOrEqual(s.revenueRoom);
@@ -846,7 +855,12 @@ describe('analytics history (demo-analytics)', () => {
       where: { tenantId: { in: SEEDED_TENANTS } },
     });
     expect(schedules).toHaveLength(1);
-    expect(schedules[0]).toMatchObject({ tenantId: LOME_ID, frequency: 'WEEKLY', weekday: 1, isActive: true });
+    expect(schedules[0]).toMatchObject({
+      tenantId: LOME_ID,
+      frequency: 'WEEKLY',
+      weekday: 1,
+      isActive: true,
+    });
     expect(schedules[0]!.nextRunAt!.getUTCDay()).toBe(1);
     expect(schedules[0]!.nextRunAt!.getTime()).toBeGreaterThan(seedToday().getTime());
     expect(await admin.reportDelivery.count({ where: { scheduleId: schedules[0]!.id } })).toBe(4);
@@ -895,7 +909,9 @@ describe('analytics history (demo-analytics)', () => {
     });
     const todayIso = day(today);
     expect(lines.filter((l) => day(l.arrival) === todayIso).length).toBeGreaterThanOrEqual(10);
-    expect(lines.filter((l) => day(l.departure) === todayIso && l.status === 'CHECKED_IN').length).toBeGreaterThanOrEqual(10);
+    expect(
+      lines.filter((l) => day(l.departure) === todayIso && l.status === 'CHECKED_IN').length,
+    ).toBeGreaterThanOrEqual(10);
     // Reservations are created well before their arrival, spread over time (feeds the pick-up).
     const generated = await admin.reservation.findMany({
       where: { tenantId: LOME_ID, number: { gte: `RES-${todayIso.slice(0, 4)}-001000` } },
@@ -920,7 +936,12 @@ describe('analytics history (demo-analytics)', () => {
       expect(new Set(orders.map((o) => o.waiterId)).size).toBeGreaterThanOrEqual(2);
       expect(orders.every((o) => o.waiterId !== null && o.total > 0n)).toBe(true);
       const done = await admin.appointment.findMany({
-        where: { tenantId, status: 'COMPLETED', settlement: { in: ['ROOM', 'PAID'] }, businessDate: { gte: from, lt: today } },
+        where: {
+          tenantId,
+          status: 'COMPLETED',
+          settlement: { in: ['ROOM', 'PAID'] },
+          businessDate: { gte: from, lt: today },
+        },
         select: { therapistId: true },
       });
       expect(done.length).toBeGreaterThan(60);
@@ -1009,5 +1030,45 @@ describe('seeds: internal messaging (L10b)', () => {
     // Standard plan without HR file: the owner still talks to the housekeeping agent.
     const kp = await admin.conversation.findMany({ where: { tenantId: KPALIME_ID } });
     expect(kp.map((c) => c.type)).toEqual(['DIRECT']);
+  });
+});
+
+describe('accounting (demo-accounting, L22a)', () => {
+  it('closes the previous month of the Premium and Medium hotels with an export of the same hash', async () => {
+    for (const slug of [LOME_SLUG, JESS_SLUG]) {
+      const propertyId = seedId(`property:${slug}`);
+      const property = await admin.property.findUniqueOrThrow({ where: { id: propertyId } });
+      const bd = property.businessDate!;
+      const from = new Date(Date.UTC(bd.getUTCFullYear(), bd.getUTCMonth() - 1, 1));
+      const closing = await admin.periodClosing.findFirstOrThrow({
+        where: { propertyId, periodStart: from },
+      });
+      expect(closing.action).toBe('CLOSE');
+      expect(closing.totalDebit).toBe(closing.totalCredit);
+      expect(closing.entryCount).toBeGreaterThan(20);
+      const params = (closing.snapshot as unknown as { params: accounting.AccountingParams })
+        .params;
+      const sources = await accounting.loadAccountingSources(admin as never, {
+        propertyId,
+        from: from.toISOString().slice(0, 10),
+        to: closing.periodEnd.toISOString().slice(0, 10),
+        timezone: property.timezone,
+        recognition: params.recognition,
+      });
+      const built = accounting.buildEntries(params, sources);
+      expect(built.missing).toEqual([]);
+      expect(accounting.entriesHash(built.entries)).toBe(closing.entriesHash);
+      const journals = new Set(built.entries.map((e) => e.journal));
+      for (const j of ['VT', 'OD', 'CA', 'MX', 'BQ']) expect(journals.has(j), j).toBe(true);
+      const exp = await admin.accountingExport.findFirstOrThrow({
+        where: { closingId: closing.id },
+      });
+      expect(exp.fileHash).toBe(
+        accounting.sha256(accounting.renderCsv(built.entries, 'GENERIC', params.currency)),
+      );
+    }
+    const kpalime = seedId(`tenant:${KPALIME_SLUG}`);
+    expect(await admin.ledgerAccount.count({ where: { tenantId: kpalime } })).toBeGreaterThan(20);
+    expect(await admin.periodClosing.count({ where: { tenantId: kpalime } })).toBe(0);
   });
 });
