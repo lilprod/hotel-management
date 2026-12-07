@@ -202,7 +202,7 @@ export function renderCsv(entries: readonly Entry[], profile: ExportProfile, cur
     lines.push(r.map((c) => csvCell(c, def.separator)).join(def.separator));
   const text = `${lines.join('\r\n')}\r\n`;
   if (def.encoding === 'windows-1252') return encodeWindows1252(text);
-  return Buffer.from(def.encoding === 'utf8-bom' ? `﻿${text}` : text, 'utf8');
+  return Buffer.from(def.encoding === 'utf8-bom' ? `\uFEFF${text}` : text, 'utf8');
 }
 
 /** File name of an export: `ecritures-H2F-2026-11-GENERIC.csv`. */

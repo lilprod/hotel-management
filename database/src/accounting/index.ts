@@ -4,6 +4,7 @@
  * implementation (a closed month seeded and re-exported by the server gives the same hash).
  */
 export * from './chart.js';
+export * from './defaults.js';
 export * from './engine.js';
 export * from './format.js';
 export * from './mappings.js';

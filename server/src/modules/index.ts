@@ -1,5 +1,6 @@
 import { coreModule } from '../core/core-module.js';
 import type { ModuleDefinition } from '../core/module.js';
+import { accountingModule } from './accounting/index.js';
 import { analyticsModule } from './analytics/index.js';
 import { auditModule } from './audit/index.js';
 import { availabilityModule, planningModule } from './availability/index.js';
@@ -124,6 +125,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   portalMeModule,
   portalDeskModule,
   analyticsModule,
+  accountingModule,
 ];
 
 // Stock lot: plugs the restaurant (recipes, availability) and maintenance (parts) hooks.
