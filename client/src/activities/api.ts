@@ -59,6 +59,8 @@ export interface ActivityBooking {
   slotId: string;
   activityName: string;
   startAt: string;
+  /** Start in the time zone of the establishment (YYYY-MM-DDTHH:mm). */
+  localStart?: string;
   guestId: string;
   guestName: string;
   stayId: string | null;

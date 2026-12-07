@@ -287,24 +287,27 @@ export function SchedulesPanel({ propertyId }: { propertyId: string | null }) {
             size="small"
             rowKey="id"
             pagination={{ pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
-            scroll={{ x: 'max-content' }}
+            tableLayout="fixed"
+            scroll={{ x: 920 }}
             dataSource={deliveries.data ?? []}
             locale={{ emptyText: t('schedules.noHistory') }}
             columns={[
               {
                 title: t('schedules.sentAt'),
+                width: 150,
                 render: (_, d) =>
                   d.sentAt
                     ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(d.sentAt))
                     : '—',
               },
-              { title: t('schedules.name'), dataIndex: 'scheduleName' },
-              { title: t('schedules.report'), render: (_, d) => t(`report.${d.reportKey}`) },
-              { title: t('schedules.period'), render: (_, d) => (d.periodFrom && d.periodTo ? rangeText(d.periodFrom, d.periodTo, i18n.language) : '—') },
-              { title: t('schedules.formats'), render: (_, d) => d.formats.map((f) => <Tag key={f}>{f.toUpperCase()}</Tag>) },
-              { title: t('schedules.recipients'), render: (_, d) => d.recipients.map((r) => r.email).join(', ') },
+              { title: t('schedules.name'), dataIndex: 'scheduleName', width: 160, ellipsis: true },
+              { title: t('schedules.report'), width: 130, ellipsis: true, render: (_, d) => t(`report.${d.reportKey}`) },
+              { title: t('schedules.period'), width: 150, ellipsis: true, render: (_, d) => (d.periodFrom && d.periodTo ? rangeText(d.periodFrom, d.periodTo, i18n.language) : '—') },
+              { title: t('schedules.formats'), width: 100, render: (_, d) => d.formats.map((f) => <Tag key={f}>{f.toUpperCase()}</Tag>) },
+              { title: t('schedules.recipients'), ellipsis: true, render: (_, d) => d.recipients.map((r) => r.email).join(', ') },
               {
                 title: t('schedules.status'),
+                width: 110,
                 render: (_, d) => (
                   <Tag color={d.status === 'SENT' ? 'green' : d.status === 'FAILED' ? 'red' : 'default'}>
                     {t(`schedules.statuses.${d.status}`)}

@@ -182,4 +182,22 @@ describe('activity bookings', () => {
     await user.click(screen.getByRole('button', { name: 'Imputer à la chambre' }));
     await waitFor(() => expect(calls.some((c) => c.path === '/activities/bookings/b1/charge-room')).toBe(true));
   });
+
+  it('shows the time in the establishment time zone, not in UTC', async () => {
+    const user = userEvent.setup();
+    mockApi([
+      (c) =>
+        c.method === 'GET' && c.path === '/activities/bookings'
+          ? json(200, {
+              timezone: 'Pacific/Auckland',
+              items: [BOOKING({ startAt: '2026-12-05T23:30:00.000Z', localStart: '2026-12-06T12:30' })],
+            })
+          : undefined,
+      base,
+    ]);
+    setup();
+    await user.click(await screen.findByRole('tab', { name: 'Réservations' }));
+    expect(await screen.findByText('2026-12-06 12:30')).toBeInTheDocument();
+    expect(screen.queryByText('2026-12-05 23:30')).not.toBeInTheDocument();
+  });
 });

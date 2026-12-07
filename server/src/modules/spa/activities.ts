@@ -362,7 +362,13 @@ export async function listBookings(ctx: Ctx, q: Body<typeof bookingsQuery>) {
     orderBy: { createdAt: 'desc' },
     take: 500,
   });
-  return { items: rows.map(toBooking) };
+  return {
+    timezone: p.timezone,
+    items: rows.map((r) => {
+      const b = toBooking(r);
+      return { ...b, localStart: localStamp(new Date(b.startAt), p.timezone) };
+    }),
+  };
 }
 
 /** Books places on a slot (capacity counter locked; 409 SLOT_FULL when it does not fit). */

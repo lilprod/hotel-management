@@ -327,7 +327,7 @@ function BookingsTab({ propertyId }: { propertyId: string | null }) {
           scroll={{ x: 720 }}
           dataSource={q.data ?? []}
           columns={[
-            { title: t('when'), render: (_, b) => b.startAt.replace('T', ' ').slice(0, 16) },
+            { title: t('when'), render: (_, b) => (b.localStart ?? b.startAt).replace('T', ' ').slice(0, 16) },
             { title: t('activity'), dataIndex: 'activityName' },
             { title: t('guest'), dataIndex: 'guestName' },
             { title: t('participants'), dataIndex: 'participants', align: 'right' },

@@ -579,6 +579,12 @@ describe('activities', () => {
     expect(slot.booked).toBe(2);
     const won = (a.status === 201 ? a : b).body;
     expect(won.amount).toBe(20_000);
+    // The list gives the start in the time zone of the establishment.
+    const listed = ok(await act('get', '/bookings').query({ propertyId: A.propertyId })).body;
+    expect(listed.timezone).toEqual(expect.any(String));
+    expect(listed.items.find((x: { id: string }) => x.id === won.id).localStart).toBe(
+      '2027-03-20T08:00',
+    );
 
     // Payment then cancellation: places released, payment reversed.
     ok(
