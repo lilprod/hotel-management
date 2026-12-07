@@ -57,6 +57,30 @@ const PORTAL_SETTINGS: Record<string, Record<string, unknown>> = {
       BANK_TRANSFER: 'Virement : TG00 0000 0000 0000 0000 0000 (démo)',
     },
     'portal.hold_hours': 48,
+    // Optional services of the booking path, priced TTC (XOF): quoted by the server.
+    'portal.booking_extras': [
+      {
+        code: 'BREAKFAST',
+        label: { fr: 'Petit-déjeuner', en: 'Breakfast' },
+        price: 4000,
+        unit: 'PERSON_NIGHT',
+        departmentCode: 'RES',
+      },
+      {
+        code: 'AIRPORT_TRANSFER',
+        label: { fr: 'Transfert aéroport', en: 'Airport transfer' },
+        price: 15000,
+        unit: 'STAY',
+        departmentCode: 'EXTRA',
+      },
+      {
+        code: 'SPA_WELCOME',
+        label: { fr: 'Soin de bienvenue au spa', en: 'Spa welcome treatment' },
+        price: 20000,
+        unit: 'PERSON',
+        departmentCode: 'SPA',
+      },
+    ],
     'portal.site_intro': {
       fr: 'Au cœur de Lomé, à deux pas de la plage, l’Hôtel 2 Février vous accueille depuis plus de trente ans.',
       en: 'In the heart of Lomé, a short walk from the beach, Hôtel 2 Février has welcomed guests for over thirty years.',
