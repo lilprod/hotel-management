@@ -52,3 +52,11 @@ En-têtes (CSP stricte, HSTS, X-Frame-Options), CSRF (double-submit sur les cook
 
 ## 7. Audit
 Tout événement d'écriture métier, d'authentification, de sécurité et de facturation produit une entrée `audit_logs` (avant/après en diff JSON). Les entrées sont immuables (pas d'UPDATE/DELETE, rôle DB dédié), consultables et exportables par le tenant, avec une rétention de 1 an minimum.
+
+## 8. Import de données (L21)
+- Permissions `imports.read` (historique et rapports : Admin, Propriétaire, Manager) et `imports.run` (assistant d'import : Admin, Propriétaire, Manager) ; `FRONT_DESK` et les autres rôles sont refusés. Routes `/api/v1/t/imports/*` protégées par `requireFeature('lodging.core')` (types hors forfait : `402 FEATURE_NOT_IN_PLAN`) et `can()` ; le `tenant_id` vient du contexte, jamais du fichier.
+- Le fichier est stocké via l'abstraction `files` (bucket privé, `is_sensitive`, statut d'analyse antivirus `PENDING`) ; un fichier déclaré infecté est refusé (`FILE_INFECTED`). Limites de taille et de lignes par réglages ; type réel du fichier contrôlé (CSV ou XLSX).
+- Injection de formules : les cellules commençant par `= + - @` sont neutralisées dans les CSV d'erreurs et les modèles générés.
+- Consentements (marketing, etc.) : créés uniquement depuis une colonne explicite du fichier, avec la source `import:<id>` ; jamais déduits. Les doublons clients (L9) sont proposés, jamais fusionnés automatiquement.
+- Historique immuable (`import_runs`) ; les valeurs personnelles des cellules sont effacées après `imports.retention_days` ; le rapport conservé ne contient aucune valeur de cellule. Lancement, reprise, annulation et simulation sont écrits dans `audit_logs` (`imports.job.*`, `imports.run.*`).
+- Une période comptable clôturée (L22) bloque l'import des acomptes de réservation.
