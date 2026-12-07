@@ -109,12 +109,15 @@ describe('outbox relay', () => {
     await admin.planFeature.create({ data: { planId: A.planId, featureKey: 'spa' } });
     expect((await entitlements.resolve(A.tenantId)).features).not.toContain('spa');
 
-    const result = await relayOutbox(env.services, queues, { emitter });
-    expect(result.relayed).toBeGreaterThanOrEqual(2);
-    const pending = await admin.outboxEvent.count({
-      where: { tenantId: A.tenantId, processedAt: null },
-    });
-    expect(pending).toBe(0);
+    // The shared test database may hold a backlog larger than one batch (or rows locked by a
+    // concurrent relay, SKIP LOCKED): drain until this tenant's events are processed.
+    const pendingOfA = () =>
+      admin.outboxEvent.count({ where: { tenantId: A.tenantId, processedAt: null } });
+    let relayed = 0;
+    for (let i = 0; i < 20 && (await pendingOfA()) > 0; i++)
+      relayed += (await relayOutbox(env.services, queues, { emitter })).relayed;
+    expect(relayed).toBeGreaterThanOrEqual(2);
+    expect(await pendingOfA()).toBe(0);
 
     // The test database is shared by every test file: the relay also drains events other
     // tenants left unprocessed, so only this tenant's emissions are asserted.
