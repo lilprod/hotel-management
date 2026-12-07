@@ -23,13 +23,14 @@ export function TaxPanel({ propertyId, month }: { propertyId: string; month: str
             <Table
               size="small"
               pagination={false}
-              rowKey={(_, i) => String(i)}
-              dataSource={section?.rows ?? []}
+              rowKey="n"
+              dataSource={(section?.rows ?? []).map((cells, n) => ({ n, cells }))}
               columns={(section?.columns ?? []).map((c, i) => ({
                 title: c.label,
                 key: String(i),
                 align: c.type === 'money' ? ('right' as const) : undefined,
-                render: (_: unknown, r: (string | number)[]) => (c.type === 'money' ? money(Number(r[i])) : r[i]),
+                render: (_: unknown, r: { cells: (string | number)[] }) =>
+                  c.type === 'money' ? money(Number(r.cells[i])) : r.cells[i],
               }))}
             />
           </Card>

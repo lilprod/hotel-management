@@ -173,10 +173,10 @@ export function PreviewModal({ id, onClose }: { id: string | null; onClose: () =
                 SHA-256 {short(p.hash)}
               </Typography.Text>
             </Flex>
-            <Table<string[]>
+            <Table<{ n: number; cells: string[] }>
               size="small"
-              rowKey={(_, i) => String(i)}
-              dataSource={p.rows}
+              rowKey="n"
+              dataSource={p.rows.map((cells, n) => ({ n, cells }))}
               pagination={{ pageSize: 15, showSizeChanger: false }}
               scroll={{ x: 'max-content' }}
               columns={p.columns.map((c, i) => ({
@@ -187,7 +187,7 @@ export function PreviewModal({ id, onClose }: { id: string | null; onClose: () =
                 onCell: () => ({ style: { whiteSpace: i === 5 ? undefined : 'nowrap' } }),
                 onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
                 align: i === 6 || i === 7 ? ('right' as const) : undefined,
-                render: (_: unknown, r: string[]) => r[i],
+                render: (_: unknown, r: { cells: string[] }) => r.cells[i],
               }))}
             />
             <Typography.Text type="secondary">{t('exports.rowCount', { count: p.rowCount })}</Typography.Text>

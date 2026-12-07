@@ -12,8 +12,8 @@ import { LOME_SLUG } from './demo-lome.js';
  * payments, a city-ledger transfer and its settlement, a loyalty-points payment, a credit note and
  * its refund, cash sessions with a shortage and an overage, a bank deposit), then that month
  * closed (frozen parameters and entries hash, computed by the same engine as the server) with a
- * Generic CSV export in the history. Kpalimé (Standard) gets the chart only: closing available,
- * export reserved to Medium+. Deterministic (ids from keys, dates relative to the business date)
+ * Generic CSV export in the history. Kpalimé (Standard) gets the chart and the night audits of the month: closing
+ * available, export reserved to Medium+. Deterministic (ids from keys, dates relative to the business date)
  * and idempotent: once the month is closed, a re-run adds nothing.
  */
 
@@ -304,6 +304,7 @@ async function seedActivity(admin: AdminClient, slug: string, month: string, sca
   await admin.folioLine.createMany({ data: lineRows, skipDuplicates: true });
   await admin.folioPayment.createMany({ data: payRows, skipDuplicates: true });
   await admin.invoice.createMany({ data: invoiceRows, skipDuplicates: true });
+  await seedPurchases(admin, slug, month, scale, seq);
   await seq.save();
   out.folios = folioRows.length;
   out.lines = lineRows.length;
@@ -353,6 +354,242 @@ async function seedActivity(admin: AdminClient, slug: string, month: string, sca
   return out;
 }
 
+
+/**
+ * The taxes of the daily statistics (read by the taxes report and the EX-52 statement) are the
+ * ones of the entries of the month, day by day (credit - debit of the tax accounts, built by the
+ * engine from the same lines), so the statement shows no gap. Days without tax carry none.
+ */
+async function alignDailyTaxes(
+  admin: AdminClient,
+  propertyId: string,
+  month: string,
+  entries: accounting.Entry[],
+  params: accounting.AccountingParams,
+) {
+  const taxes = await admin.tax.findMany({ where: { propertyId } });
+  const info = new Map(taxes.map((t) => [t.code, t]));
+  const codeOfAccount = new Map(Object.entries(params.mappings.tax).map(([code, a]) => [a.code, code]));
+  const byDay = new Map<string, Map<string, number>>();
+  for (const e of entries)
+    for (const l of e.lines) {
+      const code = codeOfAccount.get(l.account);
+      if (!code) continue;
+      const m = byDay.get(e.date) ?? new Map<string, number>();
+      m.set(code, (m.get(code) ?? 0) + Number(l.credit - l.debit));
+      byDay.set(e.date, m);
+    }
+  const range = monthRange(month);
+  for (let d = range.from; d <= range.to; d = accounting.addDays(d, 1)) {
+    const rows = [...(byDay.get(d) ?? new Map<string, number>())]
+      .sort((x, y) => x[0].localeCompare(y[0]))
+      .map(([code, amount]) => {
+        const t = info.get(code);
+        return { code, name: t?.name ?? code, kind: t && t.type !== 'PERCENT' ? 'TOURIST' : 'VAT', amount };
+      });
+    await admin.dailyStatsProperty.updateMany({
+      where: { propertyId, businessDate: dayDate(d) },
+      data: {
+        taxes: rows as unknown as Prisma.InputJsonValue,
+        vatTotal: BigInt(rows.filter((r) => r.kind === 'VAT').reduce((t, r) => t + r.amount, 0)),
+      },
+    });
+  }
+}
+
+const PURCHASES = [
+  { day: 14, supplier: 'grossiste', ref: 'BL-GR-0412', lines: [3, 2, 2, 4] },
+  { day: 19, supplier: 'brasserie', ref: 'BL-BR-0987', lines: [5, 4, 3, 2] },
+  { day: 24, supplier: 'grossiste', ref: 'BL-GR-0431', lines: [2, 3, 1, 2] },
+];
+
+/**
+ * Three supplier orders received in the month (stores that have the inventory only): the order,
+ * its goods receipt and, per line, one IN movement in the store (quantity in stock units =
+ * purchase units x factor, cost per stock unit = cost per purchase unit / factor, level and
+ * balance updated), exactly what the reception does. The HA journal is then built by the engine
+ * from these receipts, no entry is inserted.
+ */
+async function seedPurchases(admin: AdminClient, slug: string, month: string, scale: number, seq: Counters) {
+  const tenantId = seedId(`tenant:${slug}`);
+  const propertyId = seedId(`property:${slug}`);
+  const ownerId = seedId(`user:${slug}:owner`);
+  const store = await admin.warehouse.findFirst({ where: { tenantId, propertyId, kind: 'STORE' } });
+  if (!store) return;
+  const year = Number(month.slice(0, 4));
+  const { last } = monthRange(month);
+  for (const [i, spec] of PURCHASES.entries()) {
+    const poId = seedId(`acc-po:${slug}:${month}:${i}`);
+    if (await admin.purchaseOrder.findUnique({ where: { id: poId } })) continue;
+    const supplier = await admin.supplier.findFirst({
+      where: { tenantId, id: seedId(`supplier:${slug}:${spec.supplier}`) },
+    });
+    if (!supplier) continue;
+    const items = await admin.inventoryItem.findMany({
+      where: { tenantId, supplierId: supplier.id, isActive: true },
+      orderBy: { sku: 'asc' },
+      take: spec.lines.length,
+    });
+    if (!items.length) continue;
+    const received = new Date(`${month}-${pad2(Math.min(spec.day, last))}T09:30:00.000Z`);
+    const ordered = new Date(received.getTime() - 2 * 86_400_000);
+    const rows = items.map((it, k) => {
+      const factor = it.purchaseFactor;
+      const qty = Math.max(1, Math.round(spec.lines[k]! * scale));
+      const unitCost = it.avgCost * BigInt(factor);
+      return { it, factor, qty, unitCost, amount: unitCost * BigInt(qty) };
+    });
+    const n = await seq.take('purchase_order', year);
+    await admin.purchaseOrder.create({
+      data: {
+        id: poId,
+        tenantId,
+        propertyId,
+        supplierId: supplier.id,
+        warehouseId: store.id,
+        number: `BC-${year}-${pad6(n).slice(1)}`,
+        status: 'RECEIVED',
+        orderedAt: ordered,
+        sentAt: ordered,
+        expectedAt: received,
+        currency: 'XOF',
+        total: rows.reduce((t, r) => t + r.amount, 0n),
+        notes: 'Réapprovisionnement',
+        createdAt: ordered,
+        createdBy: ownerId,
+      },
+    });
+    const gr = await admin.goodsReceipt.create({
+      data: {
+        id: seedId(`acc-gr:${slug}:${month}:${i}`),
+        tenantId,
+        purchaseOrderId: poId,
+        warehouseId: store.id,
+        receivedAt: received,
+        reference: spec.ref,
+        createdAt: received,
+        createdBy: ownerId,
+      },
+    });
+    for (const r of rows) {
+      const lineId = seedId(`acc-po-line:${slug}:${month}:${i}:${r.it.id}`);
+      await admin.purchaseOrderLine.create({
+        data: {
+          id: lineId,
+          tenantId,
+          purchaseOrderId: poId,
+          itemId: r.it.id,
+          qty: r.qty.toFixed(3),
+          receivedQty: r.qty.toFixed(3),
+          purchaseFactor: r.factor,
+          unit: r.it.purchaseUnit ?? r.it.unit,
+          currency: 'XOF',
+          unitCost: r.unitCost,
+          amount: r.amount,
+        },
+      });
+      const grl = await admin.goodsReceiptLine.create({
+        data: {
+          id: seedId(`acc-gr-line:${slug}:${month}:${i}:${r.it.id}`),
+          tenantId,
+          goodsReceiptId: gr.id,
+          purchaseOrderLineId: lineId,
+          itemId: r.it.id,
+          qty: r.qty.toFixed(3),
+          unitCost: r.unitCost,
+        },
+      });
+      const stockQty = r.qty * r.factor;
+      const level = await admin.stockLevel.findUnique({
+        where: { itemId_warehouseId: { itemId: r.it.id, warehouseId: store.id } },
+      });
+      const after = Number(level?.qty ?? 0) + stockQty;
+      await admin.stockLevel.upsert({
+        where: { itemId_warehouseId: { itemId: r.it.id, warehouseId: store.id } },
+        create: { tenantId, itemId: r.it.id, warehouseId: store.id, qty: after.toFixed(3) },
+        update: { qty: after.toFixed(3) },
+      });
+      await admin.stockMovement.create({
+        data: {
+          id: seedId(`acc-stock-move:${slug}:${month}:${i}:${r.it.id}`),
+          tenantId,
+          itemId: r.it.id,
+          warehouseId: store.id,
+          type: 'IN',
+          qty: stockQty.toFixed(3),
+          currency: 'XOF',
+          unitCost: r.it.avgCost,
+          sourceType: 'goods_receipt_line',
+          sourceId: grl.id,
+          reason: `Réception BC-${year}-${pad6(n).slice(1)}`,
+          balanceAfter: after.toFixed(3),
+          totalCost: BigInt(stockQty) * r.it.avgCost,
+          createdAt: received,
+          createdBy: ownerId,
+        },
+      });
+    }
+  }
+}
+
+
+/** Night audits (completed, locked) of every day of the month, where missing. */
+async function seedNightAudits(admin: AdminClient, slug: string, month: string) {
+  const tenantId = seedId(`tenant:${slug}`);
+  const propertyId = seedId(`property:${slug}`);
+  const range = monthRange(month);
+  const days: string[] = [];
+  for (let d = range.from; d <= range.to; d = accounting.addDays(d, 1)) days.push(d);
+  await admin.nightAudit.createMany({
+    skipDuplicates: true,
+    data: days.map((d) => ({
+      id: seedId(`night-audit:${slug}:${d}`),
+      tenantId,
+      propertyId,
+      businessDate: dayDate(d),
+      status: 'COMPLETED' as const,
+      startedAt: at(accounting.addDays(d, 1), 0, 1),
+      completedAt: at(accounting.addDays(d, 1), 0, 3),
+      lockedAt: at(accounting.addDays(d, 1), 0, 2),
+    })),
+  });
+}
+
+/**
+ * Departments used by other demo sections and absent from the default chart go to "other
+ * services" (7068). Returns true when a mapping was added.
+ */
+async function completeMappings(admin: AdminClient, slug: string, month: string): Promise<boolean> {
+  const tenantId = seedId(`tenant:${slug}`);
+  const propertyId = seedId(`property:${slug}`);
+  const property = await admin.property.findUniqueOrThrow({ where: { id: propertyId } });
+  const range = monthRange(month);
+  const db = admin as unknown as TransactionClient;
+  const other = await admin.ledgerAccount.findFirst({ where: { tenantId, code: '7068' } });
+  if (!other) return false;
+  const params: accounting.AccountingParams = {
+    recognition: 'AUDIT',
+    journals: { ...accounting.DEFAULT_JOURNALS },
+    propertyCode: accounting.defaultPropertyCode(property.name),
+    currency: property.currency,
+    mappings: await accounting.resolveMappings(db, { tenantId, propertyId }),
+  };
+  const sources = await accounting.loadAccountingSources(db, {
+    propertyId,
+    from: range.from,
+    to: range.to,
+    timezone: property.timezone,
+    recognition: params.recognition,
+  });
+  const depts = accounting.buildEntries(params, sources).missing.filter((m) => m.kind === 'DEPARTMENT');
+  for (const m of depts)
+    await admin.accountMapping.createMany({
+      skipDuplicates: true,
+      data: [{ id: seedId(`acc-mapping:${slug}:DEPARTMENT:${m.key}`), tenantId, kind: 'DEPARTMENT', key: m.key, ledgerAccountId: other.id }],
+    });
+  return depts.length > 0;
+}
+
 /** Closes the month with the server's rules, then records a Generic CSV export of it. */
 async function closeMonth(admin: AdminClient, slug: string, month: string, log: Logger) {
   const tenantId = seedId(`tenant:${slug}`);
@@ -390,21 +627,12 @@ async function closeMonth(admin: AdminClient, slug: string, month: string, log: 
     return { params, result: accounting.buildEntries(params, sources) };
   };
   let { params, result } = await build();
-  // Departments used by other demo sections and absent from the default chart: other services.
-  const other = await admin.ledgerAccount.findFirst({ where: { tenantId, code: '7068' } });
-  const depts = result.missing.filter((m) => m.kind === 'DEPARTMENT');
-  if (depts.length && other) {
-    for (const m of depts)
-      await admin.accountMapping.createMany({
-        skipDuplicates: true,
-        data: [{ id: seedId(`acc-mapping:${slug}:DEPARTMENT:${m.key}`), tenantId, kind: 'DEPARTMENT', key: m.key, ledgerAccountId: other.id }],
-      });
-    ({ params, result } = await build());
-  }
+  if (await completeMappings(admin, slug, month)) ({ params, result } = await build());
   if (result.missing.length || result.unbalanced.length) {
     log(`accounting: ${slug} ${month} not closed (missing ${result.missing.map((m) => `${m.kind}:${m.key}`).join(', ')})`);
     return null;
   }
+  await alignDailyTaxes(admin, propertyId, month, result.entries, params);
   const closedAt = at(accounting.addDays(range.to, 1), 6, 30);
   const checks = ['NOT_CLOSED', 'PERIOD_ENDED', 'DAYS_AUDITED', 'CASH_SESSIONS', 'PREVIOUS_CLOSED', 'MAPPINGS', 'BALANCED'].map((key) => ({
     key,
@@ -493,9 +721,15 @@ export async function seedDemoAccounting(
     if (!property) continue;
     await accounting.ensureDefaultChart(admin as unknown as TransactionClient, tenantId, null);
     out.charts += 1;
-    if (!full || !property.businessDate) continue;
+    if (!property.businessDate) continue;
     const month = previousMonth(property.businessDate);
     const range = monthRange(month);
+    if (!full) {
+      // No finance activity, but the days of the month are audited so that the closing is possible.
+      await seedNightAudits(admin, slug, month);
+      await completeMappings(admin, slug, month);
+      continue;
+    }
     const existing = await admin.periodClosing.findFirst({
       where: { propertyId: property.id, periodStart: dayDate(range.from) },
     });

@@ -559,7 +559,7 @@ describe('seeds', () => {
     // PREMIUM (Lomé) and MEDIUM (Jess), not STANDARD (Kpalimé)
     expect(first.warehouses).toBe(12);
     expect(first.suppliers).toBe(4);
-    expect(first.purchaseOrders).toBe(2);
+    expect(first.purchaseOrders).toBe(8); // 1 sent + 3 received per tenant (accounting demo)
     expect(first.inventoryItems).toBe(42); // 21 items x 2 tenants
     expect(first.recipes).toBeGreaterThanOrEqual(8);
     expect(first.minibarTemplates).toBeGreaterThanOrEqual(2);
@@ -594,7 +594,7 @@ describe('seeds', () => {
       expect(recipe.recipeLines.length).toBeGreaterThan(0);
       expect(recipe.menuItems.length).toBe(1);
       const po = await admin.purchaseOrder.findFirstOrThrow({
-        where: { tenantId },
+        where: { tenantId, number: { endsWith: '-00001' } },
         include: { purchaseOrderLines: true },
       });
       expect(po.number).toMatch(/^BC-\d{4}-00001$/);
@@ -603,7 +603,7 @@ describe('seeds', () => {
       const seq = await admin.sequence.findFirstOrThrow({
         where: { tenantId, key: 'purchase_order' },
       });
-      expect(seq.nextValue).toBe(2n);
+      expect(seq.nextValue).toBeGreaterThanOrEqual(2n);
     }
   });
 
@@ -1059,7 +1059,7 @@ describe('accounting (demo-accounting, L22a)', () => {
       expect(built.missing).toEqual([]);
       expect(accounting.entriesHash(built.entries)).toBe(closing.entriesHash);
       const journals = new Set(built.entries.map((e) => e.journal));
-      for (const j of ['VT', 'OD', 'CA', 'MX', 'BQ']) expect(journals.has(j), j).toBe(true);
+      for (const j of ['VT', 'OD', 'CA', 'MX', 'BQ', 'HA']) expect(journals.has(j), j).toBe(true);
       const exp = await admin.accountingExport.findFirstOrThrow({
         where: { closingId: closing.id },
       });
@@ -1070,5 +1070,66 @@ describe('accounting (demo-accounting, L22a)', () => {
     const kpalime = seedId(`tenant:${KPALIME_SLUG}`);
     expect(await admin.ledgerAccount.count({ where: { tenantId: kpalime } })).toBeGreaterThan(20);
     expect(await admin.periodClosing.count({ where: { tenantId: kpalime } })).toBe(0);
+  });
+
+  it('receives supplier orders in the closed month (stock movements and levels stay consistent)', async () => {
+    for (const slug of [LOME_SLUG, JESS_SLUG]) {
+      const tenantId = seedId(`tenant:${slug}`);
+      const pos = await admin.purchaseOrder.findMany({
+        where: { tenantId, status: 'RECEIVED' },
+        include: { purchaseOrderLines: true },
+      });
+      expect(pos.length).toBe(3);
+      for (const po of pos) {
+        expect(po.total).toBe(po.purchaseOrderLines.reduce((t, l) => t + l.amount, 0n));
+        for (const l of po.purchaseOrderLines) expect(l.receivedQty.toString()).toBe(l.qty.toString());
+      }
+      const receipts = await admin.goodsReceipt.count({ where: { tenantId } });
+      expect(receipts).toBe(3);
+    }
+  });
+
+  it('declares the same taxes as the entries (EX-52 gap is zero) for the closed month', async () => {
+    for (const slug of [LOME_SLUG, JESS_SLUG]) {
+      const propertyId = seedId(`property:${slug}`);
+      const property = await admin.property.findUniqueOrThrow({ where: { id: propertyId } });
+      const bd = property.businessDate!;
+      const from = new Date(Date.UTC(bd.getUTCFullYear(), bd.getUTCMonth() - 1, 1));
+      const to = new Date(Date.UTC(bd.getUTCFullYear(), bd.getUTCMonth(), 0));
+      const closing = await admin.periodClosing.findFirstOrThrow({ where: { propertyId, periodStart: from } });
+      const params = (closing.snapshot as unknown as { params: accounting.AccountingParams }).params;
+      const sources = await accounting.loadAccountingSources(admin as never, {
+        propertyId,
+        from: from.toISOString().slice(0, 10),
+        to: to.toISOString().slice(0, 10),
+        timezone: property.timezone,
+        recognition: params.recognition,
+      });
+      const built = accounting.buildEntries(params, sources);
+      const accounts = new Set(Object.values(params.mappings.tax).map((a) => a.code));
+      let ledger = 0;
+      for (const e of built.entries)
+        for (const l of e.lines) if (accounts.has(l.account)) ledger += Number(l.credit - l.debit);
+      const stats = await admin.dailyStatsProperty.findMany({
+        where: { propertyId, businessDate: { gte: from, lte: to } },
+      });
+      let report = 0;
+      for (const s of stats)
+        for (const t of s.taxes as unknown as { amount: number }[]) report += t.amount;
+      expect(ledger).toBeGreaterThan(0);
+      expect(report).toBe(ledger);
+    }
+  });
+
+  it('audits every day of the previous month for Kpalimé so that its closing is possible', async () => {
+    const propertyId = seedId(`property:${KPALIME_SLUG}`);
+    const property = await admin.property.findUniqueOrThrow({ where: { id: propertyId } });
+    const bd = property.businessDate!;
+    const from = new Date(Date.UTC(bd.getUTCFullYear(), bd.getUTCMonth() - 1, 1));
+    const to = new Date(Date.UTC(bd.getUTCFullYear(), bd.getUTCMonth(), 0));
+    const audits = await admin.nightAudit.count({
+      where: { propertyId, businessDate: { gte: from, lte: to }, lockedAt: { not: null } },
+    });
+    expect(audits).toBe(to.getUTCDate());
   });
 });
