@@ -102,6 +102,10 @@ async function snapshot(db: AdminClient) {
     packages: await db.package.count({ where: inTenants }),
     packageComponents: await db.packageComponent.count({ where: inTenants }),
     employees: await db.employee.count({ where: inTenants }),
+    conversations: await db.conversation.count({ where: inTenants }),
+    conversationMembers: await db.conversationMember.count({ where: inTenants }),
+    messages: await db.message.count({ where: inTenants }),
+    notifications: await db.notification.count({ where: inTenants }),
     shiftTemplates: await db.shiftTemplate.count({ where: inTenants }),
     staffSchedules: await db.staffSchedule.count({ where: inTenants }),
     timeEntries: await db.timeEntry.count({ where: inTenants }),
@@ -946,5 +950,64 @@ describe('analytics history (demo-analytics)', () => {
       });
       expect(attended).toBeGreaterThan(10);
     }
+  });
+});
+
+describe('seeds: internal messaging (L10b)', () => {
+  beforeAll(async () => {
+    await runSeeds(admin, SEED_OPTIONS);
+  });
+
+  it('seeds department and direct conversations with recent messages, unread for the owner and a bell', async () => {
+    for (const tenantId of [LOME_ID, JESS_ID]) {
+      const convs = await admin.conversation.findMany({
+        where: { tenantId },
+        include: { department: true, conversationMembers: true, messages: true },
+      });
+      const depts = convs.filter((c) => c.type === 'DEPARTMENT');
+      expect(depts.map((c) => c.department?.code).sort()).toEqual([
+        'HEB',
+        'HK',
+        'MAINT',
+        'RES',
+        'SPA',
+      ]);
+      expect(convs.filter((c) => c.type === 'DIRECT')).toHaveLength(4);
+      // Unique keys: one conversation per department and per pair.
+      expect(new Set(convs.map((c) => c.uniqueKey)).size).toBe(convs.length);
+      for (const c of convs) {
+        expect(c.conversationMembers.length).toBeGreaterThanOrEqual(2);
+        expect(c.messages.length).toBeGreaterThan(1);
+        const newest = Math.max(...c.messages.map((m) => m.createdAt.getTime()));
+        // Messages follow the calendar: the last one is at most two days old, never in the future.
+        expect(Date.now() - newest).toBeLessThan(3 * 86_400_000);
+        expect(newest).toBeLessThanOrEqual(Date.now());
+      }
+      const owner = await admin.user.findFirstOrThrow({
+        where: { tenantId, email: { startsWith: 'owner@' } },
+      });
+      // Messages the owner has not read: written by somebody else after their last read mark.
+      let unread = 0;
+      for (const c of convs) {
+        const mine = c.conversationMembers.find((m) => m.userId === owner.id);
+        if (!mine) continue;
+        unread += c.messages.filter(
+          (m) => m.senderId !== owner.id && (!mine.lastReadAt || m.createdAt > mine.lastReadAt),
+        ).length;
+      }
+      expect(unread).toBe(7);
+      // Attachments: a PDF and a photo, in the files table.
+      const withFiles = convs.flatMap((c) => c.messages).filter((m) => m.fileIds.length);
+      expect(withFiles).toHaveLength(2);
+      const files = await admin.file.findMany({
+        where: { id: { in: withFiles.flatMap((m) => m.fileIds) } },
+      });
+      expect(files.map((f) => f.mime).sort()).toEqual(['application/pdf', 'image/jpeg']);
+      const bell = await admin.notification.findMany({ where: { tenantId, userId: owner.id } });
+      expect(bell.filter((n) => !n.readAt).length).toBeGreaterThanOrEqual(3);
+    }
+    // Standard plan without HR file: the owner still talks to the housekeeping agent.
+    const kp = await admin.conversation.findMany({ where: { tenantId: KPALIME_ID } });
+    expect(kp.map((c) => c.type)).toEqual(['DIRECT']);
   });
 });

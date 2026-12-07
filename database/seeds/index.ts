@@ -19,6 +19,7 @@ import { seedDemoSpa } from './demo-spa.js';
 import { seedDemoHr } from './demo-hr.js';
 import { seedDemoToday } from './demo-today.js';
 import { seedDemoAnalytics } from './demo-analytics.js';
+import { seedDemoMessaging } from './demo-messaging.js';
 import { seedDemoPortal } from './demo-portal.js';
 import { seedDemoReservations } from './demo-reservations.js';
 import { seedDemoKpalime } from './demo-kpalime.js';
@@ -49,6 +50,7 @@ export interface SeedSummary {
   portal: Awaited<ReturnType<typeof seedDemoPortal>>;
   today: Awaited<ReturnType<typeof seedDemoToday>>;
   analytics: Awaited<ReturnType<typeof seedDemoAnalytics>>;
+  messaging: Awaited<ReturnType<typeof seedDemoMessaging>>;
 }
 
 export function seedOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): SeedOptions {
@@ -85,7 +87,25 @@ export async function runSeeds(
   const today = await seedDemoToday(admin, { log, demoPassword: options.demoPassword });
   // Rolling history of closed days (night audits, daily stats) up to the day before the business date.
   const analytics = await seedDemoAnalytics(admin, { log });
-  return { platform, togo, lome, kpalime, jess, reservations, crm, loyalty, stock, spa, hr, portal, today, analytics };
+  // Internal messaging (L10b): conversations of the staff accounts seeded above, bell of the owner.
+  const messaging = await seedDemoMessaging(admin, { log });
+  return {
+    platform,
+    togo,
+    lome,
+    kpalime,
+    jess,
+    reservations,
+    crm,
+    loyalty,
+    stock,
+    spa,
+    hr,
+    portal,
+    today,
+    analytics,
+    messaging,
+  };
 }
 
 // CLI entry point (pnpm db:seed).
