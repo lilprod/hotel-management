@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { runWithTenant } from '@hm/database';
 import type { Express } from 'express';
 import request from 'supertest';
@@ -329,6 +330,10 @@ describe('stock movements', () => {
     expect(await level(it_.sucre!, store)).toBe(10);
     // a movement is cancelled once
     expect((await inv('post', `/movements/${m.id}/reverse`).send({ reason: 'Encore' })).status).toBe(409);
+    // an unknown movement is a clear 404
+    expect(
+      (await inv('post', `/movements/${randomUUID()}/reverse`).send({ reason: 'Inconnu' })).status,
+    ).toBe(404);
   });
 
   it('transfers between stores keep the cost and both sides', async () => {

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { StockMovementType, TransactionClient } from '@hm/database';
+import { notFound } from '../../lib/errors.js';
 import { conflict, invalid, must } from '../property/common.js';
 import type { RCtx } from '../reservations/context.js';
 import { publishLowStock } from './events.js';
@@ -231,7 +232,7 @@ export async function reverseMovements(
     where: { id: { in: [...ids] } },
     include: { reversal: { select: { id: true } } },
   });
-  if (rows.length !== new Set(ids).size) throw must(null, 'Movement');
+  if (rows.length !== new Set(ids).size) throw notFound('Movement not found: some of the movements to reverse do not exist');
   const groups = [...new Set(rows.flatMap((r) => (r.transferGroupId ? [r.transferGroupId] : [])))];
   const all = groups.length
     ? await tx.stockMovement.findMany({

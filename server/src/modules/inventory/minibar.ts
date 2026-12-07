@@ -4,7 +4,6 @@ import { ensureRoomFolio, finishPosting, insertCharge, taxSpecs } from '../folio
 import {
   assertPropertyAccess,
   conflict,
-  dayString as _day,
   invalid,
   must,
   num,
@@ -23,8 +22,6 @@ import type {
   templatesQuery,
   updateTemplateBody,
 } from './schemas.js';
-
-void _day;
 
 /**
  * Minibar (EX-32). A standard composition per room type (a template with no room type is the

@@ -1,4 +1,4 @@
-import { setPartsConsumer } from '../maintenance/service.js';
+import { setPartsConsumer } from '../maintenance/index.js';
 import { setMenuAvailabilityProvider, setOrderStockHook } from '../restaurant/index.js';
 import type { AvailabilityProvider } from '../restaurant/index.js';
 import type { OrderStockHook } from '../restaurant/stock-hook.js';
