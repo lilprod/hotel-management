@@ -25,7 +25,7 @@ const AVAILABILITY = (deposit: Partial<Availability['options']['deposit']> = {})
       ...deposit,
     },
     holdHours: 24,
-    extras: [{ code: 'airport', label: 'Transfert aéroport' }],
+    extras: [{ code: 'airport', label: 'Transfert aéroport', unit: 'STAY', unitPrice: 15000 }],
   },
   items: [
     {
@@ -96,6 +96,17 @@ describe('booking path', () => {
     const calls = stubApi([
       (c) => (c.path === '/site' ? json(200, SITE()) : undefined),
       (c) => (c.path === '/site/availability' ? json(200, AVAILABILITY()) : undefined),
+      (c) =>
+        c.path === '/site/booking-quote'
+          ? json(200, {
+              currency: 'XOF',
+              stayTotal: 74800,
+              extras: [{ code: 'airport', label: 'Transfert aéroport', qty: 1, unitPrice: 15000, amount: 15000 }],
+              extrasTotal: 15000,
+              total: 89800,
+              depositAmount: 26940,
+            })
+          : undefined,
       (c) => (c.method === 'POST' && c.path === '/bookings' ? json(201, RESULT) : undefined),
     ]);
     renderApp(URL_PATH);
@@ -108,7 +119,10 @@ describe('booking path', () => {
     await user.type(screen.getByLabelText('Nom'), 'Ayivi');
     await user.type(screen.getByLabelText('Adresse e-mail'), 'afi@example.com');
     await user.type(screen.getByLabelText('Téléphone'), '+228 90 11 22 33');
-    await user.click(screen.getByRole('checkbox', { name: 'Transfert aéroport' }));
+    expect(screen.getByText(/15\s?000/u)).toBeInTheDocument(); // the service shows its catalogue price
+    await user.click(screen.getByRole('checkbox', { name: /Transfert aéroport/ }));
+    // total with the service, priced by the server
+    await waitFor(() => expect(screen.getAllByText(/89\s?800/u).length).toBeGreaterThan(0));
     await user.click(screen.getByRole('button', { name: 'Réserver' }));
 
     expect(await screen.findByText('RES-2026-000201')).toBeInTheDocument();

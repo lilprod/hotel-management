@@ -21,8 +21,8 @@
     "you": "You",
     "haveAccount": "Already have an account?",
     "signIn": "Sign in",
-    "extras": "Requested services",
-    "extrasHint": "Services are passed on to the hotel with your request and billed on site.",
+    "extras": "Optional services",
+    "extrasHint": "Chosen services are priced by the hotel, included in the total and the deposit, and added to your stay invoice once the booking is confirmed.",
     "notes": "Notes for the hotel (optional)",
     "submit": "Book"
   },
@@ -63,6 +63,13 @@
   "price": {
     "net": "Accommodation excl. tax",
     "total": "Total incl. tax",
-    "summary": "Price breakdown"
+    "summary": "Price breakdown",
+    "services": "Services"
+  },
+  "units": {
+    "STAY": "per stay",
+    "PERSON": "per person",
+    "NIGHT": "per night",
+    "PERSON_NIGHT": "per person per night"
   }
 }

@@ -85,7 +85,23 @@ export interface BookingOptions {
     instructions: Partial<Record<DepositMethod, string>>;
   };
   holdHours: number;
-  extras: { code: string; label: string }[];
+  extras: {
+    code: string;
+    label: string;
+    unit: 'STAY' | 'PERSON' | 'NIGHT' | 'PERSON_NIGHT';
+    /** Catalogue price, TTC. */
+    unitPrice: number;
+  }[];
+}
+
+/** Stay + services priced by the server: the total and the deposit the booking will record. */
+export interface BookingQuote {
+  currency: string;
+  stayTotal: number;
+  extras: { code: string; label: string; qty: number; unitPrice: number; amount: number }[];
+  extrasTotal: number;
+  total: number;
+  depositAmount: number;
 }
 
 /** A tax of a stay, as computed by the server from the tenant's tax rules. */
@@ -204,6 +220,8 @@ export interface BookingResult {
     subtotal: number;
     taxTotal: number;
     taxes: TaxLine[];
+    extras?: { code: string; label: string; qty: number; amount: number }[];
+    extrasTotal?: number;
     currency: string;
     expiresAt: string;
   };
@@ -270,6 +288,30 @@ export function getAvailability(q: {
     locale: currentLang(),
   });
   return apiClient.get<Availability>(`/site/availability?${p.toString()}`, { skipAuth: true });
+}
+
+export function getBookingQuote(q: {
+  propertyId: string;
+  arrival: string;
+  departure: string;
+  adults: number;
+  children: number;
+  roomTypeId: string;
+  ratePlanId: string;
+  extras: string[];
+}) {
+  const p = new URLSearchParams({
+    propertyId: q.propertyId,
+    arrival: q.arrival,
+    departure: q.departure,
+    adults: String(q.adults),
+    children: String(q.children),
+    roomTypeId: q.roomTypeId,
+    ratePlanId: q.ratePlanId,
+    extras: q.extras.join(','),
+    locale: currentLang(),
+  });
+  return apiClient.get<BookingQuote>(`/site/booking-quote?${p.toString()}`, { skipAuth: true });
 }
 
 export const createBooking = (body: BookingBody, key: string) =>

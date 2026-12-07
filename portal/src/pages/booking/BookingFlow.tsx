@@ -10,6 +10,7 @@ import { formatMoney, money } from '@hm/shared';
 import { ApiError, useSessionStore } from '@hm/ui/core';
 
 import {
+  getBookingQuote,
   createBooking,
   createRequest,
   currentLang,
@@ -89,11 +90,13 @@ function FieldError({ id, message }: { id: string; message: string | undefined }
 function PriceSummary({
   subtotal,
   taxes,
+  extras,
   total,
   currency,
 }: {
   subtotal: number;
   taxes: TaxLine[];
+  extras: { code: string; label: string; qty: number; amount: number }[];
   total: number;
   currency: string;
 }) {
@@ -112,6 +115,15 @@ function PriceSummary({
             <dd>{formatMoney(money(x.amount, currency))}</dd>
           </div>
         ))}
+      {extras.map((x) => (
+        <div key={x.code}>
+          <dt>
+            {x.label}
+            {x.qty > 1 ? ` × ${x.qty}` : ''}
+          </dt>
+          <dd>{formatMoney(money(x.amount, currency))}</dd>
+        </div>
+      ))}
       <div className="price-total">
         <dt>{t('booking:price.total')}</dt>
         <dd>{formatMoney(money(total, currency))}</dd>
@@ -291,8 +303,26 @@ function ContactStep({
   const [receipt, setReceipt] = useState<{ id: string; name: string } | null>(null);
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const attempt = useRef<{ body: string; key: string } | null>(null);
-  // Announced by the server: the same amount it records on validation.
-  const depositAmount = plan.depositAmount;
+  // Total and deposit priced by the server with the chosen services (the amounts it will record).
+  const quote = useQuery({
+    queryKey: ['booking-quote', availability.propertyId, search, chosen.item.roomTypeId, chosen.ratePlanId, extras],
+    queryFn: () =>
+      getBookingQuote({
+        propertyId: availability.propertyId,
+        arrival: search.checkIn,
+        departure: search.checkOut,
+        adults: search.adults,
+        children: search.children,
+        roomTypeId: chosen.item.roomTypeId,
+        ratePlanId: chosen.ratePlanId,
+        extras,
+      }),
+    enabled: options.extras.length > 0,
+    placeholderData: (prev) => prev,
+  });
+  const q = quote.data && quote.data.extras.length === extras.length ? quote.data : null;
+  const depositAmount = q?.depositAmount ?? plan.depositAmount;
+  const grandTotal = q?.total ?? plan.total;
 
   const upload = useMutation({
     mutationFn: (file: File) => uploadReceipt(file),
@@ -375,7 +405,8 @@ function ContactStep({
       <PriceSummary
         subtotal={plan.subtotal}
         taxes={plan.taxes}
-        total={plan.total}
+        extras={q?.extras ?? []}
+        total={grandTotal}
         currency={plan.currency}
       />
       <form
@@ -453,7 +484,10 @@ function ContactStep({
                     )
                   }
                 />
-                {x.label}
+                {x.label}{' '}
+                <span className="flow-hint">
+                  {formatMoney(money(x.unitPrice, plan.currency))} · {t(`booking:units.${x.unit}`)}
+                </span>
               </label>
             ))}
             <p className="flow-hint">{t('booking:contact.extrasHint')}</p>
@@ -588,6 +622,7 @@ function Confirmation({
       <PriceSummary
         subtotal={r.subtotal}
         taxes={r.taxes}
+        extras={r.extras ?? []}
         total={r.total}
         currency={r.currency}
       />

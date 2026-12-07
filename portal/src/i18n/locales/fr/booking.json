@@ -21,8 +21,8 @@
     "you": "Vous",
     "haveAccount": "Vous avez un compte ?",
     "signIn": "Se connecter",
-    "extras": "Services souhaités",
-    "extrasHint": "Les services sont transmis à l'hôtel avec votre demande ; ils sont facturés sur place.",
+    "extras": "Services en option",
+    "extrasHint": "Les services choisis sont tarifés par l'hôtel, inclus dans le total et l'acompte, et ajoutés à votre facture de séjour une fois la réservation confirmée.",
     "notes": "Remarques pour l'hôtel (facultatif)",
     "submit": "Réserver"
   },
@@ -63,6 +63,13 @@
   "price": {
     "net": "Hébergement HT",
     "total": "Total TTC",
-    "summary": "Détail du prix"
+    "summary": "Détail du prix",
+    "services": "Services"
+  },
+  "units": {
+    "STAY": "par séjour",
+    "PERSON": "par personne",
+    "NIGHT": "par nuit",
+    "PERSON_NIGHT": "par personne et par nuit"
   }
 }
