@@ -26,11 +26,22 @@ export function groupLines(lines: readonly FolioLine[]): DayGroup[] {
   const byId = new Map(lines.map((l) => [l.id, l]));
   const kids = new Map<string, FolioLine[]>();
   const roots: FolioLine[] = [];
+  /** The charge a line hangs on: a discount's own tax lines belong to the discounted charge. */
+  const rootOf = (l: FolioLine): string => {
+    let cur = l;
+    for (let i = 0; i < 4 && isChild(cur) && byId.has(cur.sourceId!); i++) {
+      const parent = byId.get(cur.sourceId!)!;
+      if (!isChild(parent)) return parent.id;
+      cur = parent;
+    }
+    return cur.id;
+  };
   for (const l of lines) {
     if (isChild(l) && byId.has(l.sourceId!)) {
-      const list = kids.get(l.sourceId!) ?? [];
+      const root = rootOf(l);
+      const list = kids.get(root) ?? [];
       list.push(l);
-      kids.set(l.sourceId!, list);
+      kids.set(root, list);
     } else roots.push(l);
   }
   const days = new Map<string, DayGroup>();

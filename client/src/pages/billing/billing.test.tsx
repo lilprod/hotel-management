@@ -172,6 +172,27 @@ describe('model', () => {
     expect(g[0]!.nodes[0]!.children.map((c) => c.id)).toEqual(['l2']);
     expect(g[0]!.total).toBe(118000);
   });
+  it('keeps a discount and its own tax line under the discounted charge, in the day total', () => {
+    const base = folio().lines;
+    const mk = (id: string, type: string, amount: number, sourceType: string, sourceId: string) => ({
+      ...base[1]!,
+      id,
+      type,
+      amount,
+      unitAmount: amount,
+      sourceType,
+      sourceId,
+    });
+    const lines = [
+      ...base,
+      mk('l3', 'DISCOUNT', -10000, 'discount', 'l1'),
+      mk('l4', 'TAX', -1800, 'tax', 'l3'),
+    ] as typeof base;
+    const g = groupLines(lines);
+    expect(g[0]!.nodes).toHaveLength(1);
+    expect(g[0]!.nodes[0]!.children.map((c) => c.id)).toEqual(['l2', 'l3', 'l4']);
+    expect(g[0]!.total).toBe(106200);
+  });
   it('converts a EUR tender to XOF with integers', () => {
     expect(convertTender(200, '655.957', 'EUR', 'XOF')).toBe(1312);
   });
