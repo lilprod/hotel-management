@@ -156,6 +156,7 @@ export const DEFAULT_DEPARTMENT_MAPPINGS: Record<string, string> = {
   ACTIVITY: '7064',
   MINIBAR: '7065',
   LAUNDRY: '7066',
+  HK: '7066',
   EXTRA: '7068',
   OTHER: '7068',
   NO_SHOW: '7068',
@@ -190,3 +191,18 @@ export function defaultAuxiliary(prefix: 'C' | 'F', name: string): string {
     .slice(0, 9);
   return `${prefix}${core || '0'}`;
 }
+
+/** Default analytic code of a property: initials of its name (« Hôtel 2 Février » → H2F). */
+export function defaultPropertyCode(name: string): string {
+  const words = name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter(Boolean);
+  const code = words.map((w) => (/^\d+$/.test(w) ? w : w[0])).join('').slice(0, 10);
+  return code || 'PROP';
+}
+
+/** Default journal codes of sales, purchases and miscellaneous operations (setting `accounting.journals`). */
+export const DEFAULT_JOURNALS = { sales: 'VT', purchases: 'HA', misc: 'OD' } as const;

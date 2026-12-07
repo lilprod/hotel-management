@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { DEFAULT_PLAN_CODES } from '@hm/shared';
-import { createAdminClient, createAppClient, runWithTenant } from '../src/index.js';
+import { accounting, createAdminClient, createAppClient, runWithTenant } from '../src/index.js';
 import type { AdminClient, AppClient } from '../src/index.js';
 import { runSeeds } from '../seeds/index.js';
 import { seedId, seedToday, SEED_BASE_DOMAIN } from '../seeds/common.js';
@@ -63,6 +63,10 @@ async function snapshot(db: AdminClient) {
     properties: await db.property.count({ where: inTenants }),
     departments: await db.department.count({ where: inTenants }),
     taxes: await db.tax.count({ where: inTenants }),
+    ledgerAccounts: await db.ledgerAccount.count({ where: inTenants }),
+    accountMappings: await db.accountMapping.count({ where: inTenants }),
+    periodClosings: await db.periodClosing.count({ where: inTenants }),
+    accountingExports: await db.accountingExport.count({ where: inTenants }),
     roomTypes: await db.roomType.count({ where: inTenants }),
     rooms: await db.room.count({ where: inTenants }),
     ratePlans: await db.ratePlan.count({ where: inTenants }),
@@ -946,5 +950,38 @@ describe('analytics history (demo-analytics)', () => {
       });
       expect(attended).toBeGreaterThan(10);
     }
+  });
+});
+
+describe('accounting (demo-accounting, L22a)', () => {
+  it('closes the previous month of the Premium and Medium hotels with an export of the same hash', async () => {
+    for (const slug of [LOME_SLUG, JESS_SLUG]) {
+      const propertyId = seedId(`property:${slug}`);
+      const property = await admin.property.findUniqueOrThrow({ where: { id: propertyId } });
+      const bd = property.businessDate!;
+      const from = new Date(Date.UTC(bd.getUTCFullYear(), bd.getUTCMonth() - 1, 1));
+      const closing = await admin.periodClosing.findFirstOrThrow({ where: { propertyId, periodStart: from } });
+      expect(closing.action).toBe('CLOSE');
+      expect(closing.totalDebit).toBe(closing.totalCredit);
+      expect(closing.entryCount).toBeGreaterThan(20);
+      const params = (closing.snapshot as unknown as { params: accounting.AccountingParams }).params;
+      const sources = await accounting.loadAccountingSources(admin as never, {
+        propertyId,
+        from: from.toISOString().slice(0, 10),
+        to: closing.periodEnd.toISOString().slice(0, 10),
+        timezone: property.timezone,
+        recognition: params.recognition,
+      });
+      const built = accounting.buildEntries(params, sources);
+      expect(built.missing).toEqual([]);
+      expect(accounting.entriesHash(built.entries)).toBe(closing.entriesHash);
+      const journals = new Set(built.entries.map((e) => e.journal));
+      for (const j of ['VT', 'OD', 'CA', 'MX', 'BQ']) expect(journals.has(j), j).toBe(true);
+      const exp = await admin.accountingExport.findFirstOrThrow({ where: { closingId: closing.id } });
+      expect(exp.fileHash).toBe(accounting.sha256(accounting.renderCsv(built.entries, 'GENERIC', params.currency)));
+    }
+    const kpalime = seedId(`tenant:${KPALIME_SLUG}`);
+    expect(await admin.ledgerAccount.count({ where: { tenantId: kpalime } })).toBeGreaterThan(20);
+    expect(await admin.periodClosing.count({ where: { tenantId: kpalime } })).toBe(0);
   });
 });

@@ -98,12 +98,20 @@ $fn$;
 
 -- No financial document dated in a locked period (TG_ARGV[0] = the date column). Corrections are
 -- reversals / credit notes dated in the open period. Backstop of the application check.
+-- A row whose id already exists is let through: the insert is then a replay that the primary key
+-- refuses, or skips under ON CONFLICT DO NOTHING (idempotent seeds), never a new document.
 CREATE OR REPLACE FUNCTION hm_period_lock_guard() RETURNS trigger
   LANGUAGE plpgsql AS $fn$
 DECLARE
   d date := (to_jsonb(NEW) ->> TG_ARGV[0])::date;
+  replay boolean;
 BEGIN
   IF d IS NOT NULL AND hm_period_locked(NEW.property_id, d) THEN
+    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.%I WHERE id = $1)', TG_TABLE_SCHEMA, TG_TABLE_NAME)
+      INTO replay USING NEW.id;
+    IF replay THEN
+      RETURN NEW;
+    END IF;
     RAISE EXCEPTION 'The accounting period of % is closed', d USING ERRCODE = 'HM001';
   END IF;
   RETURN NEW;

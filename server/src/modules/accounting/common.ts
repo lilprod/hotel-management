@@ -8,7 +8,6 @@ import { accountingSettings } from './settings.js';
 export type Ctx = RCtx;
 export type Tx = TransactionClient;
 
-
 /** Plan feature of the journal exports (EX-50, Medium+); the closing (EX-55) is not gated. */
 export const EXPORT_FEATURE = 'accounting_export';
 
@@ -56,17 +55,7 @@ export function shiftMonth(month: string, n: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-/** Initials of the property name: « Hôtel 2 Février » → H2F. */
-export function defaultPropertyCode(name: string): string {
-  const words = name
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toUpperCase()
-    .split(/[^A-Z0-9]+/)
-    .filter(Boolean);
-  const code = words.map((w) => (/^\d+$/.test(w) ? w : w[0])).join('').slice(0, 10);
-  return code || 'PROP';
-}
+export const defaultPropertyCode = accounting.defaultPropertyCode;
 
 /** Current accounting parameters of a property (settings + resolved mappings). */
 export async function currentParams(ctx: Ctx, p: PropertyRow): Promise<accounting.AccountingParams> {

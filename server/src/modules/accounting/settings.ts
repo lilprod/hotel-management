@@ -1,3 +1,4 @@
+import { accounting } from '@hm/database';
 import { z } from 'zod';
 import { defineSetting } from '../../core/settings.js';
 
@@ -17,7 +18,7 @@ export const accountingSettings = {
   journals: defineSetting({
     key: 'accounting.journals',
     schema: z.object({ sales: journal, purchases: journal, misc: journal }),
-    default: { sales: 'VT', purchases: 'HA', misc: 'OD' },
+    default: { ...accounting.DEFAULT_JOURNALS } as { sales: string; purchases: string; misc: string },
     scopes,
     description: 'Journal codes of sales, purchases and miscellaneous operations (treasury journals are on the accounts)',
   }),
