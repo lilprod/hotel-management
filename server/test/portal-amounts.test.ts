@@ -215,4 +215,65 @@ describe('one amount from quote to folio payment', () => {
       .send({ method: 'MIXX', reference: 'MX-AMT-3' });
     expect(again.status, JSON.stringify(again.body)).toBe(409);
   });
+
+  it('prices the optional services in the quote, stores them and posts them on the folio at confirmation', async () => {
+    const admin = env.services.admin;
+    await admin.setting.create({
+      data: {
+        tenantId: A.tenantId,
+        scope: 'TENANT',
+        scopeId: A.tenantId,
+        key: 'portal.booking_extras',
+        value: [
+          { code: 'BREAKFAST', label: { fr: 'Petit-déjeuner', en: 'Breakfast' }, price: 3000, unit: 'PERSON_NIGHT', departmentCode: 'RES' },
+          { code: 'AIRPORT', label: { fr: 'Transfert aéroport' }, price: 15000, unit: 'STAY' },
+          { code: 'NOTE_ONLY', label: { fr: 'Fleurs en chambre' } },
+        ],
+      },
+    });
+    try {
+      const arrival = day(50);
+      const departure = day(52);
+      const opts = await portal('get', '/site/availability').query({
+        propertyId: A.propertyId, arrival, departure, adults: 2,
+      });
+      // a service without a catalogue price is not offered
+      expect(opts.body.options.extras.map((e: { code: string }) => e.code)).toEqual(['BREAKFAST', 'AIRPORT']);
+      const std = opts.body.items.find((i: { roomTypeId: string }) => i.roomTypeId === SA.std);
+      const plan = std.ratePlans.find((p: { name: string }) => p.name === 'Best available');
+      // 2 persons x 2 nights x 3 000 = 12 000, + 15 000 = 27 000 on top of 74 800
+      const quote = await portal('get', '/site/booking-quote').query({
+        propertyId: A.propertyId, arrival, departure, adults: 2, roomTypeId: SA.std,
+        ratePlanId: plan.ratePlanId, extras: 'BREAKFAST,AIRPORT',
+      });
+      expect(quote.status, JSON.stringify(quote.body)).toBe(200);
+      expect(quote.body).toMatchObject({ stayTotal: 74800, extrasTotal: 27000, total: 101800, depositAmount: 30540 });
+      const body = {
+        propertyId: A.propertyId, arrival, departure,
+        rooms: [{ roomTypeId: SA.std, ratePlanId: plan.ratePlanId, adults: 2, children: 0 }],
+        guest: { firstName: 'Yao', lastName: 'Agbo', email: `yao${Date.now()}@guest.test` },
+        extras: ['BREAKFAST', 'AIRPORT'],
+        payment: { mode: 'DEPOSIT', deposit: { method: 'MIXX', reference: 'MX-AMT-3' } },
+      };
+      const bad = await portal('post', '/bookings').set('Idempotency-Key', `amt-${Date.now()}-${seq++}`)
+        .send({ ...body, extras: ['NOTE_ONLY'] });
+      expect(bad.status).toBe(422);
+      const res = await portal('post', '/bookings').set('Idempotency-Key', `amt-${Date.now()}-${seq++}`).send(body);
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      expect(res.body.reservation).toMatchObject({ total: quote.body.total, extrasTotal: 27000 });
+      expect(res.body.deposit.amount).toBe(quote.body.depositAmount);
+      const id = res.body.reservation.id as string;
+      // nothing is posted while the booking is pending
+      expect(await admin.folioLine.count({ where: { sourceType: 'portal_extra', sourceId: id } })).toBe(0);
+      const queue = await desk('get', '/portal/bookings');
+      expect(queue.body.items.find((i: { id: string }) => i.id === id).total).toBe(quote.body.total);
+      // validating the deposit confirms the booking and posts the services, once
+      expect((await desk('post', `/portal/deposits/${res.body.deposit.id}/approve`)).status).toBe(200);
+      const lines = await admin.folioLine.findMany({ where: { sourceType: 'portal_extra', sourceId: id } });
+      expect(lines.map((l) => [l.departmentCode, Number(l.amount)]).sort()).toEqual([['EXTRA', 15000], ['RES', 12000]]);
+      expect(Number(lines.reduce((t, l) => t + l.amount, 0n))).toBe(27000);
+    } finally {
+      await admin.setting.deleteMany({ where: { tenantId: A.tenantId, key: 'portal.booking_extras' } });
+    }
+  });
 });

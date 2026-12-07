@@ -54,6 +54,16 @@ export const siteRouter = createModuleRouter()
   })
   .route({
     method: 'get',
+    path: '/booking-quote',
+    tags,
+    public: true,
+    summary: 'Total and deposit of a stay with its optional services, priced by the server',
+    middleware: [requireFeature('portal.booking')],
+    request: { query: s.bookingQuoteQuery },
+    handler: (req) => site.bookingQuote(req, req.valid.query),
+  })
+  .route({
+    method: 'get',
     path: '/photos/:id',
     tags,
     public: true,

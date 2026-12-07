@@ -14,6 +14,7 @@ import { reservationSettings } from '../reservations/settings.js';
 import { getCaptchaVerifier } from '../signup/captcha.js';
 import { optionalSession, portalCtx, setting, tenantIdOf, type PortalSession } from './context.js';
 import { PORTAL_EVENTS, publishToReception } from './events.js';
+import { priceExtras, storedExtrasTotal } from './extras.js';
 import type { bookingBody, declareDepositBody, requestBody } from './schemas.js';
 import { portalSettings } from './settings.js';
 import { percentOf, storefrontProperty } from './site.js';
@@ -183,9 +184,16 @@ export async function createBooking(req: Request, body: Booking) {
   if (required && body.payment.mode !== 'DEPOSIT')
     throw invalid('payment', 'A deposit is required to book online', 'DEPOSIT_REQUIRED');
   if (body.payment.mode === 'DEPOSIT') await assertDepositMethod(ctx, prop.id, body.payment.deposit.method);
-  const known = new Set(extrasDef.map((e) => e.code));
-  for (const code of body.extras)
-    if (!known.has(code)) throw invalid('extras', `Unknown service ${code}`);
+  // Services: only the ones with a catalogue price, priced here with the same rule as the quote.
+  const persons = body.rooms.reduce((n, l) => n + l.adults + l.children, 0);
+  const priced = priceExtras(
+    extrasDef,
+    body.extras,
+    { nights: nightsOf(body.arrival, body.departure).length, persons },
+    body.locale,
+  );
+  if ('unknown' in priced) throw invalid('extras', `Unknown service ${priced.unknown}`);
+  const extrasTotal = priced.total;
 
   // Guest: the signed-in account, else an existing profile with the same e-mail, else a new one.
   let guestRef: { id: string } | { firstName: string; lastName: string; email: string; phone?: string };
@@ -251,7 +259,7 @@ export async function createBooking(req: Request, body: Booking) {
 
   const expires = new Date(now().getTime() + hold * 3_600_000);
   const noteParts = [
-    body.extras.length ? `Services: ${body.extras.join(', ')}` : '',
+    priced.items.length ? `Services: ${priced.items.map((x) => x.label).join(', ')}` : '',
     body.notes ?? '',
   ].filter(Boolean);
   const attachment =
@@ -278,14 +286,24 @@ export async function createBooking(req: Request, body: Booking) {
     } as never,
     {
       afterWrite: async (tx, reservationId) => {
+        if (priced.items.length) {
+          const cur = await tx.reservation.findFirstOrThrow({
+            where: { id: reservationId },
+            select: { customFields: true },
+          });
+          await tx.reservation.update({
+            where: { id: reservationId },
+            data: { customFields: { ...(cur.customFields as object), portalExtras: priced.items } as never },
+          });
+        }
         if (body.payment.mode !== 'DEPOSIT') return;
         const rows = await tx.reservationRoom.findMany({
           where: { reservationId },
           select: { dailyPrices: true, currency: true, adults: true, children: true },
         });
         // Base of the deposit = the total shown to the guest (taxes included), same calculator.
-        const { total } = stayAmounts(await loadStayTaxes(tx, prop.id), rows);
-        const { amount } = await depositAmount(ctx, prop.id, total, body.payment.deposit);
+        const stay = stayAmounts(await loadStayTaxes(tx, prop.id), rows).total;
+        const { amount } = await depositAmount(ctx, prop.id, stay + extrasTotal, body.payment.deposit);
         const row = await tx.reservation.findFirstOrThrow({
           where: { id: reservationId },
           select: { id: true, number: true, propertyId: true },
@@ -316,7 +334,7 @@ export async function createBooking(req: Request, body: Booking) {
   // One calculator: the total recomputed from the stored nights is the quoted one.
   if (amounts.total !== quoted)
     services.logger.warn('portal booking total differs from its quote', { quoted, stored: amounts.total });
-  const total = amounts.total;
+  const total = amounts.total + extrasTotal;
   await services.db.$transaction(async (tx) => {
     await publishToReception(tx, PORTAL_EVENTS.bookingCreated, {
       propertyId: r.propertyId,
@@ -340,6 +358,8 @@ export async function createBooking(req: Request, body: Booking) {
       subtotal: amounts.net,
       taxTotal: amounts.taxTotal,
       taxes: amounts.taxes,
+      extras: priced.items,
+      extrasTotal,
       currency: r.currency,
       expiresAt: expires.toISOString(),
     },
@@ -420,7 +440,9 @@ export async function declareDeposit(s: PortalSession, reservationId: string, in
       declarationId: open.id,
     });
   const live = r.reservationRooms.filter((x) => x.status !== 'CANCELLED' && x.status !== 'NO_SHOW');
-  const { total } = stayAmounts(await loadStayTaxes(ctx.db as never, r.propertyId), live);
+  const total =
+    stayAmounts(await loadStayTaxes(ctx.db as never, r.propertyId), live).total +
+    storedExtrasTotal(r.customFields);
   const approved = await ctx.db.depositDeclaration.aggregate({
     where: { reservationId: r.id, status: 'APPROVED' },
     _sum: { amount: true },

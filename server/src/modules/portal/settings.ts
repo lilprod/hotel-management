@@ -82,12 +82,24 @@ export const portalSettings = {
         z.object({
           code: z.string().regex(/^[A-Z0-9_]{2,30}$/),
           label: i18nText,
+          /** Catalogue price, TTC, integer (property currency). A service without a price is not offered. */
+          price: z.number().int().min(1).max(100_000_000).optional(),
+          unit: z.enum(['STAY', 'PERSON', 'NIGHT', 'PERSON_NIGHT']).default('STAY'),
+          /** Department of the folio line (SPA, ACT, RES, EXTRA…). */
+          departmentCode: z.string().regex(/^[A-Z0-9_]{2,20}$/).default('EXTRA'),
         }),
       )
       .max(20),
-    default: [] as { code: string; label: Partial<Record<'fr' | 'en', string>> }[],
+    default: [] as {
+      code: string;
+      label: Partial<Record<'fr' | 'en', string>>;
+      price?: number | undefined;
+      unit?: 'STAY' | 'PERSON' | 'NIGHT' | 'PERSON_NIGHT' | undefined;
+      departmentCode?: string | undefined;
+    }[],
     scopes,
-    description: 'Optional services offered in the booking path (requests, not priced)',
+    description:
+      'Optional services of the booking path: only the ones with a catalogue price are offered; priced by the server in the quote and posted on the folio when the booking is confirmed',
   }),
   siteIntro: defineSetting({
     key: 'portal.site_intro',

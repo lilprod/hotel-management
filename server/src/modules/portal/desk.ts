@@ -15,6 +15,7 @@ import { loadStayTaxes, stayAmounts } from '../availability/pricing.js';
 import { setting } from './context.js';
 import { publishGuestRequestStatus } from './events.js';
 import { toDeposit } from './booking.js';
+import { postPortalExtras, storedExtrasTotal } from './extras.js';
 import { portalSettings } from './settings.js';
 
 /** Property filter of the caller (`*` = every property of the tenant). */
@@ -48,7 +49,7 @@ export async function listBookings(ctx: RCtx, q: { status?: string | undefined; 
   return {
     items: rows.map((r) => {
       const live = r.reservationRooms.filter((x) => x.status !== 'CANCELLED');
-      const total = stayAmounts(taxesOf.get(r.propertyId) ?? [], live).total;
+      const total = stayAmounts(taxesOf.get(r.propertyId) ?? [], live).total + storedExtrasTotal(r.customFields);
       return {
         id: r.id,
         number: r.number,
@@ -88,7 +89,14 @@ export async function confirmBooking(ctx: RCtx, id: string, notifyGuest: boolean
   const r = await loadPortalReservation(ctx, id);
   if (r.depositDeclarations.some((d) => d.status === 'SUBMITTED'))
     throw conflict('Validate or reject the declared deposit first', { reason: 'DEPOSIT_PENDING' });
-  return confirmReservation(ctx, id, notifyGuest);
+  return confirmAndPost(ctx, id, notifyGuest);
+}
+
+/** Confirms the reservation, then posts its quoted optional services on the stay folio (once). */
+async function confirmAndPost(ctx: RCtx, id: string, notifyGuest: boolean) {
+  const confirmed = await confirmReservation(ctx, id, notifyGuest);
+  await ctx.db.$transaction((tx) => postPortalExtras(ctx, tx as never, id), { timeout: 15_000 });
+  return confirmed;
 }
 
 /** Refuses a PENDING portal reservation (units freed, no penalty); open deposits are rejected. */
@@ -209,7 +217,7 @@ export async function approveDeposit(ctx: RCtx, id: string) {
     });
     let reservation = d.reservation.status;
     if (d.reservation.status === 'PENDING') {
-      await confirmReservation(ctx, d.reservationId, true);
+      await confirmAndPost(ctx, d.reservationId, true);
       reservation = 'CONFIRMED';
     }
     await ctx.audit({

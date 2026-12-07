@@ -36,6 +36,26 @@ export const siteAvailabilityQuery = z
   })
   .superRefine(datesRefine);
 
+export const bookingQuoteQuery = z
+  .object({
+    propertyId: uuid.optional(),
+    arrival: dayString,
+    departure: dayString,
+    adults: z.coerce.number().int().min(1).max(20).default(2),
+    children: z.coerce.number().int().min(0).max(20).default(0),
+    roomTypeId: uuid,
+    ratePlanId: uuid.optional(),
+    /** Comma-separated service codes. */
+    extras: z
+      .string()
+      .max(700)
+      .default('')
+      .transform((v) => v.split(',').map((x) => x.trim()).filter(Boolean))
+      .pipe(z.array(z.string().regex(/^[A-Z0-9_]{2,30}$/)).max(20)),
+    locale: locale.default('fr'),
+  })
+  .superRefine(datesRefine);
+
 export const photoParams = z.object({ id: uuid });
 
 export const depositInput = z.object({

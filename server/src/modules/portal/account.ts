@@ -19,6 +19,7 @@ import {
 } from '../reservations/service.js';
 import { assertFeature, notYours, setting, type PortalSession } from './context.js';
 import { toDeposit } from './booking.js';
+import { storedExtras, storedExtrasTotal } from './extras.js';
 import { percentOf } from './site.js';
 import { pick, type Locale } from './site.js';
 import { portalSettings } from './settings.js';
@@ -63,7 +64,8 @@ function summary(r: Row, guestId: string, locale: Locale, info: PropInfo) {
   const rooms = live.length ? live : r.reservationRooms;
   // Same calculator as the quote and the deposit base: total = what the guest was shown.
   const amounts = stayAmounts(info.taxes, rooms);
-  const total = amounts.total;
+  const extrasTotal = storedExtrasTotal(r.customFields);
+  const total = amounts.total + extrasTotal;
   const approved = r.depositDeclarations
     .filter((d) => d.status === 'APPROVED')
     .reduce((a, d) => a + Number(d.amount), 0);
@@ -86,6 +88,8 @@ function summary(r: Row, guestId: string, locale: Locale, info: PropInfo) {
     subtotal: amounts.net,
     taxTotal: amounts.taxTotal,
     taxes: amounts.taxes,
+    extras: storedExtras(r.customFields),
+    extrasTotal,
     expiresAt: r.status === 'PENDING' ? (r.pendingExpiresAt?.toISOString() ?? null) : null,
     rooms: rooms.map((rr) => ({
       id: rr.id,

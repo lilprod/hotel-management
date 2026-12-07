@@ -1,9 +1,10 @@
 import type { Request, Response } from 'express';
 import { notFound } from '../../lib/errors.js';
 import { searchAvailability } from '../availability/service.js';
-import { num } from '../property/common.js';
+import { invalid, num } from '../property/common.js';
 import { notificationDeps } from '../notifications/deps.js';
 import { assertFeature, hasFeature, portalCtx, setting, tenantIdOf } from './context.js';
+import { isOffered, priceExtras } from './extras.js';
 import { portalSettings } from './settings.js';
 
 /** Integer share of `total` (percent is an integer): no float, rounded down. */
@@ -213,7 +214,13 @@ export async function bookingOptions(req: Request, locale: Locale, propertyId: s
       instructions,
     },
     holdHours: hold,
-    extras: extras.map((e) => ({ code: e.code, label: pick(e.label, locale, e.code) })),
+    // Only the services with a catalogue price are offered (priced by the server in the quote).
+    extras: extras.filter(isOffered).map((e) => ({
+      code: e.code,
+      label: pick(e.label, locale, e.code),
+      unit: e.unit ?? 'STAY',
+      unitPrice: e.price,
+    })),
   };
 }
 
@@ -307,3 +314,58 @@ export async function siteAvailability(
   };
 }
 
+
+/**
+ * `GET /portal/site/booking-quote` (PC-02): the total of a stay with its optional services, priced
+ * by the server: rate plan total (TTC) + services, and the deposit on that total. It is the same
+ * calculation as the booking (`createBooking`), so the amount shown is the amount stored.
+ */
+export async function bookingQuote(
+  req: Request,
+  q: {
+    propertyId?: string | undefined;
+    arrival: string;
+    departure: string;
+    adults: number;
+    children: number;
+    roomTypeId: string;
+    ratePlanId?: string | undefined;
+    extras: string[];
+    locale: Locale;
+  },
+) {
+  await assertFeature(req.services, tenantIdOf(req), 'portal.booking');
+  const prop = await storefrontProperty(req, q.propertyId);
+  const ctx = portalCtx(req);
+  const [defs, percent] = await Promise.all([
+    setting(ctx, portalSettings.bookingExtras, prop.id),
+    setting(ctx, portalSettings.depositPercent, prop.id),
+  ]);
+  const res = await searchAvailability(ctx, {
+    propertyId: prop.id,
+    arrival: q.arrival,
+    departure: q.departure,
+    adults: q.adults,
+    children: q.children,
+    roomTypeId: q.roomTypeId,
+    rooms: 1,
+  });
+  const rt = res.roomTypes[0];
+  const plans = (rt?.ratePlans ?? [])
+    .filter((p) => p.isPublic && p.available && p.quote)
+    .sort((a, b) => Number((a.quote as { total: number }).total) - Number((b.quote as { total: number }).total));
+  const plan = q.ratePlanId ? plans.find((p) => p.ratePlanId === q.ratePlanId) : plans[0];
+  if (!rt || !rt.sellable || !plan) throw notFound('This rate is not available');
+  const stay = plan.quote as unknown as { total: number; currency: string };
+  const priced = priceExtras(defs, q.extras, { nights: res.nights, persons: q.adults + q.children }, q.locale);
+  if ('unknown' in priced) throw invalid('extras', `Unknown service ${priced.unknown}`);
+  const total = Number(stay.total) + priced.total;
+  return {
+    currency: String(stay.currency),
+    stayTotal: Number(stay.total),
+    extras: priced.items,
+    extrasTotal: priced.total,
+    total,
+    depositAmount: percentOf(total, percent),
+  };
+}
