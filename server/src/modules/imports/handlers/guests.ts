@@ -151,7 +151,7 @@ export const guestsHandler: Handler<GuestState> = {
         p.warnings.push(issue(null, 'EXISTS_LEFT_AS_IS'));
         return p;
       }
-      const secret = ctx.services.config.JWT_ACCESS_SECRET;
+      const secret = ctx.services.cipher;
       let plainId: string | null = null;
       if (existing.idDocNumberEnc) {
         try {
