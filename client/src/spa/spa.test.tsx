@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -206,6 +206,55 @@ describe('spa planning', () => {
     expect(screen.getAllByText('Koffi Agbo').length).toBeGreaterThan(0);
     expect(screen.getByText(/Massage au karité · Afi Mensah/)).toBeInTheDocument();
     expect(screen.getByText('Africa/Lome')).toBeInTheDocument();
+  });
+
+  // Geometry of the timeline under jsdom: label 200, cell 16 (15 min), header 38 + 20, row 34.
+  const slotX = (slot: number) => 200 + slot * 16 + 8;
+  const rowY = (row: number) => 58 + row * 34 + 17;
+  const pointer = (target: Element | Window, type: string, x: number, y: number) =>
+    fireEvent(target, new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true }));
+
+  it('moves an appointment by drag and drop: new start and therapist sent to the server', async () => {
+    const calls = mockApi([
+      (c) =>
+        c.method === 'POST' && c.path === '/spa/appointments/a1/move'
+          ? json(200, APPT({ therapistId: 'th2', therapistName: 'Koffi Agbo', startAt: `${DAY}T12:00:00.000Z` }))
+          : undefined,
+      base,
+    ]);
+    const { container } = wrap(<SpaPage />);
+    await waitFor(() => expect(container.querySelector('[data-tl-seg="a1"]')).toBeInTheDocument());
+    expect(container.querySelector('[data-tl-row="th1"] [data-tl-seg="a1"]')).toBeInTheDocument();
+    const seg = container.querySelector('[data-tl-seg="a1"]')!;
+    // grab the appointment (10:00-11:00) at 10:30 on Ama's row, drop it two hours later on Koffi's
+    pointer(seg, 'pointerdown', slotX(42), rowY(0));
+    pointer(window, 'pointermove', slotX(50), rowY(1));
+    expect(container.querySelector('[data-tl-ghost="move"]')).toBeInTheDocument();
+    pointer(window, 'pointerup', slotX(50), rowY(1));
+    await waitFor(() => expect(calls.some((c) => c.path === '/spa/appointments/a1/move')).toBe(true));
+    const move = calls.find((c) => c.path === '/spa/appointments/a1/move')!;
+    expect(move.method).toBe('POST');
+    expect(move.body).toEqual({ startAt: `${DAY}T12:00:00.000Z`, therapistId: 'th2' });
+  });
+
+  it('rolls the appointment back and explains when the server refuses the move', async () => {
+    mockApi([
+      (c) =>
+        c.method === 'POST' && c.path === '/spa/appointments/a1/move'
+          ? problem(409, 'THERAPIST_BUSY')
+          : undefined,
+      base,
+    ]);
+    const { container } = wrap(<SpaPage />);
+    await waitFor(() => expect(container.querySelector('[data-tl-seg="a1"]')).toBeInTheDocument());
+    const seg = container.querySelector('[data-tl-seg="a1"]')!;
+    pointer(seg, 'pointerdown', slotX(42), rowY(0));
+    pointer(window, 'pointermove', slotX(50), rowY(1));
+    pointer(window, 'pointerup', slotX(50), rowY(1));
+    await waitFor(() =>
+      expect(container.querySelector('[data-tl-row="th1"] [data-tl-seg="a1"]')).toBeInTheDocument(),
+    );
+    expect(container.querySelector('[data-tl-row="th2"] [data-tl-seg="a1"]')).toBeNull();
   });
 
   it('shows an empty state when no therapist is active', async () => {
