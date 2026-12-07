@@ -75,7 +75,7 @@ Middlewares globaux, dans l'ordre : `requestId` → `helmet` → `cors` → `rat
 - **Immutabilité** : factures, paiements, lignes de folio, mouvements de points et de stock ne sont jamais mis à jour ni supprimés ; on contre-passe. La suppression logique (`deleted_at`) est réservée aux référentiels.
 - **Idempotence** : en-tête `Idempotency-Key` sur les créations de paiements, encaissements et réservations du portail.
 - **API** : `/api/v1`, erreurs **RFC 7807**, pagination par curseur, filtres normalisés, `ETag` sur les référentiels.
-- **Jobs BullMQ** : `subscription-lifecycle` (quotidien), `billing-reminders`, `booking-reminders`, `pending-expiry`, `waitlist-match`, `night-audit-check`, `preventive-maintenance`, `reorder-suggestions`, `loyalty-expiry`, `scheduled-reports`, `notifications`, `pdf-render`, `purge`. Chaque job reçoit un `tenantId` et réutilise le contexte RLS.
+- **Jobs BullMQ** : `subscription-lifecycle` (quotidien), `billing-reminders`, `booking-reminders`, `pending-expiry`, `waitlist-match`, `night-audit-check`, `preventive-maintenance`, `reorder-suggestions`, `loyalty-expiry`, `scheduled-reports`, `notifications`, `pdf-render`, `purge`, `file-scan` (+ balayage `file-scan-sweep` toutes les 5 min, file `files`), `guest-retention-dispatch` (quotidien) → `guest-retention` par tenant (file `crm`), `data-reencrypt` et `system-roles-sync` (file `security`, lancés au démarrage du worker, idempotents). Chaque job reçoit un `tenantId` et réutilise le contexte RLS (les répartiteurs et les jobs plateforme sont non rattachés à un tenant).
 
 ## 5 bis. Extensibilité (doc 08 §1, à livrer dans le lot L0)
 - **Registre de modules** (X1) : `defineModule({ key, routes, permissions, features, jobs, events, settings, menu })`. Le noyau charge les modules déclarés, et le front construit la sidebar à partir des métadonnées de modules et des droits effectifs.
@@ -88,3 +88,18 @@ Middlewares globaux, dans l'ordre : `requestId` → `helmet` → `cors` → `rat
 
 ## 6. Environnements
 `local` (compose : postgres, redis, minio, mailpit, gotenberg, clamav) → `staging` (données de démonstration) → `production`. Migrations appliquées par la CI ; seed des plans par défaut et du compte Super Admin à partir de variables d'environnement.
+
+Variables de sécurité (validées au démarrage, doc 05 §5–6) :
+
+| Variable | Rôle | Défaut / contrainte |
+|---|---|---|
+| `DATA_ENCRYPTION_KEY` | Clé AES-256 des données chiffrées (32 octets base64/hex) | Obligatoire en staging et production, différente des secrets JWT ; clé de repli publique en développement |
+| `DATA_ENCRYPTION_KEY_ID` | Identifiant de la clé courante (préfixe `v{id}:`) | `1` |
+| `DATA_ENCRYPTION_OLD_KEYS` | Anciennes clés encore lisibles, `id:clé,id:clé` | vide ; identifiants distincts de la clé courante |
+| `DATA_ENCRYPTION_LEGACY_JWT` | Lire l'ancien format dérivé du secret JWT | `true` (passer à `false` après rechiffrement) |
+| `VIRUS_SCANNER` | `clamav`, `none` ou `fake` | `none` ; `clamav` imposé en staging et production |
+| `CLAMAV_HOST`, `CLAMAV_PORT`, `CLAMAV_TIMEOUT_MS` | Démon clamd (service `clamav` du compose) | `localhost`, `3310`, `30000` |
+| `CAPTCHA_PROVIDER` | `none`, `turnstile` ou `hcaptcha` | `none` |
+| `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` | Clés du fournisseur de captcha | Obligatoires si un fournisseur est choisi |
+
+Commandes d'exploitation : `pnpm --filter @hm/server cli reencrypt` (rechiffrement idempotent après rotation de clé) et `pnpm --filter @hm/server cli sync-roles` (alignement des rôles système).
