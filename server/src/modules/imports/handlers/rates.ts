@@ -188,6 +188,11 @@ export const ratesHandler: Handler<State> = {
       const patch = Object.fromEntries(
         Object.entries(clear).filter(([k, x]) => (existing as unknown as Record<string, unknown>)[k] !== x),
       );
+      if (!Object.keys(patch).length) {
+        p.action = 'SKIP';
+        p.warnings.push(issue(null, 'UNCHANGED'));
+        return p;
+      }
       const parsed = updateRateBody.safeParse(patch);
       if (!parsed.success) {
         p.errors.push(...issuesOfZod(parsed.error));

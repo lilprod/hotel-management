@@ -95,6 +95,11 @@ export const itemsHandler: Handler<State> = {
         salePrice: existing.salePrice === null ? null : Number(existing.salePrice),
       };
       const patch = Object.fromEntries(Object.entries(clear).filter(([k, x]) => current[k] !== x));
+      if (!Object.keys(patch).length) {
+        p.action = 'SKIP';
+        p.warnings.push(issue(null, 'UNCHANGED'));
+        return p;
+      }
       const parsed = updateItemBody.safeParse(patch);
       if (!parsed.success) {
         p.errors.push(...issuesOfZod(parsed.error));

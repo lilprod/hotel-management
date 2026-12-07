@@ -71,6 +71,11 @@ export const roomTypesHandler: Handler<TypeState> = {
         return p;
       }
       const patch = changedFields(existing as unknown as Record<string, unknown>, clear);
+      if (!Object.keys(patch).length) {
+        p.action = 'SKIP';
+        p.warnings.push(issue(null, 'UNCHANGED'));
+        return p;
+      }
       const parsed = updateRoomTypeBody.safeParse(patch);
       if (!parsed.success) {
         p.errors.push(...issuesOfZod(parsed.error));
@@ -202,12 +207,17 @@ export const roomsHandler: Handler<RoomState> = {
         ...(type.id && type.id !== existing.roomTypeId ? { roomTypeId: type.id } : {}),
         ...(active !== undefined ? { isActive: active } : {}),
       });
-      const parsed = updateRoomBody.safeParse(patch);
+      const hkChange = hk && hk !== existing.hkStatus ? hk : undefined;
+      if (!Object.keys(patch).length && !hkChange) {
+        p.action = 'SKIP';
+        p.warnings.push(issue(null, 'UNCHANGED'));
+        return p;
+      }
+      const parsed = Object.keys(patch).length ? updateRoomBody.safeParse(patch) : ({ success: true, data: {} } as const);
       if (!parsed.success) {
         p.errors.push(...issuesOfZod(parsed.error));
         return p;
       }
-      const hkChange = hk && hk !== existing.hkStatus ? hk : undefined;
       if (!Object.keys(parsed.data).length && !hkChange) {
         p.action = 'SKIP';
         p.warnings.push(issue(null, 'UNCHANGED'));

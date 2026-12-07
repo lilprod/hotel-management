@@ -34,6 +34,8 @@ export interface RunData {
   jobId: string;
   userId: string;
   phase: Phase;
+  /** Test / operations seam: stops after N batches, as a crash would (the job stays resumable). */
+  stopAfterBatches?: number;
 }
 
 export interface Totals {
@@ -199,6 +201,7 @@ export async function runPass(services: Services, data: RunData): Promise<Totals
   const seenRef = new Map<string, number>();
   const seenKey = new Map<string, number>();
   let cursor = 0;
+  let batches = 0;
   let totals = await countRows(ctx, job.id, data.phase);
   if (!live) totals = emptyTotals(data.phase, totals.total);
   await emit(ctx, job, data.userId, live ? 'RUNNING' : 'VALIDATING', totals);
@@ -286,6 +289,8 @@ export async function runPass(services: Services, data: RunData): Promise<Totals
     totals = live ? await countRows(ctx, job.id, data.phase) : { ...totals, processed: Math.min(totals.total, totals.processed + rows.length) };
     await ctx.db.importJob.update({ where: { id: job.id }, data: { cursorRow: cursor, totals: totals as unknown as Prisma.InputJsonValue } });
     await emit(ctx, job, data.userId, live ? 'RUNNING' : 'VALIDATING', totals);
+    batches += 1;
+    if (data.stopAfterBatches && batches >= data.stopAfterBatches) return totals;
   }
   return finalTotals(ctx, job.id, data.phase);
 }
