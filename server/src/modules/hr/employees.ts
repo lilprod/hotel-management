@@ -25,6 +25,7 @@ import {
   type Ctx,
   type EmployeeRow,
 } from './common.js';
+import { syncQuietly } from '../messaging/sync.js';
 import { HR_EVENTS, publish } from './events.js';
 import { hrSettings } from './settings.js';
 import type {
@@ -161,6 +162,7 @@ export async function createEmployee(ctx: Ctx, input: In<typeof employeeBody>) {
       entityId: row.id,
       after: { name: fullName(row), departmentId: row.departmentId, userId: row.userId },
     });
+    await syncQuietly(ctx, [row.departmentId]);
     return toEmployee(ctx, row);
   } catch (e) {
     if (isUniqueViolation(e, 'matricule'))
@@ -218,6 +220,8 @@ export async function updateEmployee(ctx: Ctx, id: string, input: In<typeof empl
         sensitiveChanged: Object.keys(sens).length > 0,
       },
     });
+    // Department conversations follow the employee file (department, account link).
+    await syncQuietly(ctx, [before.departmentId, row.departmentId]);
     return toEmployee(ctx, row);
   } catch (e) {
     if (isUniqueViolation(e, 'matricule'))
@@ -311,6 +315,7 @@ export async function deactivateEmployee(ctx: Ctx, id: string) {
     entityId: id,
     before: { name: fullName(e) },
   });
+  await syncQuietly(ctx, [e.departmentId]);
   return toEmployee(ctx, row);
 }
 
@@ -322,6 +327,7 @@ export async function reactivateEmployee(ctx: Ctx, id: string) {
     include: employeeInclude,
   });
   await ctx.audit({ action: 'hr.employee.reactivate', entity: 'employee', entityId: id });
+  await syncQuietly(ctx, [row.departmentId]);
   return toEmployee(ctx, row);
 }
 

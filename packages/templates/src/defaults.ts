@@ -985,4 +985,27 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplateDef[] = [
       },
     },
   },
+  {
+    // L10b: e-mail / SMS copy of a bell notification the staff member opted into.
+    code: 'staff_notice',
+    audience: 'user',
+    mandatory: false,
+    variables: ['hotel.name', 'notice.title', 'notice.body', 'notice.url'],
+    content: {
+      fr: {
+        subject: '{{notice.title}} - {{hotel.name}}',
+        title: '{{notice.title}}',
+        paragraphs: ['{{notice.body}}'],
+        cta: { label: 'Ouvrir', url: 'notice.url' },
+        sms: '{{hotel.name}} : {{notice.title}}',
+      },
+      en: {
+        subject: '{{notice.title}} - {{hotel.name}}',
+        title: '{{notice.title}}',
+        paragraphs: ['{{notice.body}}'],
+        cta: { label: 'Open', url: 'notice.url' },
+        sms: '{{hotel.name}}: {{notice.title}}',
+      },
+    },
+  },
 ];

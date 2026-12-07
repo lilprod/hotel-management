@@ -1,5 +1,6 @@
 import type { Prisma, TransactionClient } from '@hm/database';
 import { publishEvent } from '../../core/events.js';
+import { createNotices, type InAppNotice } from '../notifications/center.js';
 
 /**
  * Realtime events of the staff module. Targets are declared in `index.ts`: `user` events carry
@@ -36,29 +37,15 @@ type Tx = Pick<TransactionClient, 'outboxEvent'>;
 export const publish = (tx: Tx, type: string, payload: Record<string, unknown>) =>
   publishEvent(tx, type, payload as unknown as Prisma.InputJsonValue);
 
-export interface InAppNotice {
-  tenantId: string;
-  userId: string;
-  type: string;
-  title: string;
-  body?: string | null;
-  link?: string | null;
-}
+export type { InAppNotice } from '../notifications/center.js';
 
-/** In-app notifications (bell) written in the caller's transaction. */
-export async function notifyUsers(
-  tx: Pick<TransactionClient, 'notification'>,
+/**
+ * In-app notifications (bell) written in the caller's transaction, honouring the preferences of
+ * each recipient and pushing the live update (notification centre, L10b).
+ */
+export function notifyUsers(
+  tx: Pick<TransactionClient, 'notification' | 'notificationPreference' | 'outboxEvent'>,
   notices: readonly InAppNotice[],
 ) {
-  if (!notices.length) return;
-  await tx.notification.createMany({
-    data: notices.map((n) => ({
-      tenantId: n.tenantId,
-      userId: n.userId,
-      type: n.type,
-      title: n.title,
-      body: n.body ?? null,
-      link: n.link ?? null,
-    })),
-  });
+  return createNotices(tx, notices).then(() => undefined);
 }

@@ -255,6 +255,9 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'hr.self',
     'tasks.read',
     'tasks.update_own',
+    // L10b: internal messaging and notification centre.
+    'messaging.read',
+    'messaging.send',
     // L10: the front desk runs the shared timeclock tablet.
     'hr.timeclock.kiosk',
   ],
@@ -264,6 +267,9 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'hr.self',
     'tasks.read',
     'tasks.update_own',
+    // L10b: internal messaging and notification centre.
+    'messaging.read',
+    'messaging.send',
     'inventory.consume',
     'lost_found.read',
     'lost_found.declare',
@@ -280,6 +286,9 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'hr.self',
     'tasks.read',
     'tasks.update_own',
+    // L10b: internal messaging and notification centre.
+    'messaging.read',
+    'messaging.send',
   ],
   SPA_STAFF: [
     'spa.appointments.*',
@@ -297,6 +306,9 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'hr.self',
     'tasks.read',
     'tasks.update_own',
+    // L10b: internal messaging and notification centre.
+    'messaging.read',
+    'messaging.send',
   ],
   MAINTENANCE: [
     'maintenance.*',
@@ -305,8 +317,11 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'hr.self',
     'tasks.read',
     'tasks.update_own',
+    // L10b: internal messaging and notification centre.
+    'messaging.read',
+    'messaging.send',
   ],
-  CASHIER: ['folio.pay', 'cash.*', 'catalog.read'],
+  CASHIER: ['folio.pay', 'cash.*', 'catalog.read', 'messaging.read', 'messaging.send'],
   // L9b: loyalty.read for the outstanding points / liability report.
   ACCOUNTANT: [
     'reports.*',
@@ -316,5 +331,7 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'city_ledger.*',
     'exports.*',
     'loyalty.read',
+    'messaging.read',
+    'messaging.send',
   ],
 };

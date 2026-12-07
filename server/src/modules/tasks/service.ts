@@ -116,7 +116,10 @@ const link = '/tasks';
 /** Realtime + bell for a new assignment (person or department). */
 async function notifyAssignment(
   ctx: Ctx,
-  tx: Pick<Prisma.TransactionClient, 'notification' | 'outboxEvent' | 'employee'>,
+  tx: Pick<
+    Prisma.TransactionClient,
+    'notification' | 'notificationPreference' | 'outboxEvent' | 'employee'
+  >,
   t: {
     id: string;
     title: string;

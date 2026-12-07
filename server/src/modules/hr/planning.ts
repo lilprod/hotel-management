@@ -462,7 +462,7 @@ const shiftNotice = (kind: 'moved' | 'removed' | 'added', date: string) => ({
 
 async function notifyShiftChange(
   ctx: Ctx,
-  tx: Pick<Prisma.TransactionClient, 'notification' | 'outboxEvent'>,
+  tx: Pick<Prisma.TransactionClient, 'notification' | 'notificationPreference' | 'outboxEvent'>,
   userId: string | null,
   kind: 'moved' | 'removed' | 'added',
   date: string,

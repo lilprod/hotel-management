@@ -5,6 +5,7 @@ import { PermissionService } from '../../core/permissions.js';
 import { forbidden } from '../../lib/errors.js';
 import { formatDay, parseDay } from '../availability/dates.js';
 import { staffWith, loadPropertyDay, settingOf, withPresence } from '../housekeeping/common.js';
+import { createNotices } from '../notifications/center.js';
 import { publishGuestRequestStatus } from '../portal/events.js';
 import { conflict, invalid, must, pageArgs, toPage } from '../property/common.js';
 import type { RCtx } from '../reservations/context.js';
@@ -242,8 +243,9 @@ async function raiseUrgent(
   await publishRequestEvent(tx, MAINTENANCE_EVENTS.urgent, ev);
   const people = await staffWith(ctx, ev.propertyId, 'maintenance.update');
   if (!people.length) return;
-  await tx.notification.createMany({
-    data: people.map((p) => ({
+  await createNotices(
+    tx,
+    people.map((p) => ({
       tenantId: ctx.tenantId,
       userId: p.id,
       type: 'maintenance.urgent',
@@ -251,7 +253,7 @@ async function raiseUrgent(
       body: null,
       link: '/maintenance',
     })),
-  });
+  );
 }
 
 export async function createRequest(

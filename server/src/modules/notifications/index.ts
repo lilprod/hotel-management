@@ -1,4 +1,7 @@
 import { defineModule } from '../../core/module.js';
+import { centerRouter } from './center-routes.js';
+import { NOTICE_EVENTS } from './center.js';
+import { sendExternalNotice } from './external.js';
 import { deliverJob, pdfRenderJob } from './jobs.js';
 import { notificationSettings } from './settings.js';
 
@@ -8,10 +11,21 @@ export type { NotifyInput, NotifyResult, NotifyChannel, Notifier, Recipient } fr
 export { renderPdf, enqueuePdf, deliverJob, pdfRenderJob, resolveProvider } from './jobs.js';
 export type { RenderPdfInput, RenderedPdf } from './jobs.js';
 export { notificationSettings } from './settings.js';
+export { createNotices, channelsFor, NOTICE_EVENTS } from './center.js';
+export type { InAppNotice } from './center.js';
 
-/** Notification pipeline (e-mail / SMS / WhatsApp / in-app) and PDF rendering workers. */
+/**
+ * Notification pipeline (e-mail / SMS / WhatsApp / in-app), PDF rendering workers and the
+ * notification centre (bell + preferences, L10b) on `/api/v1/t/notifications`.
+ */
 export const notificationsModule = defineModule({
   key: 'notifications',
+  router: { t: centerRouter },
+  permissions: ['messaging.read'],
   jobs: [deliverJob, pdfRenderJob],
   settings: Object.values(notificationSettings),
+  events: [
+    { type: NOTICE_EVENTS.created, realtime: 'user' },
+    { type: NOTICE_EVENTS.external, handler: sendExternalNotice },
+  ],
 });

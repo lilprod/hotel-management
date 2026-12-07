@@ -1,5 +1,6 @@
 import { runWithTenant, type Prisma } from '@hm/database';
 import { ALL_PERMISSIONS, hasPermission, PERMISSION_CATALOG } from '@hm/shared';
+import { departmentOfUser, syncQuietly } from '../messaging/sync.js';
 import type { Request } from 'express';
 import type { EffectivePolicy } from '../../core/security-policy.js';
 import { loadGrants } from '../../http/helpers.js';
@@ -347,6 +348,7 @@ export async function updateUser(
     if (body.propertyIds) await replaceProperties(req, id, body.propertyIds);
   });
   if (body.roleIds || body.propertyIds) await bumpPermissions(req);
+  if (body.roleIds) await syncMessaging(req, id);
   if (body.mustChangePassword) await revokeStaffSessions(req.services, tid, { userId: id });
   const after = serializeUser(await findUser(req, id));
   recordAudit(req, {
@@ -383,6 +385,19 @@ export async function setUserProperties(req: Request, id: string, propertyIds: s
     after: { propertyIds: after.propertyIds },
   });
   return after;
+}
+
+/**
+ * Messaging (L10b): the department conversations follow the account (enabled, disabled, re-roled)
+ * and a disabled account loses its live sockets at once.
+ */
+async function syncMessaging(req: Request, userId: string, opts: { disconnect?: boolean } = {}) {
+  const tid = tenantId(req);
+  if (opts.disconnect) req.services.realtime?.disconnectUser?.(tid, userId);
+  await inTenant(req, async () => {
+    const dept = await departmentOfUser(db(req), userId);
+    await syncQuietly({ services: req.services, db: db(req), tenantId: tid }, [dept]);
+  });
 }
 
 export async function setUserStatus(req: Request, id: string, active: boolean) {
@@ -426,6 +441,7 @@ export async function setUserStatus(req: Request, id: string, active: boolean) {
   );
   if (!active) await revokeStaffSessions(req.services, tid, { userId: id });
   await bumpPermissions(req);
+  await syncMessaging(req, id, { disconnect: !active });
   recordAudit(req, {
     action: active ? 'iam.user_activated' : 'iam.user_deactivated',
     entity: 'user',

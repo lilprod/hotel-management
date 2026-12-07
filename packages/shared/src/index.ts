@@ -13,3 +13,4 @@ export * from './loyalty.js';
 export * from './restaurant.js';
 export * from './spa.js';
 export * from './analytics.js';
+export * from './messaging.js';

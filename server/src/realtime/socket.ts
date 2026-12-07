@@ -18,6 +18,8 @@ export const rooms = {
   property: (tid: string, pid: string) => `t:${tid}:p:${pid}`,
   /** Portal guest account (never joins the staff room). */
   guest: (tid: string, gid: string) => `t:${tid}:g:${gid}`,
+  /** Internal messaging conversation (L10b): members only, joined by the server after the check. */
+  conversation: (tid: string, cid: string) => `t:${tid}:c:${cid}`,
 } as const;
 
 export interface RealtimeEmitter {
@@ -26,6 +28,14 @@ export interface RealtimeEmitter {
   emitToProperty(tenantId: string, propertyId: string, event: string, data: unknown): void;
   emitToDepartment(tenantId: string, department: string, event: string, data: unknown): void;
   emitToGuest(tenantId: string, guestAccountId: string, event: string, data: unknown): void;
+  /** Members of a conversation (rooms are joined server side after the membership check). */
+  emitToConversation?(tenantId: string, conversationId: string, event: string, data: unknown): void;
+  /** Puts every live socket of the user into the conversation room (after adding the member). */
+  joinConversation?(tenantId: string, conversationId: string, userId: string): void;
+  /** Takes every live socket of the user out of the conversation room (member removed). */
+  leaveConversation?(tenantId: string, conversationId: string, userId: string): void;
+  /** Closes every live socket of the user (account disabled). */
+  disconnectUser?(tenantId: string, userId: string): void;
 }
 
 export function createIoEmitter(io: Server): RealtimeEmitter {
@@ -37,6 +47,13 @@ export function createIoEmitter(io: Server): RealtimeEmitter {
     emitToDepartment: (tid, dept, event, data) =>
       void io.to(rooms.dept(tid, dept)).emit(event, data),
     emitToGuest: (tid, gid, event, data) => void io.to(rooms.guest(tid, gid)).emit(event, data),
+    emitToConversation: (tid, cid, event, data) =>
+      void io.to(rooms.conversation(tid, cid)).emit(event, data),
+    joinConversation: (tid, cid, uid) =>
+      void io.in(rooms.user(tid, uid)).socketsJoin(rooms.conversation(tid, cid)),
+    leaveConversation: (tid, cid, uid) =>
+      void io.in(rooms.user(tid, uid)).socketsLeave(rooms.conversation(tid, cid)),
+    disconnectUser: (tid, uid) => void io.in(rooms.user(tid, uid)).disconnectSockets(true),
   };
 }
 
@@ -75,6 +92,19 @@ export function departmentsFromPermissions(permissions: readonly string[]): stri
   if (hasPermission(permissions, 'spa.appointments.read')) out.add('SPA');
   if (hasPermission(permissions, 'activities.read')) out.add('ACTIVITIES');
   return [...out];
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Conversations the user belongs to (rooms joined at connection). */
+async function conversationIds(services: Services, tenantId: string, userId: string) {
+  const rows = await runWithTenant(tenantId, () =>
+    services.db.conversationMember.findMany({
+      where: { userId },
+      select: { conversationId: true },
+    }),
+  );
+  return rows.map((r) => r.conversationId);
 }
 
 async function hrDepartment(services: Services, tenantId: string, userId: string) {
@@ -140,6 +170,8 @@ export function createRealtime(services: Services, httpServer?: HttpServer): Rea
         const hr = await hrDepartment(services, tenant.id, claims.sub);
         if (hr) depts.add(hr.toUpperCase());
         for (const d of depts) joined.push(rooms.dept(tenant.id, d));
+        for (const cid of await conversationIds(services, tenant.id, claims.sub))
+          joined.push(rooms.conversation(tenant.id, cid));
       } else {
         joined.push(rooms.guest(tenant.id, claims.sub));
       }
@@ -155,6 +187,29 @@ export function createRealtime(services: Services, httpServer?: HttpServer): Rea
 
   io.on('connection', (socket) => {
     void socket.join(socket.data.rooms);
+    // « Typing » indicator: relayed to the other members only if this socket was put in the room
+    // by the server (membership). Nothing a client sends can add it to a room.
+    socket.on('typing', (payload: unknown, ack?: unknown) => {
+      const reply = typeof ack === 'function' ? (ack as (r: unknown) => void) : () => undefined;
+      const id = (payload as { conversationId?: unknown } | undefined)?.conversationId;
+      if (socket.data.scope !== 'staff' || typeof id !== 'string' || !UUID_RE.test(id))
+        return reply({ ok: false, code: 'BAD_REQUEST' });
+      const room = rooms.conversation(socket.data.tenantId, id);
+      if (!socket.rooms.has(room)) return reply({ ok: false, code: 'FORBIDDEN' });
+      services.tenants
+        .subscriptionStatus(socket.data.tenantId)
+        .then((status) => {
+          // Suspended tenant: read only, nothing is relayed.
+          if (status === 'SUSPENDED' || status === 'CANCELLED' || status === 'NONE')
+            return reply({ ok: false, code: 'SUBSCRIPTION_SUSPENDED' });
+          socket.to(room).emit('conversation.typing', {
+            conversationId: id,
+            userId: socket.data.userId,
+          });
+          reply({ ok: true });
+        })
+        .catch(() => reply({ ok: false, code: 'INTERNAL_ERROR' }));
+    });
   });
 
   if (httpServer) io.attach(httpServer);

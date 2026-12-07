@@ -2897,12 +2897,18 @@ model Conversation {
   createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy           String?              @map("created_by") @db.Uuid
+  /// L10b: `d:{lowUserId}:{highUserId}` (DIRECT, one per pair) or `p:{departmentId}` (DEPARTMENT, one per department); null for groups.
+  uniqueKey           String?              @map("unique_key")
+  /// L10b: date of the last message (list ordering).
+  lastMessageAt       DateTime?            @map("last_message_at") @db.Timestamptz(6)
   conversationMembers ConversationMember[]
   messages            Message[]
 
+  @@unique([tenantId, uniqueKey])
   @@index([tenantId])
   @@index([propertyId])
   @@index([departmentId])
+  @@index([tenantId, lastMessageAt])
   @@map("conversations")
 }
 
@@ -2916,6 +2922,8 @@ model ConversationMember {
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   lastReadAt     DateTime?    @map("last_read_at") @db.Timestamptz(6)
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// L10b: membership derived from the department (kept in sync by HR changes); false = added by hand.
+  auto           Boolean      @default(false)
 
   @@unique([conversationId, userId])
   @@index([tenantId])
@@ -2933,12 +2941,21 @@ model Message {
   sender         User         @relation(fields: [senderId], references: [id])
   body           String
   fileIds        String[]     @map("file_ids") @db.Uuid
+  /// Legacy per-message receipts, unused since L10b (receipts come from `conversation_members.last_read_at`).
   readBy         String[]     @map("read_by") @db.Uuid
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  /// L10b: last edit by the author (short window).
+  editedAt       DateTime?    @map("edited_at") @db.Timestamptz(6)
+  /// L10b: logical deletion by the author; the content is never served again (audit entry kept).
+  deletedAt      DateTime?    @map("deleted_at") @db.Timestamptz(6)
+  deletedBy      String?      @map("deleted_by") @db.Uuid
+  /// L10b: users mentioned with @ (bell notification).
+  mentionIds     String[]     @default([]) @map("mention_ids") @db.Uuid
 
   @@index([tenantId])
   @@index([conversationId])
+  @@index([conversationId, createdAt])
   @@index([senderId])
   @@map("messages")
 }
@@ -5110,6 +5127,8 @@ enum TaskStatus {
 enum ConversationType {
   DIRECT
   DEPARTMENT
+  /// L10b: ad hoc group.
+  GROUP
 
   @@map("conversation_type")
 }

@@ -29,6 +29,7 @@ import { lookupsModule } from './lookups/index.js';
 import { lostFoundModule } from './lost-found/index.js';
 import { restaurantModule } from './restaurant/index.js';
 import { maintenanceModule } from './maintenance/index.js';
+import { messagingModule } from './messaging/index.js';
 import { loyaltyModule } from './loyalty/index.js';
 import { nightAuditModule } from './night-audit/index.js';
 import { notificationsModule } from './notifications/index.js';
@@ -124,6 +125,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   portalMeModule,
   portalDeskModule,
   analyticsModule,
+  messagingModule,
 ];
 
 // Stock lot: plugs the restaurant (recipes, availability) and maintenance (parts) hooks.

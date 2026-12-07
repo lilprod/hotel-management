@@ -1,4 +1,5 @@
 import { defineModule } from '../../core/module.js';
+import { portalBell } from './bell.js';
 import { PORTAL_EVENTS } from './events.js';
 import { bookingsRouter, deskRouter, meRouter, siteRouter } from './routes.js';
 import { portalSettings } from './settings.js';
@@ -39,10 +40,10 @@ export const portalDeskModule = defineModule({
   permissions: ['portal.read', 'portal.manage'],
   features: ['portal.booking'],
   events: [
-    { type: PORTAL_EVENTS.bookingCreated, realtime: 'department' },
-    { type: PORTAL_EVENTS.depositDeclared, realtime: 'department' },
-    { type: PORTAL_EVENTS.requestCreated, realtime: 'department' },
-    { type: PORTAL_EVENTS.guestRequestCreated, realtime: 'department' },
+    { type: PORTAL_EVENTS.bookingCreated, realtime: 'department', handler: portalBell },
+    { type: PORTAL_EVENTS.depositDeclared, realtime: 'department', handler: portalBell },
+    { type: PORTAL_EVENTS.requestCreated, realtime: 'department', handler: portalBell },
+    { type: PORTAL_EVENTS.guestRequestCreated, realtime: 'department', handler: portalBell },
     { type: PORTAL_EVENTS.dataRequestCreated, realtime: 'department' },
     { type: PORTAL_EVENTS.guestRequestUpdated, realtime: 'guest' },
   ],
