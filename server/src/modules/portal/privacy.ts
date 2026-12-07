@@ -125,8 +125,7 @@ export async function decideDataRequest(
 ) {
   const r = await ctx.db.guestDataRequest.findFirst({ where: { id } });
   if (!r) throw notYours('Request');
-  if (r.status !== 'PENDING')
-    throw conflict('The request was already handled', { reason: 'HANDLED' });
+  if (r.status !== 'PENDING') throw conflict('The request was already handled', { reason: 'HANDLED' });
   if (input.action === 'APPROVE') {
     await anonymizeGuest(ctx, r.guestId);
     const accounts = await ctx.db.guestAccount.findMany({
@@ -168,3 +167,4 @@ export async function listDataRequests(ctx: RCtx, status?: string) {
     })),
   };
 }
+

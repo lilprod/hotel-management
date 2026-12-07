@@ -220,14 +220,7 @@ export function stayAmounts(
   taxes: PricingData['taxes'],
   lines: readonly { dailyPrices: unknown; adults: number; children: number }[],
 ): StayAmounts {
-  const out: StayAmounts = {
-    gross: 0,
-    net: 0,
-    taxTotal: 0,
-    exclusiveTaxTotal: 0,
-    total: 0,
-    taxes: [],
-  };
+  const out: StayAmounts = { gross: 0, net: 0, taxTotal: 0, exclusiveTaxTotal: 0, total: 0, taxes: [] };
   const byCode = new Map<string, StayAmounts['taxes'][number]>();
   for (const l of lines) {
     const daily = parseNightPrices(l.dailyPrices);
@@ -240,13 +233,7 @@ export function stayAmounts(
     for (const x of t.taxLines) {
       const cur = byCode.get(x.code);
       if (cur) cur.amount += x.amount;
-      else
-        byCode.set(x.code, {
-          code: x.code,
-          name: x.name,
-          inclusive: x.inclusive,
-          amount: x.amount,
-        });
+      else byCode.set(x.code, { code: x.code, name: x.name, inclusive: x.inclusive, amount: x.amount });
     }
   }
   out.taxes = [...byCode.values()];

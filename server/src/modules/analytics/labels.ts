@@ -104,12 +104,9 @@ const FR = {
   tasksOverdue: 'En retard (ouvertes)',
   generatedOn: 'Édité le',
   estimated: 'Estimé',
-  noteClosed:
-    'Jours clôturés (audit de nuit) uniquement ; montants entiers, hors taxes sauf mention.',
-  noteDefinitions:
-    'TO = chambres vendues / chambres disponibles ; ADR = CA hébergement HT / chambres vendues ; RevPAR = CA hébergement HT / chambres disponibles.',
-  noteForecast:
-    'Prévision déterministe : réservations confirmées et en séjour (les réservations en attente sont à part) + tendance N-1 (courbe de réservation).',
+  noteClosed: 'Jours clôturés (audit de nuit) uniquement ; montants entiers, hors taxes sauf mention.',
+  noteDefinitions: 'TO = chambres vendues / chambres disponibles ; ADR = CA hébergement HT / chambres vendues ; RevPAR = CA hébergement HT / chambres disponibles.',
+  noteForecast: 'Prévision déterministe : réservations confirmées et en séjour (les réservations en attente sont à part) + tendance N-1 (courbe de réservation).',
   noteStaff: 'Données individuelles : accès restreint.',
   n1: 'N-1',
   vs: 'vs',
@@ -223,10 +220,8 @@ const EN: Record<LabelKey, string> = {
   generatedOn: 'Generated on',
   estimated: 'Estimated',
   noteClosed: 'Closed days (night audit) only; integer amounts, excluding tax unless stated.',
-  noteDefinitions:
-    'Occupancy = rooms sold / rooms available; ADR = room revenue excl. tax / rooms sold; RevPAR = room revenue excl. tax / rooms available.',
-  noteForecast:
-    'Deterministic forecast: confirmed and in-house reservations (pending ones are apart) + last-year trend (booking curve).',
+  noteDefinitions: 'Occupancy = rooms sold / rooms available; ADR = room revenue excl. tax / rooms sold; RevPAR = room revenue excl. tax / rooms available.',
+  noteForecast: 'Deterministic forecast: confirmed and in-house reservations (pending ones are apart) + last-year trend (booking curve).',
   noteStaff: 'Individual data: restricted access.',
   n1: 'LY',
   vs: 'vs',
@@ -239,8 +234,7 @@ export function labelsFor(locale: string | undefined): (k: LabelKey) => string {
   return (k) => dict[k];
 }
 
-export const langOf = (locale: string | undefined): Lang =>
-  (locale ?? 'fr').startsWith('en') ? 'en' : 'fr';
+export const langOf = (locale: string | undefined): Lang => ((locale ?? 'fr').startsWith('en') ? 'en' : 'fr');
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -286,18 +280,6 @@ export const METHOD_FALLBACK: Record<Lang, Record<string, string>> = {
 };
 
 export const DEPT_FALLBACK: Record<Lang, Record<string, string>> = {
-  fr: {
-    ROOM: 'Hébergement',
-    NO_SHOW: 'Pénalités de no-show',
-    EXTRA: 'Extras',
-    DISCOUNT: 'Remises',
-    OTHER: 'Autres',
-  },
-  en: {
-    ROOM: 'Rooms',
-    NO_SHOW: 'No-show penalties',
-    EXTRA: 'Extras',
-    DISCOUNT: 'Discounts',
-    OTHER: 'Other',
-  },
+  fr: { ROOM: 'Hébergement', NO_SHOW: 'Pénalités de no-show', EXTRA: 'Extras', DISCOUNT: 'Remises', OTHER: 'Autres' },
+  en: { ROOM: 'Rooms', NO_SHOW: 'No-show penalties', EXTRA: 'Extras', DISCOUNT: 'Discounts', OTHER: 'Other' },
 };

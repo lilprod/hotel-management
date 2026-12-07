@@ -18,13 +18,7 @@ import * as stay from './stay.js';
 const tags = ['portal'];
 
 /** Portal creation endpoints need an Idempotency-Key (doc 03): a retry never duplicates. */
-function idempotent<T>(
-  req: Request,
-  res: Response,
-  scope: string,
-  status: number,
-  fn: () => Promise<T>,
-) {
+function idempotent<T>(req: Request, res: Response, scope: string, status: number, fn: () => Promise<T>) {
   if (!req.header('idempotency-key'))
     throw new AppError('BAD_REQUEST', undefined, { detail: 'Idempotency-Key header is required' });
   return withIdempotency(req, res, `${scope}:${req.tenant?.id ?? ''}`, status, fn);
@@ -178,7 +172,8 @@ export const meRouter = createModuleRouter()
     summary: 'Cancel (the guest must accept the exact fee shown, when there is one)',
     middleware: me,
     request: { params: s.idParams, body: s.cancelPortalBody },
-    handler: async (req) => account.cancelOwn(await sess(req), req.valid.params.id, req.valid.body),
+    handler: async (req) =>
+      account.cancelOwn(await sess(req), req.valid.params.id, req.valid.body),
   })
   .route({
     method: 'post',
@@ -496,9 +491,7 @@ export const deskRouter = createModuleRouter()
     middleware: [can('portal.manage'), can('reservations.update'), lodging],
     request: { params: s.idParams, body: s.confirmBookingBody },
     handler: (req) =>
-      withRCtx(req, (ctx) =>
-        desk.confirmBooking(ctx, req.valid.params.id, req.valid.body.notifyGuest),
-      ),
+      withRCtx(req, (ctx) => desk.confirmBooking(ctx, req.valid.params.id, req.valid.body.notifyGuest)),
   })
   .route({
     method: 'post',
@@ -523,8 +516,7 @@ export const deskRouter = createModuleRouter()
     method: 'post',
     path: '/deposits/:id/approve',
     tags: ['portal desk'],
-    summary:
-      'Validate a deposit: folio payment (same method and reference) + reservation CONFIRMED',
+    summary: 'Validate a deposit: folio payment (same method and reference) + reservation CONFIRMED',
     middleware: [can('portal.manage'), can('folio.pay'), lodging],
     request: { params: s.idParams },
     handler: (req) => withRCtx(req, (ctx) => desk.approveDeposit(ctx, req.valid.params.id)),
@@ -586,7 +578,8 @@ export const deskRouter = createModuleRouter()
     summary: 'Erasure requests of guests',
     middleware: [can('guests.anonymize')],
     request: { query: s.deskListQuery },
-    handler: (req) => withRCtx(req, (ctx) => privacy.listDataRequests(ctx, req.valid.query.status)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => privacy.listDataRequests(ctx, req.valid.query.status)),
   })
   .route({
     method: 'post',

@@ -88,9 +88,7 @@ export const reservationInclude = {
   },
 } satisfies Prisma.ReservationInclude;
 
-export type ReservationRow = Prisma.ReservationGetPayload<{
-  include: typeof reservationInclude;
-}> & {
+export type ReservationRow = Prisma.ReservationGetPayload<{ include: typeof reservationInclude }> & {
   /** Tax rules of the property, loaded with the dossier to price its total (see `stayAmounts`). */
   stayTaxes?: PricingData['taxes'];
 };
@@ -105,10 +103,7 @@ export async function loadReservation(db: RepoDb, id: string): Promise<Reservati
   );
   const taxDb = db as unknown as Partial<Pick<TransactionClient, 'tax'>>;
   if (!taxDb.tax) return row;
-  return {
-    ...row,
-    stayTaxes: await loadStayTaxes(taxDb as Pick<TransactionClient, 'tax'>, row.propertyId),
-  };
+  return { ...row, stayTaxes: await loadStayTaxes(taxDb as Pick<TransactionClient, 'tax'>, row.propertyId) };
 }
 
 /** Attaches the tax rules of each property to a page of dossiers (one query per property). */

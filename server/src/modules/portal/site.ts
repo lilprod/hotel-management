@@ -106,13 +106,7 @@ export async function siteContent(req: Request, locale: Locale, propertyId?: str
     })),
     spa: null as null | {
       text: string | null;
-      services: {
-        id: string;
-        name: string;
-        durationMin: number;
-        price: number;
-        currency: string;
-      }[];
+      services: { id: string; name: string; durationMin: number; price: number; currency: string }[];
     },
     restaurant: null as null | {
       text: string | null;
@@ -317,3 +311,4 @@ export async function siteAvailability(
     items,
   };
 }
+

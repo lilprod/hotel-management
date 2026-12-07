@@ -53,11 +53,7 @@ const scheduleShape = {
 };
 
 function frequencyRules(
-  v: {
-    frequency?: string | undefined;
-    weekday?: number | undefined;
-    monthDay?: number | undefined;
-  },
+  v: { frequency?: string | undefined; weekday?: number | undefined; monthDay?: number | undefined },
   ctx: z.RefinementCtx,
 ) {
   if (v.frequency === 'WEEKLY' && v.weekday === undefined)
@@ -68,7 +64,10 @@ function frequencyRules(
 
 export const scheduleBody = z.object(scheduleShape).superRefine(frequencyRules);
 
-export const scheduleUpdate = z.object(scheduleShape).partial().superRefine(frequencyRules);
+export const scheduleUpdate = z
+  .object(scheduleShape)
+  .partial()
+  .superRefine(frequencyRules);
 
 export const deliveriesQuery = z.object({
   scheduleId: uuid.optional(),

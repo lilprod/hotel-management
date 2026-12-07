@@ -5,7 +5,11 @@ import { resolveFolio } from '../folio/service.js';
 import { recordPayment } from '../folio/payments.js';
 import { assertPropertyAccess, conflict, formatDay, must, num } from '../property/common.js';
 import { now, sendGuestNotice, type RCtx } from '../reservations/context.js';
-import { cancelReservation, confirmReservation, settingAt } from '../reservations/service.js';
+import {
+  cancelReservation,
+  confirmReservation,
+  settingAt,
+} from '../reservations/service.js';
 import { reservationSettings } from '../reservations/settings.js';
 import { loadStayTaxes, stayAmounts } from '../availability/pricing.js';
 import { setting } from './context.js';
@@ -32,9 +36,7 @@ export async function listBookings(ctx: RCtx, q: { status?: string | undefined; 
       ...scope(ctx),
     },
     include: {
-      bookerGuest: {
-        select: { id: true, firstName: true, lastName: true, email: true, phone: true },
-      },
+      bookerGuest: { select: { id: true, firstName: true, lastName: true, email: true, phone: true } },
       reservationRooms: { include: { roomType: { select: { name: true } } } },
       depositDeclarations: { orderBy: { createdAt: 'desc' } },
     },
@@ -194,9 +196,7 @@ export async function approveDeposit(ctx: RCtx, id: string) {
     if (d.status !== 'SUBMITTED')
       throw conflict('The declaration was already reviewed', { reason: 'ALREADY_REVIEWED' });
     if (d.reservation.status !== 'PENDING' && d.reservation.status !== 'CONFIRMED')
-      throw conflict(`The reservation is ${d.reservation.status}`, {
-        reason: 'RESERVATION_CLOSED',
-      });
+      throw conflict(`The reservation is ${d.reservation.status}`, { reason: 'RESERVATION_CLOSED' });
     const folio = await resolveFolio(ctx, { reservationId: d.reservationId });
     const paid = await recordPayment(ctx, folio.id, {
       method: d.method,
@@ -224,11 +224,7 @@ export async function approveDeposit(ctx: RCtx, id: string) {
       entityId: id,
       after: { paymentId: paid.payment.id, amount: num(d.amount), method: d.method },
     });
-    return {
-      deposit: toDeposit(updated),
-      paymentId: paid.payment.id,
-      reservationStatus: reservation,
-    };
+    return { deposit: toDeposit(updated), paymentId: paid.payment.id, reservationStatus: reservation };
   } finally {
     await ctx.services.redis.del(lock);
   }
@@ -246,9 +242,7 @@ export async function rejectDeposit(ctx: RCtx, id: string, reason: string) {
             propertyId: true,
             arrival: true,
             departure: true,
-            bookerGuest: {
-              select: { id: true, firstName: true, lastName: true, email: true, phone: true },
-            },
+            bookerGuest: { select: { id: true, firstName: true, lastName: true, email: true, phone: true } },
           },
         },
       },
@@ -271,11 +265,7 @@ export async function rejectDeposit(ctx: RCtx, id: string, reason: string) {
       });
       await sendGuestNotice(ctx.services, {
         tenantId: ctx.tenantId,
-        channels: await settingAt(
-          ctx,
-          reservationSettings.reminderChannels,
-          d.reservation.propertyId,
-        ),
+        channels: await settingAt(ctx, reservationSettings.reminderChannels, d.reservation.propertyId),
         to: { email: g.email, ...(g.phone ? { phone: g.phone } : {}) },
         templateCode: 'portal_deposit_rejected',
         guestId: g.id,
@@ -311,8 +301,7 @@ export async function listBookingRequests(
   ctx: RCtx,
   q: { status?: string | undefined; limit: number },
 ) {
-  const status =
-    (['PENDING', 'CONVERTED', 'DECLINED'] as const).find((s) => s === q.status) ?? 'PENDING';
+  const status = (['PENDING', 'CONVERTED', 'DECLINED'] as const).find((s) => s === q.status) ?? 'PENDING';
   const rows = await ctx.db.bookingRequest.findMany({
     where: { status, ...scope(ctx) },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -342,11 +331,7 @@ export async function listBookingRequests(
 export async function handleBookingRequest(
   ctx: RCtx,
   id: string,
-  input: {
-    action: 'CONVERT' | 'DECLINE';
-    reason?: string | undefined;
-    reservationId?: string | undefined;
-  },
+  input: { action: 'CONVERT' | 'DECLINE'; reason?: string | undefined; reservationId?: string | undefined },
 ) {
   const r = must(await ctx.db.bookingRequest.findFirst({ where: { id } }), 'Booking request');
   assertPropertyAccess(ctx, r.propertyId);
@@ -379,13 +364,8 @@ export async function handleBookingRequest(
 
 // ───────────────────────────── guest requests ─────────────────────────────
 
-export async function listGuestRequests(
-  ctx: RCtx,
-  q: { status?: string | undefined; limit: number },
-) {
-  const status = (['OPEN', 'IN_PROGRESS', 'DONE', 'CANCELLED'] as const).find(
-    (s) => s === q.status,
-  );
+export async function listGuestRequests(ctx: RCtx, q: { status?: string | undefined; limit: number }) {
+  const status = (['OPEN', 'IN_PROGRESS', 'DONE', 'CANCELLED'] as const).find((s) => s === q.status);
   const where: Prisma.GuestRequestWhereInput = {
     ...(status ? { status } : { status: { in: ['OPEN', 'IN_PROGRESS'] } }),
     ...scope(ctx),
@@ -428,3 +408,4 @@ export async function setGuestRequestStatus(
   });
   return { id, status };
 }
+

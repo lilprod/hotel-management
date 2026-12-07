@@ -87,9 +87,7 @@ export function projectDays(
       ? clamp(milli(trailing.sold, trailing.soldN1), TREND_MIN_MILLI, TREND_MAX_MILLI)
       : 1000;
   const trailingAdr =
-    trailing.sold > 0
-      ? Number(mulDivRound(BigInt(trailing.roomRevenue), 1n, BigInt(trailing.sold)))
-      : 0;
+    trailing.sold > 0 ? Number(mulDivRound(BigInt(trailing.roomRevenue), 1n, BigInt(trailing.sold))) : 0;
   const out: ForecastDay[] = [];
   for (let start = 0; start < days.length; start += BLOCK_DAYS) {
     const block = days.slice(start, start + BLOCK_DAYS);
@@ -106,8 +104,7 @@ export function projectDays(
       n1Otb !== null && n1Sold !== null && n1Otb >= MIN_OTB_N1 && n1Sold > 0
         ? clamp(1000 - milli(n1Otb, n1Sold), 0, 1000)
         : null;
-    const adr =
-      otbRooms > 0 ? Number(mulDivRound(BigInt(otbNet), 1n, BigInt(otbRooms))) : trailingAdr;
+    const adr = otbRooms > 0 ? Number(mulDivRound(BigInt(otbNet), 1n, BigInt(otbRooms))) : trailingAdr;
     for (const d of block) {
       let projected = d.otb.rooms;
       let method: ForecastDay['method'] = 'none';
@@ -159,10 +156,7 @@ const bp = (a: number, b: number) =>
   b <= 0 ? 0 : Number(mulDivRound(BigInt(a), 10_000n, BigInt(b)));
 
 /** Cumulative totals of the first `h` days, for each horizon. */
-export function windowsOf(
-  days: readonly ForecastDay[],
-  horizons: readonly number[],
-): ForecastWindow[] {
+export function windowsOf(days: readonly ForecastDay[], horizons: readonly number[]): ForecastWindow[] {
   return horizons.map((h) => {
     const w = days.slice(0, h);
     const sum = (f: (d: ForecastDay) => number) => w.reduce((s, d) => s + f(d), 0);
@@ -216,8 +210,7 @@ export const forecastSettings = {
     schema: z.number().int().min(7).max(180),
     default: DEFAULT_FULL_PICKUP_DAYS,
     scopes: ['PLATFORM', 'TENANT', 'PROPERTY'] as const,
-    description:
-      'Default booking curve of the forecast: lead time (days) from which the whole gap to last year is expected to be booked',
+    description: 'Default booking curve of the forecast: lead time (days) from which the whole gap to last year is expected to be booked',
   }),
 };
 
@@ -263,9 +256,7 @@ async function propertyDays(
   });
   const win = daysBetween(addDays(D, -28), addDays(D, -1));
   const cur = win.map((d) => sold.get(d)).filter((r): r is NonNullable<typeof r> => !!r);
-  const prev = win
-    .map((d) => sold.get(addDays(d, -364)))
-    .filter((r): r is NonNullable<typeof r> => !!r);
+  const prev = win.map((d) => sold.get(addDays(d, -364))).filter((r): r is NonNullable<typeof r> => !!r);
   return {
     days,
     trailing: {
@@ -278,12 +269,9 @@ async function propertyDays(
 
 export const FORECAST_METHOD = {
   onTheBooks: 'Confirmed and checked-in reservations, valued excluding tax; pending apart.',
-  projection:
-    'Projected = OTB + expected pick-up. The projection completes the bookings, it never replaces them.',
-  pickup:
-    'Expected pick-up = max(0, N-1 level of the same night x 28-day trend [0.5, 1.5] - OTB) x share still to come at that lead time: nil on the business date, growing with the lead time up to the whole gap.',
-  curve:
-    'Share to come = real N-1 booking curve (7-day blocks) when reservation dates exist, else the default linear curve: lead / full pick-up days (setting analytics.forecast_full_pickup_days, 60 by default).',
+  projection: 'Projected = OTB + expected pick-up. The projection completes the bookings, it never replaces them.',
+  pickup: 'Expected pick-up = max(0, N-1 level of the same night x 28-day trend [0.5, 1.5] - OTB) x share still to come at that lead time: nil on the business date, growing with the lead time up to the whole gap.',
+  curve: 'Share to come = real N-1 booking curve (7-day blocks) when reservation dates exist, else the default linear curve: lead / full pick-up days (setting analytics.forecast_full_pickup_days, 60 by default).',
   bounds: 'Never below OTB, never above the rooms available.',
   revenue: 'OTB revenue + added rooms x block ADR (OTB, else 28-day ADR).',
 } as const;
@@ -291,10 +279,7 @@ export const FORECAST_METHOD = {
 export async function forecast(ctx: Ctx, q: { propertyId?: string | undefined; horizon: number }) {
   const properties = await scopedProperties(ctx, q.propertyId);
   if (!properties.length) return { empty: true as const, windows: [], days: [] };
-  const D = properties
-    .map((p) => p.businessDate)
-    .sort()
-    .at(-1)!;
+  const D = properties.map((p) => p.businessDate).sort().at(-1)!;
   const per = await inTx(ctx, async (tx) => {
     const out = [];
     for (const p of properties) out.push(await propertyDays(tx, p.id, D, q.horizon));
@@ -314,11 +299,7 @@ export async function forecast(ctx: Ctx, q: { propertyId?: string | undefined; h
   const merged: ForecastDay[] = projected[0]!.map((d, i) => {
     const sum = (f: (x: ForecastDay) => number) => projected.reduce((s, p) => s + f(p[i]!), 0);
     const methods = projected.map((p) => p[i]!.method);
-    const method = methods.includes('pickup')
-      ? 'pickup'
-      : methods.includes('curve')
-        ? 'curve'
-        : 'none';
+    const method = methods.includes('pickup') ? 'pickup' : methods.includes('curve') ? 'curve' : 'none';
     return {
       date: d.date,
       available: sum((x) => x.available),

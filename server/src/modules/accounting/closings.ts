@@ -26,14 +26,7 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 const dateOf = (s: string) => new Date(`${s}T00:00:00.000Z`);
 
 export interface Check {
-  key:
-    | 'PERIOD_ENDED'
-    | 'DAYS_AUDITED'
-    | 'CASH_SESSIONS'
-    | 'MAPPINGS'
-    | 'BALANCED'
-    | 'PREVIOUS_CLOSED'
-    | 'NOT_CLOSED';
+  key: 'PERIOD_ENDED' | 'DAYS_AUDITED' | 'CASH_SESSIONS' | 'MAPPINGS' | 'BALANCED' | 'PREVIOUS_CLOSED' | 'NOT_CLOSED';
   ok: boolean;
   items: unknown[];
 }
@@ -55,9 +48,7 @@ const toClosing = (c: ClosingRow, author?: string | null) => ({
 
 async function authors(ctx: Ctx, rows: ClosingRow[]) {
   const ids = [...new Set(rows.map((r) => r.createdBy).filter((x): x is string => !!x))];
-  const users = ids.length
-    ? await ctx.db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })
-    : [];
+  const users = ids.length ? await ctx.db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
   return new Map(users.map((u) => [u.id, u.name]));
 }
 
@@ -84,16 +75,9 @@ export async function listClosings(ctx: Ctx, propertyId: string) {
         month: m,
         from: range.from,
         to: range.to,
-        status:
-          latest?.action === 'CLOSE'
-            ? ('CLOSED' as const)
-            : latest
-              ? ('REOPENED' as const)
-              : ('OPEN' as const),
+        status: latest?.action === 'CLOSE' ? ('CLOSED' as const) : latest ? ('REOPENED' as const) : ('OPEN' as const),
         ended: range.to < prop.businessDate,
-        latest: latest
-          ? toClosing(latest, latest.createdBy ? names.get(latest.createdBy) : null)
-          : null,
+        latest: latest ? toClosing(latest, latest.createdBy ? names.get(latest.createdBy) : null) : null,
         history: history.map((h) => toClosing(h, h.createdBy ? names.get(h.createdBy) : null)),
       };
     });
@@ -105,26 +89,17 @@ async function runChecks(ctx: Ctx, prop: PropertyRow, month: string) {
   const closing = await latestClosing(ctx, prop.id, range.from);
   const checks: Check[] = [];
   checks.push({ key: 'NOT_CLOSED', ok: closing?.action !== 'CLOSE', items: [] });
-  checks.push({
-    key: 'PERIOD_ENDED',
-    ok: range.to < prop.businessDate,
-    items: [{ businessDate: prop.businessDate }],
-  });
+  checks.push({ key: 'PERIOD_ENDED', ok: range.to < prop.businessDate, items: [{ businessDate: prop.businessDate }] });
 
   // Every day of the month closed by the night audit.
   const audits = await ctx.db.nightAudit.findMany({
-    where: {
-      propertyId: prop.id,
-      businessDate: { gte: dateOf(range.from), lte: dateOf(range.to) },
-      lockedAt: { not: null },
-    },
+    where: { propertyId: prop.id, businessDate: { gte: dateOf(range.from), lte: dateOf(range.to) }, lockedAt: { not: null } },
     select: { businessDate: true },
   });
   const audited = new Set(audits.map((a) => day(a.businessDate)));
   const missingDays: string[] = [];
   for (let d = range.from; d <= range.to; d = accounting.addDays(d, 1))
-    if (!audited.has(d) && !(prop.closedThroughDate && d <= prop.closedThroughDate))
-      missingDays.push(d);
+    if (!audited.has(d) && !(prop.closedThroughDate && d <= prop.closedThroughDate)) missingDays.push(d);
   checks.push({ key: 'DAYS_AUDITED', ok: missingDays.length === 0, items: missingDays });
 
   // No cash session opened before the end of the month still open.
@@ -153,9 +128,7 @@ async function runChecks(ctx: Ctx, prop: PropertyRow, month: string) {
     items: earlier && prev?.action !== 'CLOSE' ? [prevFrom.slice(0, 7)] : [],
   });
 
-  const pe = await periodEntries(ctx, prop, month, {
-    closing: closing?.action === 'CLOSE' ? closing : null,
-  });
+  const pe = await periodEntries(ctx, prop, month, { closing: closing?.action === 'CLOSE' ? closing : null });
   checks.push({ key: 'MAPPINGS', ok: pe.result.missing.length === 0, items: pe.result.missing });
   checks.push({
     key: 'BALANCED',
@@ -208,13 +181,7 @@ export async function closePeriod(ctx: Ctx, propertyId: string, month: string) {
     action: 'accounting.period.close',
     entity: 'period_closing',
     entityId: row.id,
-    after: {
-      month,
-      revision: row.revision,
-      entries: row.entryCount,
-      debit: n(row.totalDebit),
-      hash: row.entriesHash,
-    },
+    after: { month, revision: row.revision, entries: row.entryCount, debit: n(row.totalDebit), hash: row.entriesHash },
   });
   return toClosing(row);
 }
@@ -223,24 +190,17 @@ export async function reopenPeriod(ctx: Ctx, propertyId: string, month: string, 
   const prop = await loadProperty(ctx, propertyId);
   const range = monthRange(month);
   const motive = reason.trim();
-  if (motive.length < 10)
-    throw invalid('reason', 'A motive of at least 10 characters is required', 'too_small');
+  if (motive.length < 10) throw invalid('reason', 'A motive of at least 10 characters is required', 'too_small');
   const closing = await latestClosing(ctx, prop.id, range.from);
-  if (closing?.action !== 'CLOSE')
-    throw failed('The period is not closed', { reason: 'NOT_CLOSED' });
+  if (closing?.action !== 'CLOSE') throw failed('The period is not closed', { reason: 'NOT_CLOSED' });
   const later = await ctx.db.periodClosing.findMany({
     where: { propertyId: prop.id, periodStart: { gt: dateOf(range.from) } },
     orderBy: [{ periodStart: 'asc' }, { revision: 'desc' }],
     distinct: ['periodStart'],
   });
-  const closedLater = later
-    .filter((c) => c.action === 'CLOSE')
-    .map((c) => day(c.periodStart).slice(0, 7));
+  const closedLater = later.filter((c) => c.action === 'CLOSE').map((c) => day(c.periodStart).slice(0, 7));
   if (closedLater.length)
-    throw failed('Reopen the later closed months first', {
-      reason: 'LATER_PERIOD_CLOSED',
-      months: closedLater,
-    });
+    throw failed('Reopen the later closed months first', { reason: 'LATER_PERIOD_CLOSED', months: closedLater });
   const row = await ctx.db.periodClosing.create({
     data: {
       tenantId: ctx.tenantId,

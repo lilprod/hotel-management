@@ -76,10 +76,8 @@ export async function depositAmount(
   // What is still due to reach the hotel's percentage (a complementary deposit on a CONFIRMED stay).
   const required = Math.max(0, percentOf(total, percent) - alreadyPaid);
   const amount = input.amount ?? required;
-  if (amount <= 0)
-    throw invalid('deposit.amount', 'A deposit amount is required', 'AMOUNT_REQUIRED');
-  if (amount > total - alreadyPaid)
-    throw invalid('deposit.amount', 'The deposit exceeds the stay total');
+  if (amount <= 0) throw invalid('deposit.amount', 'A deposit amount is required', 'AMOUNT_REQUIRED');
+  if (amount > total - alreadyPaid) throw invalid('deposit.amount', 'The deposit exceeds the stay total');
   if (amount < required)
     throw invalid('deposit.amount', `The deposit must be at least ${required}`, 'AMOUNT_TOO_LOW');
   return { amount, required };
@@ -185,15 +183,13 @@ export async function createBooking(req: Request, body: Booking) {
   ]);
   if (required && body.payment.mode !== 'DEPOSIT')
     throw invalid('payment', 'A deposit is required to book online', 'DEPOSIT_REQUIRED');
-  if (body.payment.mode === 'DEPOSIT')
-    await assertDepositMethod(ctx, prop.id, body.payment.deposit.method);
+  if (body.payment.mode === 'DEPOSIT') await assertDepositMethod(ctx, prop.id, body.payment.deposit.method);
   const known = new Set(extrasDef.map((e) => e.code));
   for (const code of body.extras)
     if (!known.has(code)) throw invalid('extras', `Unknown service ${code}`);
 
   // Guest: the signed-in account, else an existing profile with the same e-mail, else a new one.
-  let guestRef:
-    { id: string } | { firstName: string; lastName: string; email: string; phone?: string };
+  let guestRef: { id: string } | { firstName: string; lastName: string; email: string; phone?: string };
   if (session) guestRef = { id: session.guestId };
   else {
     const g = guestIn!;
@@ -212,12 +208,7 @@ export async function createBooking(req: Request, body: Booking) {
       });
     guestRef = existing
       ? { id: existing.id }
-      : {
-          firstName: g.firstName,
-          lastName: g.lastName,
-          email: g.email,
-          ...(g.phone ? { phone: g.phone } : {}),
-        };
+      : { firstName: g.firstName, lastName: g.lastName, email: g.email, ...(g.phone ? { phone: g.phone } : {}) };
   }
 
   // Rate plan per line: only public plans, the cheapest unless the guest picked a public one.
@@ -265,9 +256,7 @@ export async function createBooking(req: Request, body: Booking) {
     body.notes ?? '',
   ].filter(Boolean);
   const attachment =
-    body.payment.mode === 'DEPOSIT'
-      ? await assertAttachment(ctx, body.payment.deposit.attachmentFileId)
-      : null;
+    body.payment.mode === 'DEPOSIT' ? await assertAttachment(ctx, body.payment.deposit.attachmentFileId) : null;
 
   // The deposit is only known once the server priced the dossier: validated before the write
   // from the quotes of the availability search, recomputed from the stored totals inside it.
@@ -327,10 +316,7 @@ export async function createBooking(req: Request, body: Booking) {
   );
   // One calculator: the total recomputed from the stored nights is the quoted one.
   if (amounts.total !== quoted)
-    services.logger.warn('portal booking total differs from its quote', {
-      quoted,
-      stored: amounts.total,
-    });
+    services.logger.warn('portal booking total differs from its quote', { quoted, stored: amounts.total });
   const total = amounts.total;
   await services.db.$transaction(async (tx) => {
     await publishToReception(tx, PORTAL_EVENTS.bookingCreated, {
@@ -365,23 +351,7 @@ export async function createBooking(req: Request, body: Booking) {
 
 async function sendReceived(
   ctx: RCtx,
-  r: {
-    id: string;
-    number: string;
-    arrival: string;
-    departure: string;
-    booker: {
-      id: string;
-      firstName: string;
-      lastName: string;
-      email: string | null;
-      phone: string | null;
-    } | null;
-    rooms: { roomTypeId: string }[];
-    adults: number;
-    children: number;
-    currency: string;
-  },
+  r: { id: string; number: string; arrival: string; departure: string; booker: { id: string; firstName: string; lastName: string; email: string | null; phone: string | null } | null; rooms: { roomTypeId: string }[]; adults: number; children: number; currency: string },
   prop: { id: string; name: string; phone: string | null },
   total: number,
   locale: string,
@@ -438,11 +408,7 @@ export async function declareDeposit(s: PortalSession, reservationId: string, in
       bookerGuestId: s.guestId,
       status: { in: ['PENDING', 'CONFIRMED'] },
     },
-    include: {
-      reservationRooms: {
-        select: { dailyPrices: true, currency: true, status: true, adults: true, children: true },
-      },
-    },
+    include: { reservationRooms: { select: { dailyPrices: true, currency: true, status: true, adults: true, children: true } } },
   });
   if (!r) throw new AppError('NOT_FOUND', undefined, { detail: 'Reservation not found' });
   await assertDepositMethod(ctx, r.propertyId, input.method);
@@ -510,8 +476,7 @@ export async function uploadAttachment(
   await rateLimit(req.services, [
     { key: `portal:attach:ip:${ipKey(req)}`, limit: 10, windowS: 600 },
   ]);
-  const ext =
-    file.mimetype === 'application/pdf' ? 'pdf' : file.mimetype === 'image/png' ? 'png' : 'jpg';
+  const ext = file.mimetype === 'application/pdf' ? 'pdf' : file.mimetype === 'image/png' ? 'png' : 'jpg';
   const key = `portal/deposits/${sha256(`${Date.now()}:${file.originalname}:${file.size}`).slice(0, 32)}.${ext}`;
   const stored = await notificationDeps(req.services).storage.put({
     key,
@@ -600,3 +565,4 @@ export async function createBookingRequest(req: Request, body: z.infer<typeof re
   }
   return { id: row.id, status: row.status, arrival: body.arrival, departure: body.departure };
 }
+

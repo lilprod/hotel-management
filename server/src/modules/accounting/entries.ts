@@ -20,10 +20,7 @@ export const toEntry = (e: accounting.Entry) => ({
 });
 
 export function summary(pe: PeriodEntries) {
-  const journals = new Map<
-    string,
-    { code: string; entries: number; debit: number; credit: number }
-  >();
+  const journals = new Map<string, { code: string; entries: number; debit: number; credit: number }>();
   for (const e of pe.result.entries) {
     const j = journals.get(e.journal) ?? { code: e.journal, entries: 0, debit: 0, credit: 0 };
     j.entries += 1;
@@ -48,8 +45,7 @@ export function summary(pe: PeriodEntries) {
     journals: [...journals.values()].sort((a, b) => a.code.localeCompare(b.code)),
     entryCount: pe.result.entries.length,
     totals: { debit: n(pe.result.totals.debit), credit: n(pe.result.totals.credit) },
-    balanced:
-      pe.result.unbalanced.length === 0 && pe.result.totals.debit === pe.result.totals.credit,
+    balanced: pe.result.unbalanced.length === 0 && pe.result.totals.debit === pe.result.totals.credit,
     unbalanced: pe.result.unbalanced,
     missing: pe.result.missing,
   };
@@ -57,27 +53,16 @@ export function summary(pe: PeriodEntries) {
 
 export async function previewEntries(
   ctx: Ctx,
-  q: {
-    propertyId: string;
-    month: string;
-    journal?: string | undefined;
-    limit: number;
-    offset: number;
-  },
+  q: { propertyId: string; month: string; journal?: string | undefined; limit: number; offset: number },
 ) {
   const prop = await loadProperty(ctx, q.propertyId);
   const pe = await periodEntries(ctx, prop, q.month);
   const names = new Map(
-    (
-      await ctx.db.ledgerAccount.findMany({
-        where: { deletedAt: null },
-        select: { code: true, name: true, toConfirm: true },
-      })
-    ).map((a) => [a.code, a]),
+    (await ctx.db.ledgerAccount.findMany({ where: { deletedAt: null }, select: { code: true, name: true, toConfirm: true } })).map(
+      (a) => [a.code, a],
+    ),
   );
-  const filtered = q.journal
-    ? pe.result.entries.filter((e) => e.journal === q.journal)
-    : pe.result.entries;
+  const filtered = q.journal ? pe.result.entries.filter((e) => e.journal === q.journal) : pe.result.entries;
   const balance = accounting.trialBalance(pe.result.entries).map((r) => ({
     account: r.account,
     name: names.get(r.account)?.name ?? null,

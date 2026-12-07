@@ -36,11 +36,7 @@ export async function renderXlsx(
   entries: readonly accounting.Entry[],
   profile: accounting.ExportProfile,
   currency: string,
-  meta: {
-    title: string;
-    date: string;
-    balance: { account: string; name: string | null; aux: string; debit: bigint; credit: bigint }[];
-  },
+  meta: { title: string; date: string; balance: { account: string; name: string | null; aux: string; debit: bigint; credit: bigint }[] },
 ): Promise<Buffer> {
   const def = accounting.PROFILES[profile];
   const wb = new ExcelJS.Workbook();
@@ -68,19 +64,10 @@ export async function renderXlsx(
     if (amountCols.has(i)) c.numFmt = exp ? `#,##0.${'0'.repeat(exp)}` : '#,##0';
   });
   const bs = wb.addWorksheet('Balance');
-  bs.addRow(['Compte', 'Intitulé', 'Compte auxiliaire', 'Débit', 'Crédit', 'Solde']).font = {
-    bold: true,
-  };
+  bs.addRow(['Compte', 'Intitulé', 'Compte auxiliaire', 'Débit', 'Crédit', 'Solde']).font = { bold: true };
   const unit = (v: bigint) => Number(v) / 10 ** exp;
   for (const r of meta.balance)
-    bs.addRow([
-      r.account,
-      r.name ?? '',
-      r.aux,
-      unit(r.debit),
-      unit(r.credit),
-      unit(r.debit - r.credit),
-    ]);
+    bs.addRow([r.account, r.name ?? '', r.aux, unit(r.debit), unit(r.credit), unit(r.debit - r.credit)]);
   bs.columns.forEach((c, i) => {
     c.width = [10, 48, 16, 16, 16, 16][i] ?? 14;
     if (i >= 3) c.numFmt = exp ? `#,##0.${'0'.repeat(exp)}` : '#,##0';

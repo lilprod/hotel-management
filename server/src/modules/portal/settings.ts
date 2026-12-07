@@ -19,8 +19,7 @@ export const portalSettings = {
     schema: z.boolean(),
     default: false,
     scopes,
-    description:
-      'A portal booking must come with a declared deposit (otherwise payment at the hotel)',
+    description: 'A portal booking must come with a declared deposit (otherwise payment at the hotel)',
   }),
   depositPercent: defineSetting({
     key: 'portal.deposit_percent',
@@ -74,8 +73,7 @@ export const portalSettings = {
     schema: z.string().min(1).max(60),
     default: 'OTHER',
     scopes: tenantOnly,
-    description:
-      'Lookup code (`cancel_reason`) recorded when the reception declines a portal booking',
+    description: 'Lookup code (`cancel_reason`) recorded when the reception declines a portal booking',
   }),
   bookingExtras: defineSetting({
     key: 'portal.booking_extras',

@@ -18,21 +18,13 @@ export const accountingSettings = {
   journals: defineSetting({
     key: 'accounting.journals',
     schema: z.object({ sales: journal, purchases: journal, misc: journal }),
-    default: { ...accounting.DEFAULT_JOURNALS } as {
-      sales: string;
-      purchases: string;
-      misc: string;
-    },
+    default: { ...accounting.DEFAULT_JOURNALS } as { sales: string; purchases: string; misc: string },
     scopes,
-    description:
-      'Journal codes of sales, purchases and miscellaneous operations (treasury journals are on the accounts)',
+    description: 'Journal codes of sales, purchases and miscellaneous operations (treasury journals are on the accounts)',
   }),
   propertyCode: defineSetting({
     key: 'accounting.property_code',
-    schema: z
-      .string()
-      .regex(/^[A-Z0-9]{1,10}$/)
-      .nullable(),
+    schema: z.string().regex(/^[A-Z0-9]{1,10}$/).nullable(),
     default: null as string | null,
     scopes: ['PROPERTY'] as const,
     description: 'Analytic code of the property (default: initials of its name)',

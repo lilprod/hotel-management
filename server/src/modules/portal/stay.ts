@@ -202,8 +202,7 @@ export async function createRequest(s: PortalSession, body: z.infer<typeof guest
 export async function cancelRequest(s: PortalSession, id: string) {
   const r = await s.ctx.db.guestRequest.findFirst({ where: { id, guestId: s.guestId } });
   if (!r) throw notYours('Request');
-  if (r.status !== 'OPEN')
-    throw conflict('The request is already being handled', { reason: 'NOT_OPEN' });
+  if (r.status !== 'OPEN') throw conflict('The request is already being handled', { reason: 'NOT_OPEN' });
   await s.ctx.db.guestRequest.update({ where: { id }, data: { status: 'CANCELLED' } });
   return getRequest(s, id);
 }
@@ -301,7 +300,9 @@ export async function cancelTableBooking(s: PortalSession, id: string) {
 export async function spaServices(s: PortalSession, locale: Locale) {
   await assertFeature(s.ctx.services, s.tenantId, 'spa');
   const stay = await currentStay(s);
-  const prop = stay ? { propertyId: stay.propertyId } : {};
+  const prop = stay
+    ? { propertyId: stay.propertyId }
+    : {};
   const rows = await s.ctx.db.spaService.findMany({
     where: { isActive: true, deletedAt: null, ...prop },
     orderBy: [{ sort: 'asc' }, { createdAt: 'asc' }],

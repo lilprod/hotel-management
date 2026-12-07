@@ -71,10 +71,7 @@ export const bookingBody = z
       .max(5),
     /** Guest checkout: mandatory without a signed-in account. */
     guest: z.object({ firstName: name, lastName: name, email, phone: phone.optional() }).optional(),
-    extras: z
-      .array(z.string().regex(/^[A-Z0-9_]{2,30}$/))
-      .max(20)
-      .default([]),
+    extras: z.array(z.string().regex(/^[A-Z0-9_]{2,30}$/)).max(20).default([]),
     notes: z.string().trim().max(1000).optional(),
     payment: paymentChoice,
     locale: locale.default('fr'),

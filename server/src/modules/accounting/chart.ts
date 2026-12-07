@@ -46,20 +46,12 @@ export async function createAccount(ctx: Ctx, input: z.infer<typeof accountBody>
       description: input.description ?? null,
     },
   });
-  await ctx.audit({
-    action: 'accounting.account.create',
-    entity: 'ledger_account',
-    entityId: a.id,
-    after: toAccount(a),
-  });
+  await ctx.audit({ action: 'accounting.account.create', entity: 'ledger_account', entityId: a.id, after: toAccount(a) });
   return toAccount(a);
 }
 
 export async function updateAccount(ctx: Ctx, id: string, input: z.infer<typeof accountPatch>) {
-  const before = must(
-    await ctx.db.ledgerAccount.findFirst({ where: { id, deletedAt: null } }),
-    'Account',
-  );
+  const before = must(await ctx.db.ledgerAccount.findFirst({ where: { id, deletedAt: null } }), 'Account');
   const a = await ctx.db.ledgerAccount.update({
     where: { id },
     data: {
@@ -82,14 +74,8 @@ export async function updateAccount(ctx: Ctx, id: string, input: z.infer<typeof 
 
 /** Default SYSCOHADA chart and tenant-level mappings (missing ones only). */
 export async function initDefaults(ctx: Ctx) {
-  const out = await ctx.db.$transaction((tx) =>
-    accounting.ensureDefaultChart(tx, ctx.tenantId, ctx.actorId),
-  );
-  await ctx.audit({
-    action: 'accounting.chart.defaults',
-    entity: 'ledger_account',
-    after: { ...out },
-  });
+  const out = await ctx.db.$transaction((tx) => accounting.ensureDefaultChart(tx, ctx.tenantId, ctx.actorId));
+  await ctx.audit({ action: 'accounting.chart.defaults', entity: 'ledger_account', after: { ...out } });
   return out;
 }
 
@@ -111,51 +97,29 @@ export interface MappingRow {
   blocking: boolean;
 }
 
-const KINDS: AccountMappingKind[] = [
-  'DEPARTMENT',
-  'TAX',
-  'PAYMENT_METHOD',
-  'COMPANY',
-  'SUPPLIER',
-  'OTHER',
-];
+const KINDS: AccountMappingKind[] = ['DEPARTMENT', 'TAX', 'PAYMENT_METHOD', 'COMPANY', 'SUPPLIER', 'OTHER'];
 
-export async function listMappings(
-  ctx: Ctx,
-  q: { propertyId: string; month?: string | undefined },
-) {
+export async function listMappings(ctx: Ctx, q: { propertyId: string; month?: string | undefined }) {
   const prop = await loadProperty(ctx, q.propertyId);
   const since = new Date(Date.now() - 400 * 86_400_000);
   const [maps, depts, usedDepts, taxes, companies, suppliers] = await Promise.all([
     ctx.db.accountMapping.findMany({
       where: { OR: [{ propertyId: null }, { propertyId: prop.id }] },
-      include: {
-        ledgerAccount: {
-          select: { id: true, code: true, name: true, isActive: true, deletedAt: true },
-        },
-      },
+      include: { ledgerAccount: { select: { id: true, code: true, name: true, isActive: true, deletedAt: true } } },
     }),
-    ctx.db.department.findMany({
-      where: { propertyId: prop.id, deletedAt: null },
-      select: { code: true, name: true },
-    }),
+    ctx.db.department.findMany({ where: { propertyId: prop.id, deletedAt: null }, select: { code: true, name: true } }),
     ctx.db.folioLine.groupBy({
       by: ['type', 'departmentCode'],
       where: { propertyId: prop.id, businessDate: { gte: since } },
     }),
-    ctx.db.tax.findMany({
-      where: { propertyId: prop.id, deletedAt: null },
-      select: { code: true, name: true },
-    }),
+    ctx.db.tax.findMany({ where: { propertyId: prop.id, deletedAt: null }, select: { code: true, name: true } }),
     ctx.db.company.findMany({ where: { deletedAt: null }, select: { id: true, name: true } }),
     ctx.db.supplier.findMany({ where: { deletedAt: null }, select: { id: true, name: true } }),
   ]);
   const labels: Record<AccountMappingKind, Map<string, string>> = {
     DEPARTMENT: new Map(),
     TAX: new Map(),
-    PAYMENT_METHOD: new Map(
-      accounting.MAPPED_PAYMENT_METHODS.map((m) => [m, accounting.PAYMENT_LABELS[m] ?? m]),
-    ),
+    PAYMENT_METHOD: new Map(accounting.MAPPED_PAYMENT_METHODS.map((m) => [m, accounting.PAYMENT_LABELS[m] ?? m])),
     COMPANY: new Map(companies.map((c) => [c.id, c.name])),
     SUPPLIER: new Map(suppliers.map((s) => [s.id, s.name])),
     OTHER: new Map(accounting.OTHER_MAPPING_KEYS.map((k) => [k, accounting.OTHER_LABELS[k]])),
@@ -166,18 +130,14 @@ export async function listMappings(
     if (!code || code === 'CITY_LEDGER') continue;
     if (u.type === 'TAX') {
       if (!labels.TAX.has(code)) labels.TAX.set(code, code);
-    } else if (!labels.DEPARTMENT.has(code))
-      labels.DEPARTMENT.set(code, accounting.DEPARTMENT_LABELS[code] ?? code);
+    } else if (!labels.DEPARTMENT.has(code)) labels.DEPARTMENT.set(code, accounting.DEPARTMENT_LABELS[code] ?? code);
   }
   for (const t of taxes) labels.TAX.set(t.code, t.name);
-  if (!labels.DEPARTMENT.has('ROOM'))
-    labels.DEPARTMENT.set('ROOM', accounting.DEPARTMENT_LABELS.ROOM!);
+  if (!labels.DEPARTMENT.has('ROOM')) labels.DEPARTMENT.set('ROOM', accounting.DEPARTMENT_LABELS.ROOM!);
 
   const byKey = new Map<string, MappingRow['mapping']>();
   // Tenant level first, then the property overrides.
-  for (const m of [...maps].sort(
-    (a, b) => Number(a.propertyId !== null) - Number(b.propertyId !== null),
-  )) {
+  for (const m of [...maps].sort((a, b) => Number(a.propertyId !== null) - Number(b.propertyId !== null))) {
     const acc = m.ledgerAccount;
     if (!acc.isActive || acc.deletedAt) continue;
     if (!labels[m.kind].has(m.key)) labels[m.kind].set(m.key, m.key);
@@ -194,8 +154,7 @@ export async function listMappings(
   if (q.month) {
     const pe = await periodEntries(ctx, prop, monthRange(q.month).month);
     blocking = new Set(pe.result.missing.map((m) => `${m.kind}:${m.key}`));
-    for (const m of pe.result.missing)
-      if (!labels[m.kind].has(m.key)) labels[m.kind].set(m.key, m.label);
+    for (const m of pe.result.missing) if (!labels[m.kind].has(m.key)) labels[m.kind].set(m.key, m.label);
   }
   const rows: MappingRow[] = [];
   for (const kind of KINDS)
@@ -233,19 +192,13 @@ export async function upsertMapping(ctx: Ctx, input: z.infer<typeof mappingBody>
   checkKey(input.kind, input.key);
   if (input.propertyId) await loadProperty(ctx, input.propertyId);
   const needsAux = input.kind === 'COMPANY' || input.kind === 'SUPPLIER';
-  if (needsAux && !input.auxiliary)
-    throw invalid('auxiliary', 'An auxiliary account is required', 'required');
+  if (needsAux && !input.auxiliary) throw invalid('auxiliary', 'An auxiliary account is required', 'required');
   if (input.kind === 'COMPANY')
     must(await ctx.db.company.findFirst({ where: { id: input.key, deletedAt: null } }), 'Company');
   if (input.kind === 'SUPPLIER')
-    must(
-      await ctx.db.supplier.findFirst({ where: { id: input.key, deletedAt: null } }),
-      'Supplier',
-    );
+    must(await ctx.db.supplier.findFirst({ where: { id: input.key, deletedAt: null } }), 'Supplier');
   const account = must(
-    await ctx.db.ledgerAccount.findFirst({
-      where: { id: input.accountId, deletedAt: null, isActive: true },
-    }),
+    await ctx.db.ledgerAccount.findFirst({ where: { id: input.accountId, deletedAt: null, isActive: true } }),
     'Account',
   );
   const propertyId = input.propertyId ?? null;
@@ -255,45 +208,25 @@ export async function upsertMapping(ctx: Ctx, input: z.infer<typeof mappingBody>
     updatedBy: ctx.actorId,
   };
   const row = await ctx.db.$transaction(async (tx) => {
-    const existing = await tx.accountMapping.findFirst({
-      where: { propertyId, kind: input.kind, key: input.key },
-    });
+    const existing = await tx.accountMapping.findFirst({ where: { propertyId, kind: input.kind, key: input.key } });
     return existing
       ? tx.accountMapping.update({ where: { id: existing.id }, data })
-      : tx.accountMapping.create({
-          data: { tenantId: ctx.tenantId, propertyId, kind: input.kind, key: input.key, ...data },
-        });
+      : tx.accountMapping.create({ data: { tenantId: ctx.tenantId, propertyId, kind: input.kind, key: input.key, ...data } });
   });
   await ctx.audit({
     action: 'accounting.mapping.set',
     entity: 'account_mapping',
     entityId: row.id,
-    after: {
-      kind: row.kind,
-      key: row.key,
-      propertyId,
-      account: account.code,
-      auxiliary: row.auxiliary,
-    },
+    after: { kind: row.kind, key: row.key, propertyId, account: account.code, auxiliary: row.auxiliary },
   });
-  return {
-    id: row.id,
-    kind: row.kind,
-    key: row.key,
-    propertyId,
-    accountId: account.id,
-    code: account.code,
-    auxiliary: row.auxiliary,
-  };
+  return { id: row.id, kind: row.kind, key: row.key, propertyId, accountId: account.id, code: account.code, auxiliary: row.auxiliary };
 }
 
 export async function deleteMapping(ctx: Ctx, input: z.infer<typeof mappingDelete>) {
   const propertyId = input.propertyId ?? null;
   if (propertyId) await loadProperty(ctx, propertyId);
   const row = must(
-    await ctx.db.accountMapping.findFirst({
-      where: { propertyId, kind: input.kind, key: input.key },
-    }),
+    await ctx.db.accountMapping.findFirst({ where: { propertyId, kind: input.kind, key: input.key } }),
     'Mapping',
   );
   await ctx.db.accountMapping.delete({ where: { id: row.id } });

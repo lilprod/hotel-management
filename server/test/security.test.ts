@@ -402,7 +402,7 @@ describe('antivirus adapters', () => {
   it('clamd INSTREAM protocol (TCP)', async () => {
     const received: Buffer[] = [];
     const server: Server = createTcpServer((sock) => {
-      sock.on('data', (d) => {
+      sock.on('data', (d: Buffer) => {
         received.push(d);
         const all = Buffer.concat(received);
         // End of stream: zero-length chunk.

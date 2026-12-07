@@ -46,10 +46,7 @@ const it_: Record<string, string> = {};
 
 type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
 const call = (method: Method, f: TenantFixture, tok: string, path: string) =>
-  request(app)
-    [method](`/api/v1/t${path}`)
-    .set('Host', f.host)
-    .set('Authorization', `Bearer ${tok}`);
+  request(app)[method](`/api/v1/t${path}`).set('Host', f.host).set('Authorization', `Bearer ${tok}`);
 const asA = (method: Method, path: string, tok = tokA) => call(method, A, tok, path);
 const inv = (method: Method, path: string, tok = tokA) => asA(method, `/inventory${path}`, tok);
 
@@ -67,23 +64,17 @@ async function staff(tenant: TenantFixture, permissions: string[]) {
 }
 
 const mkItem = async (key: string, body: Record<string, unknown>) => {
-  const r = ok(
-    await inv('post', '/items').send({ sku: key.toUpperCase(), name: key, ...body }),
-    201,
-  );
+  const r = ok(await inv('post', '/items').send({ sku: key.toUpperCase(), name: key, ...body }), 201);
   it_[key] = r.body.id as string;
   return r.body;
 };
 const level = async (itemId: string, warehouseId: string) => {
-  const r = ok(
-    await inv('get', '/levels').query({ propertyId: A.propertyId, itemId, warehouseId }),
-  );
+  const r = ok(await inv('get', '/levels').query({ propertyId: A.propertyId, itemId, warehouseId }));
   return (r.body.items[0]?.qty ?? 0) as number;
 };
 const entry = (itemId: string, warehouseId: string, qty: number, unitCost: number) =>
   inv('post', '/movements/entry').send({ itemId, warehouseId, qty, unitCost });
-const avgCost = async (itemId: string) =>
-  ok(await inv('get', `/items/${itemId}`)).body.avgCost as number;
+const avgCost = async (itemId: string) => (ok(await inv('get', `/items/${itemId}`)).body.avgCost as number);
 const movementsOf = (sourceType: string, itemId?: string) =>
   env.services.admin.stockMovement.findMany({
     where: { tenantId: A.tenantId, sourceType, ...(itemId ? { itemId } : {}) },
@@ -94,12 +85,7 @@ let seq = 0;
 async function inHouse(roomNo: '101' | '102' | '103') {
   const { admin } = env.services;
   const guest = await admin.guest.create({
-    data: {
-      tenantId: A.tenantId,
-      firstName: 'Ama',
-      lastName: `Mensah${seq++}`,
-      email: `a${seq}@x.test`,
-    },
+    data: { tenantId: A.tenantId, firstName: 'Ama', lastName: `Mensah${seq++}`, email: `a${seq}@x.test` },
   });
   const r = await admin.reservation.create({
     data: {
@@ -134,12 +120,7 @@ async function inHouse(roomNo: '101' | '102' | '103') {
     data: { tenantId: A.tenantId, reservationRoomId: rr.id, guestId: guest.id, isPrimary: true },
   });
   const stay = await admin.stay.create({
-    data: {
-      tenantId: A.tenantId,
-      propertyId: A.propertyId,
-      reservationRoomId: rr.id,
-      checkedInAt: new Date(),
-    },
+    data: { tenantId: A.tenantId, propertyId: A.propertyId, reservationRoomId: rr.id, checkedInAt: new Date() },
   });
   return { stayId: stay.id, roomId: SA.rooms[roomNo]! };
 }
@@ -190,10 +171,8 @@ beforeAll(async () => {
   );
   outletId = o.body.id;
   const wh = async (name: string, kind: string, extra: Record<string, unknown> = {}) =>
-    ok(
-      await inv('post', '/warehouses').send({ propertyId: A.propertyId, name, kind, ...extra }),
-      201,
-    ).body.id as string;
+    ok(await inv('post', '/warehouses').send({ propertyId: A.propertyId, name, kind, ...extra }), 201)
+      .body.id as string;
   store = await wh('Économat', 'STORE');
   kitchen = await wh('Cuisine', 'KITCHEN', { outletId });
   hkStore = await wh('Housekeeping', 'HOUSEKEEPING');
@@ -293,13 +272,7 @@ describe('inventory pure logic', () => {
 
 describe('stock movements', () => {
   it('values the stock at the weighted average cost (integer XOF)', async () => {
-    await mkItem('riz', {
-      unit: 'kg',
-      consumptionUnit: 'g',
-      consumptionFactor: 1000,
-      purchaseUnit: 'sac',
-      purchaseFactor: 50,
-    });
+    await mkItem('riz', { unit: 'kg', consumptionUnit: 'g', consumptionFactor: 1000, purchaseUnit: 'sac', purchaseFactor: 50 });
     ok(await entry(it_.riz!, store, 10, 1000), 201);
     ok(await entry(it_.riz!, store, 10, 1500), 201);
     expect(await avgCost(it_.riz!)).toBe(1250);
@@ -318,9 +291,7 @@ describe('stock movements', () => {
       reason: 'Trop',
     });
     expect(r.status).toBe(409);
-    expect(r.body.reason ?? r.body.extensions?.reason ?? JSON.stringify(r.body)).toContain(
-      'INSUFFICIENT_STOCK',
-    );
+    expect(r.body.reason ?? r.body.extensions?.reason ?? JSON.stringify(r.body)).toContain('INSUFFICIENT_STOCK');
     expect(await level(it_.riz!, store)).toBe(20);
   });
 
@@ -333,12 +304,7 @@ describe('stock movements', () => {
     await mkItem('sucre', { unit: 'kg' });
     ok(await entry(it_.sucre!, store, 10, 600), 201);
     const send = () =>
-      inv('post', '/movements/exit').send({
-        itemId: it_.sucre!,
-        warehouseId: store,
-        qty: 7,
-        reason: 'Cuisine',
-      });
+      inv('post', '/movements/exit').send({ itemId: it_.sucre!, warehouseId: store, qty: 7, reason: 'Cuisine' });
     const [a, b] = await Promise.all([send(), send()]);
     expect([a.status, b.status].sort()).toEqual([201, 409]);
     expect(await level(it_.sucre!, store)).toBe(3);
@@ -349,28 +315,20 @@ describe('stock movements', () => {
       where: { tenantId: A.tenantId, itemId: it_.sucre!, type: 'OUT' },
     });
     await expect(
-      runWithTenant(
-        A.tenantId,
-        () =>
-          env.services.db.$executeRaw`UPDATE stock_movements SET qty = -1 WHERE id = ${m.id}::uuid`,
+      runWithTenant(A.tenantId, () =>
+        env.services.db.$executeRaw`UPDATE stock_movements SET qty = -1 WHERE id = ${m.id}::uuid`,
       ),
     ).rejects.toThrow();
     await expect(
-      runWithTenant(
-        A.tenantId,
-        () => env.services.db.$executeRaw`DELETE FROM stock_movements WHERE id = ${m.id}::uuid`,
+      runWithTenant(A.tenantId, () =>
+        env.services.db.$executeRaw`DELETE FROM stock_movements WHERE id = ${m.id}::uuid`,
       ),
     ).rejects.toThrow();
-    const rev = ok(
-      await inv('post', `/movements/${m.id}/reverse`).send({ reason: 'Erreur de saisie' }),
-      201,
-    );
+    const rev = ok(await inv('post', `/movements/${m.id}/reverse`).send({ reason: 'Erreur de saisie' }), 201);
     expect(rev.body.items).toHaveLength(1);
     expect(await level(it_.sucre!, store)).toBe(10);
     // a movement is cancelled once
-    expect(
-      (await inv('post', `/movements/${m.id}/reverse`).send({ reason: 'Encore' })).status,
-    ).toBe(409);
+    expect((await inv('post', `/movements/${m.id}/reverse`).send({ reason: 'Encore' })).status).toBe(409);
   });
 
   it('transfers between stores keep the cost and both sides', async () => {
@@ -400,20 +358,12 @@ describe('stock movements', () => {
     );
     const today = new Date().toISOString().slice(0, 10);
     const r = ok(
-      await inv('get', '/reports/losses').query({
-        propertyId: A.propertyId,
-        from: today,
-        to: today,
-      }),
+      await inv('get', '/reports/losses').query({ propertyId: A.propertyId, from: today, to: today }),
     );
     expect(r.body.items.some((l: { reason: string }) => l.reason === 'Sac percé')).toBe(true);
     expect(r.body.total).toBe(600);
     const mv = ok(
-      await inv('get', '/reports/movements').query({
-        propertyId: A.propertyId,
-        from: today,
-        to: today,
-      }),
+      await inv('get', '/reports/movements').query({ propertyId: A.propertyId, from: today, to: today }),
     );
     expect(mv.body.movements).toBeGreaterThan(0);
   });
@@ -422,21 +372,11 @@ describe('stock movements', () => {
     await mkItem('lait', { unit: 'L', minQty: 5 });
     ok(await entry(it_.lait!, store, 8, 700), 201);
     ok(
-      await inv('post', '/movements/exit').send({
-        itemId: it_.lait!,
-        warehouseId: store,
-        qty: 4,
-        reason: 'Petit-déj',
-      }),
+      await inv('post', '/movements/exit').send({ itemId: it_.lait!, warehouseId: store, qty: 4, reason: 'Petit-déj' }),
       201,
     );
     ok(
-      await inv('post', '/movements/exit').send({
-        itemId: it_.lait!,
-        warehouseId: store,
-        qty: 1,
-        reason: 'Petit-déj',
-      }),
+      await inv('post', '/movements/exit').send({ itemId: it_.lait!, warehouseId: store, qty: 1, reason: 'Petit-déj' }),
       201,
     );
     const ev = await env.services.admin.outboxEvent.findMany({
@@ -469,10 +409,7 @@ describe('restaurant recipes and availability', () => {
   });
 
   it('send to kitchen draws the recipe once; cancelling the line puts it back by counter-entry', async () => {
-    const o = ok(
-      await asA('post', '/restaurant/orders').send({ outletId, type: 'TAKEAWAY' }),
-      201,
-    ).body;
+    const o = ok(await asA('post', '/restaurant/orders').send({ outletId, type: 'TAKEAWAY' }), 201).body;
     const add = ok(
       await asA('post', `/restaurant/orders/${o.id}/items`).send({
         items: [{ menuItemId: menuPoisson, qty: 2 }],
@@ -485,13 +422,8 @@ describe('restaurant recipes and availability', () => {
     // a second send is a no-op for the stock
     await asA('post', `/restaurant/orders/${o.id}/send`).send({});
     expect(await level(it_.capitaine!, kitchen)).toBe(2);
-    const lineId = (add.body.items ??
-      (await asA('get', `/restaurant/orders/${o.id}`)).body.items)[0].id;
-    ok(
-      await asA('post', `/restaurant/orders/${o.id}/items/${lineId}/void`).send({
-        reason: 'Client parti',
-      }),
-    );
+    const lineId = (add.body.items ?? (await asA('get', `/restaurant/orders/${o.id}`)).body.items)[0].id;
+    ok(await asA('post', `/restaurant/orders/${o.id}/items/${lineId}/void`).send({ reason: 'Client parti' }));
     expect(await level(it_.capitaine!, kitchen)).toBe(3);
     const moves = await movementsOf('pos_order_item', it_.capitaine);
     expect(moves.map((m) => Number(m.qty))).toEqual([-1, 1]);
@@ -501,10 +433,7 @@ describe('restaurant recipes and availability', () => {
   it('a dish whose ingredient is out of stock becomes unavailable (setting-driven)', async () => {
     const menu = async () => {
       const r = ok(await asA('get', `/restaurant/outlets/${outletId}/menu`));
-      const all = [
-        ...r.body.categories.flatMap((c: { items: unknown[] }) => c.items),
-        ...r.body.uncategorized,
-      ];
+      const all = [...r.body.categories.flatMap((c: { items: unknown[] }) => c.items), ...r.body.uncategorized];
       return all.find((i: { id: string }) => i.id === menuPoisson) as { available: boolean };
     };
     expect((await menu()).available).toBe(true);
@@ -523,14 +452,9 @@ describe('restaurant recipes and availability', () => {
   });
 
   it('send to kitchen is refused when the stock cannot cover the recipe', async () => {
-    const o = ok(
-      await asA('post', '/restaurant/orders').send({ outletId, type: 'TAKEAWAY' }),
-      201,
-    ).body;
+    const o = ok(await asA('post', '/restaurant/orders').send({ outletId, type: 'TAKEAWAY' }), 201).body;
     ok(
-      await asA('post', `/restaurant/orders/${o.id}/items`).send({
-        items: [{ menuItemId: menuPoisson, qty: 12 }],
-      }),
+      await asA('post', `/restaurant/orders/${o.id}/items`).send({ items: [{ menuItemId: menuPoisson, qty: 12 }] }),
       201,
     );
     const before = await level(it_.capitaine!, kitchen);
@@ -555,11 +479,7 @@ describe('maintenance parts and housekeeping amenities', () => {
       }),
       201,
     );
-    ok(
-      await asA('post', `/maintenance/requests/${req.body.id}/assign`).send({
-        assignedToId: techId,
-      }),
-    );
+    ok(await asA('post', `/maintenance/requests/${req.body.id}/assign`).send({ assignedToId: techId }));
     const wos = await asA('get', '/maintenance/work-orders').query({ propertyId: A.propertyId });
     const wo = wos.body.items.find((w: { requestId: string }) => w.requestId === req.body.id);
     ok(await asA('post', `/maintenance/work-orders/${wo.id}/start`, tokTech));
@@ -606,10 +526,7 @@ describe('suppliers and purchase orders', () => {
   let lineId: string;
 
   it('creates a draft, numbers it at creation without gaps, receives partially then fully', async () => {
-    const sup = ok(
-      await inv('post', '/suppliers').send({ name: 'Grossiste Lomé', leadTimeDays: 2 }),
-      201,
-    );
+    const sup = ok(await inv('post', '/suppliers').send({ name: 'Grossiste Lomé', leadTimeDays: 2 }), 201);
     const po = ok(
       await inv('post', '/purchase-orders').send({
         propertyId: A.propertyId,
@@ -674,9 +591,7 @@ describe('suppliers and purchase orders', () => {
       ).body.id as string;
     const a = ok(await inv('post', `/purchase-orders/${await mk()}/send`)).body.number as string;
     const draft = await mk();
-    const cancelled = ok(
-      await inv('post', `/purchase-orders/${draft}/cancel`).send({ reason: 'Plus nécessaire' }),
-    );
+    const cancelled = ok(await inv('post', `/purchase-orders/${draft}/cancel`).send({ reason: 'Plus nécessaire' }));
     expect(cancelled.body.status).toBe('CANCELLED');
     const b = ok(await inv('post', `/purchase-orders/${await mk()}/send`)).body.number as string;
     const n = (s: string) => Number(s.split('-')[2]);
@@ -712,16 +627,11 @@ describe('reorder suggestions', () => {
     // idempotent: a second run does not duplicate the open suggestion
     ok(await inv('post', '/suggestions/run').send({ propertyId: A.propertyId }));
     const again = ok(await inv('get', '/suggestions').query({ propertyId: A.propertyId }));
-    expect(again.body.items.filter((x: { itemId: string }) => x.itemId === it_.savon)).toHaveLength(
-      1,
-    );
+    expect(again.body.items.filter((x: { itemId: string }) => x.itemId === it_.savon)).toHaveLength(1);
 
     const sup = (await inv('get', '/suppliers')).body.items[0].id as string;
     const po = ok(
-      await inv('post', '/suggestions/purchase-order').send({
-        suggestionIds: [s.id],
-        supplierId: sup,
-      }),
+      await inv('post', '/suggestions/purchase-order').send({ suggestionIds: [s.id], supplierId: sup }),
       201,
     );
     expect(po.body.orders).toHaveLength(1);
@@ -742,11 +652,7 @@ describe('physical inventory', () => {
     expect((await inv('post', '/counts').send({ warehouseId: hkStore })).status).toBe(409); // one open session
     const shamp = c.lines.find((l: { itemId: string }) => l.itemId === it_.shampooing);
     expect(shamp.expectedQty).toBe(14);
-    const saved = ok(
-      await inv('put', `/counts/${c.id}/lines`).send({
-        lines: [{ itemId: it_.shampooing, countedQty: 11 }],
-      }),
-    );
+    const saved = ok(await inv('put', `/counts/${c.id}/lines`).send({ lines: [{ itemId: it_.shampooing, countedQty: 11 }] }));
     const line = saved.body.lines.find((l: { itemId: string }) => l.itemId === it_.shampooing);
     expect(line).toMatchObject({ variance: -3, varianceValue: -450 });
     expect(saved.body.status).toBe('IN_PROGRESS');
@@ -755,17 +661,9 @@ describe('physical inventory', () => {
     expect(await level(it_.shampooing!, hkStore)).toBe(11);
     ok(await inv('post', `/counts/${c.id}/validate`)); // replay: no second adjustment
     expect(await level(it_.shampooing!, hkStore)).toBe(11);
-    const adj = (await movementsOf('stock_count', it_.shampooing)).filter(
-      (m) => m.type === 'ADJUST',
-    );
+    const adj = (await movementsOf('stock_count', it_.shampooing)).filter((m) => m.type === 'ADJUST');
     expect(adj).toHaveLength(1);
-    expect(
-      (
-        await inv('put', `/counts/${c.id}/lines`).send({
-          lines: [{ itemId: it_.shampooing, countedQty: 1 }],
-        })
-      ).status,
-    ).toBe(409);
+    expect((await inv('put', `/counts/${c.id}/lines`).send({ lines: [{ itemId: it_.shampooing, countedQty: 1 }] })).status).toBe(409);
   });
 });
 
@@ -867,10 +765,7 @@ describe('reports', () => {
     expect(c.body.total).toBeGreaterThan(0);
     const f = ok(await inv('get', '/reports/food-cost').query({ ...q, outletId }));
     expect(Array.isArray(f.body.items)).toBe(true);
-    expect(
-      (await inv('get', '/reports/movements').query({ ...q, from: '2026-12-31', to: '2026-01-01' }))
-        .status,
-    ).toBe(422);
+    expect((await inv('get', '/reports/movements').query({ ...q, from: '2026-12-31', to: '2026-01-01' })).status).toBe(422);
   });
 });
 
@@ -883,39 +778,19 @@ describe('access control', () => {
     expect(other.body.items).toHaveLength(0);
     expect((await call('get', B, tokB, `/inventory/items/${it_.riz}`)).status).toBe(404);
     expect(
-      (
-        await call('post', B, tokB, '/inventory/movements/entry').send({
-          itemId: it_.riz,
-          warehouseId: store,
-          qty: 1,
-          unitCost: 1,
-        })
-      ).status,
+      (await call('post', B, tokB, '/inventory/movements/entry').send({ itemId: it_.riz, warehouseId: store, qty: 1, unitCost: 1 })).status,
     ).toBeGreaterThanOrEqual(400);
-    const pos = await call('get', B, tokB, `/inventory/purchase-orders`).query({
-      propertyId: A.propertyId,
-    });
+    const pos = await call('get', B, tokB, `/inventory/purchase-orders`).query({ propertyId: A.propertyId });
     expect(pos.status !== 200 || pos.body.items.length === 0).toBe(true);
-    expect(await env.services.admin.stockMovement.count({ where: { tenantId: B.tenantId } })).toBe(
-      0,
-    );
+    expect(await env.services.admin.stockMovement.count({ where: { tenantId: B.tenantId } })).toBe(0);
   });
 
   it('refuses without the permission', async () => {
-    const r = await inv('post', '/movements/entry', tokReader).send({
-      itemId: it_.riz,
-      warehouseId: store,
-      qty: 1,
-      unitCost: 1,
-    });
+    const r = await inv('post', '/movements/entry', tokReader).send({ itemId: it_.riz, warehouseId: store, qty: 1, unitCost: 1 });
     expect(r.status).toBe(403);
-    expect(
-      (await inv('post', '/items', tokHk).send({ sku: 'X', name: 'x', unit: 'u' })).status,
-    ).toBe(403);
+    expect((await inv('post', '/items', tokHk).send({ sku: 'X', name: 'x', unit: 'u' })).status).toBe(403);
     expect((await inv('get', '/items', tokHk)).status).toBe(403); // consume does not read the catalogue
-    expect(
-      (await inv('post', '/purchase-orders/' + crypto.randomUUID() + '/send', tokReader)).status,
-    ).toBe(403);
+    expect((await inv('post', '/purchase-orders/' + crypto.randomUUID() + '/send', tokReader)).status).toBe(403);
     expect((await inv('get', '/items', tokReader)).status).toBe(200);
   });
 
@@ -927,19 +802,13 @@ describe('access control', () => {
 
   it('suspended subscription: reads work, writes are refused', async () => {
     expect((await call('get', SUSP, tokSusp, '/inventory/items')).status).toBe(200);
-    const w = await call('post', SUSP, tokSusp, '/inventory/items').send({
-      sku: 'S1',
-      name: 's',
-      unit: 'kg',
-    });
+    const w = await call('post', SUSP, tokSusp, '/inventory/items').send({ sku: 'S1', name: 's', unit: 'kg' });
     expect(w.status).toBe(402);
     expect(w.body.code).toBe('SUBSCRIPTION_SUSPENDED');
   });
 
   it('stock logic stays off for a tenant without the feature (restaurant unaffected)', async () => {
-    const out = await call('get', NOFEAT, tokNoFeat, '/restaurant/outlets').query({
-      propertyId: NOFEAT.propertyId,
-    });
+    const out = await call('get', NOFEAT, tokNoFeat, '/restaurant/outlets').query({ propertyId: NOFEAT.propertyId });
     expect(out.status).toBe(200);
   });
 });
