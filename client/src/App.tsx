@@ -21,6 +21,7 @@ import {
   ResetPasswordPage,
 } from './pages/auth/PasswordForms';
 import { ReportsPage } from './analytics/ReportsPage';
+import { AccountingPage } from './accounting/AccountingPage';
 import { DashboardPage } from './onboarding/DashboardPage';
 import { OnboardingPage } from './onboarding/OnboardingPage';
 import { ModulePage } from './pages/ModulePage';
@@ -200,6 +201,12 @@ function moduleElement(m: (typeof modules)[number]) {
     return (
       <Guard {...guard}>
         <LoyaltyReportPage />
+      </Guard>
+    );
+  if (m.key === 'accounting')
+    return (
+      <Guard {...guard}>
+        <AccountingPage />
       </Guard>
     );
   if (m.key === 'reports')

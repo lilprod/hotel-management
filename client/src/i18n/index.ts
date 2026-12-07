@@ -3,6 +3,7 @@ import { initReactI18next } from 'react-i18next';
 
 import { errorMessages, useUiStore } from '@hm/ui';
 
+import enAccounting from './locales/en/accounting.json';
 import enActivities from './locales/en/activities.json';
 import enAnalytics from './locales/en/analytics.json';
 import enAuth from './locales/en/auth.json';
@@ -27,6 +28,7 @@ import enTasks from './locales/en/tasks.json';
 import enSignup from './locales/en/signup.json';
 import enSettings from './locales/en/settings.json';
 import enSubscription from './locales/en/subscription.json';
+import frAccounting from './locales/fr/accounting.json';
 import frActivities from './locales/fr/activities.json';
 import frAnalytics from './locales/fr/analytics.json';
 import frAuth from './locales/fr/auth.json';
@@ -55,6 +57,7 @@ import frSubscription from './locales/fr/subscription.json';
 void i18n.use(initReactI18next).init({
   resources: {
     fr: {
+      accounting: frAccounting,
       activities: frActivities,
       analytics: frAnalytics,
       auth: frAuth,
@@ -82,6 +85,7 @@ void i18n.use(initReactI18next).init({
       subscription: frSubscription,
     },
     en: {
+      accounting: enAccounting,
       activities: enActivities,
       analytics: enAnalytics,
       auth: enAuth,
@@ -113,6 +117,7 @@ void i18n.use(initReactI18next).init({
   fallbackLng: 'fr',
   supportedLngs: ['fr', 'en'],
   ns: [
+    'accounting',
     'activities',
     'analytics',
     'auth',
