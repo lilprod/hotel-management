@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@hm/ui';
 
 import { useCan } from '../../auth/useCan';
+import { ImportPage } from '../../imports/ImportPage';
 import { DemoDataPanel } from '../../onboarding/DemoDataPanel';
 import { LoyaltySettings } from '../loyalty/LoyaltySettings';
 
@@ -53,6 +54,10 @@ export function SettingsPage() {
     // L9b: loyalty program (tenant-wide, feature `loyalty`).
     ...(has('loyalty') && can('loyalty.read')
       ? [{ key: 'loyalty', label: tl('settings.tab'), children: <LoyaltySettings /> }]
+      : []),
+    // L21: data import assistant (EX-20), permission `imports.read`.
+    ...(can('imports.read')
+      ? [{ key: 'import', label: t('tabs.import'), children: <ImportPage /> }]
       : []),
     { key: 'demo', label: t('tabs.demo'), children: <DemoDataPanel /> },
   ];

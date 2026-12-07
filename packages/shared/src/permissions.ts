@@ -232,6 +232,8 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'audit.read',
     // L22a: the accounting entries and closings are visible, not configured nor exported.
     'accounting.read',
+    // L21: data import (read the history, run an import); never Front Desk.
+    'imports.*',
   ],
   FRONT_DESK: [
     'reservations.*',

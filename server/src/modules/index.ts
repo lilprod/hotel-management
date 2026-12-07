@@ -23,6 +23,7 @@ import { guestsModule } from './guests/index.js';
 import { housekeepingModule } from './housekeeping/index.js';
 import { hrModule, tasksModule } from './hr/index.js';
 import { iamModule } from './iam/index.js';
+import { importsModule } from './imports/index.js';
 import { installInventoryHooks, inventoryModule } from './inventory/index.js';
 import { invoicingModule } from './invoicing/index.js';
 import { legalModule } from './legal/index.js';
@@ -122,6 +123,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   activitiesModule,
   hrModule,
   tasksModule,
+  importsModule,
   portalSiteModule,
   portalBookingsModule,
   portalMeModule,

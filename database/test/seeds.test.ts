@@ -67,6 +67,9 @@ async function snapshot(db: AdminClient) {
     accountMappings: await db.accountMapping.count({ where: inTenants }),
     periodClosings: await db.periodClosing.count({ where: inTenants }),
     accountingExports: await db.accountingExport.count({ where: inTenants }),
+    importJobs: await db.importJob.count({ where: inTenants }),
+    importRows: await db.importRow.count({ where: inTenants }),
+    importRuns: await db.importRun.count({ where: inTenants }),
     roomTypes: await db.roomType.count({ where: inTenants }),
     rooms: await db.room.count({ where: inTenants }),
     ratePlans: await db.ratePlan.count({ where: inTenants }),
@@ -1131,5 +1134,35 @@ describe('accounting (demo-accounting, L22a)', () => {
       where: { propertyId, businessDate: { gte: from, lte: to }, lockedAt: { not: null } },
     });
     expect(audits).toBe(to.getUTCDate());
+  });
+});
+
+describe('imports (demo-imports, L21)', () => {
+  it('has one completed and one partially failed guests import in the history of Hôtel 2 Février only', async () => {
+    const tenantId = seedId(`tenant:${LOME_SLUG}`);
+    const runs = await admin.importRun.findMany({ where: { tenantId }, orderBy: { startedAt: 'asc' } });
+    expect(runs).toHaveLength(2);
+    const [done, partial] = runs.map((r) => r.totals as unknown as Record<string, number>) as [
+      Record<string, number>,
+      Record<string, number>,
+    ];
+    expect(done).toMatchObject({ total: 12, created: 10, updated: 1, skipped: 1, invalid: 0, failed: 0 });
+    expect(partial).toMatchObject({ total: 8, created: 4, skipped: 1, invalid: 2, failed: 1 });
+    for (const r of runs) {
+      const job = await admin.importJob.findUniqueOrThrow({ where: { id: r.jobId } });
+      expect(job.status).toBe('COMPLETED');
+      expect(await admin.importRow.count({ where: { jobId: job.id } })).toBe(job.rowCount);
+    }
+    // The report locates the errors without any cell value.
+    const report = runs[1]!.report as unknown as { errors: { row: number }[] };
+    expect(report.errors.map((e) => e.row)).toEqual([4, 6, 9]);
+    expect(JSON.stringify(report)).not.toMatch(/koffi\.mensah|31\/04/);
+    // Frozen: a finished import cannot be rewritten.
+    await expect(
+      admin.importJob.update({ where: { id: runs[0]!.jobId }, data: { status: 'FAILED' } }),
+    ).rejects.toThrow();
+    await expect(admin.importRun.delete({ where: { id: runs[0]!.id } })).rejects.toThrow();
+    for (const other of [KPALIME_SLUG, JESS_SLUG])
+      expect(await admin.importRun.count({ where: { tenantId: seedId(`tenant:${other}`) } })).toBe(0);
   });
 });
