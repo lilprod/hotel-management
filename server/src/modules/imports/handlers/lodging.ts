@@ -8,7 +8,7 @@ import { createRoom, createRoomType, updateRoom, updateRoomType } from '../../pr
 import { setRoomStatus } from '../../housekeeping/service.js';
 import { AppError } from '../../../lib/errors.js';
 import { fold } from '../normalize.js';
-import { changedFields, lookupRef, readValues, recordRef } from '../read.js';
+import { changedFields, readValues, recordRef } from '../read.js';
 import { issue, issuesOfZod, newPlan, type Handler } from '../types.js';
 
 const propertyOf = (propertyId: string | null): string => {

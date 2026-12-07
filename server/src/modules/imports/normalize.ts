@@ -26,7 +26,7 @@ export function fold(s: string): string {
 }
 
 /** Trimmed text; the empty string is "no value". */
-export const clean = (s: string | undefined | null): string => (s ?? '').replace(/ /g, ' ').trim();
+export const clean = (s: string | undefined | null): string => (s ?? '').replace(/\u00a0/g, ' ').trim();
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -63,7 +63,7 @@ export function parseDate(raw: string): Parsed<string> {
  * zeros only (`1250,00`): money is stored in minor units, never as a float.
  */
 export function parseAmount(raw: string, opts: { allowZero?: boolean } = {}): Parsed<number> {
-  let s = clean(raw).replace(/[\s ]/g, '');
+  let s = clean(raw).replace(/[\s\u202f]/g, '');
   s = s.replace(/(f?cfa|xof|f)$/i, '');
   if (!s) return fail('AMOUNT_INVALID', { value: clean(raw) });
   if (s.startsWith('-')) return fail('AMOUNT_NEGATIVE', { value: clean(raw) });
@@ -93,7 +93,7 @@ export function parseCount(raw: string, min = 0, max = 1_000_000): Parsed<number
 
 /** Quantity with at most 3 decimals (stock): `12`, `2,5`, `0.250`. */
 export function parseQuantity(raw: string): Parsed<number> {
-  const s = clean(raw).replace(/[\s ]/g, '').replace(',', '.');
+  const s = clean(raw).replace(/[\s\u202f]/g, '').replace(',', '.');
   if (!/^\d+(\.\d{1,3})?$/.test(s)) return fail('QUANTITY_INVALID', { value: clean(raw) });
   return ok(Number(s));
 }

@@ -3,7 +3,8 @@
  * night of a room type. Amounts are whole XOF; a decimal is refused by the normaliser. Plans and
  * periods created for a row are visible to the next rows (same file) in simulation and for real.
  */
-import { MEAL_PLANS, createRateBody, createRatePlanBody, createSeasonBody, updateRateBody } from '../../rates/schemas.js';
+import type { MEAL_PLANS } from '../../rates/schemas.js';
+import { createRateBody, createRatePlanBody, createSeasonBody, updateRateBody } from '../../rates/schemas.js';
 import { createRate, createRatePlan, createSeason, updateRate } from '../../rates/service.js';
 import { AppError } from '../../../lib/errors.js';
 import { formatDay } from '../../property/common.js';

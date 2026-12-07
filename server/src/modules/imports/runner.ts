@@ -87,7 +87,7 @@ export async function importCtx(services: Services, tenantId: string, userId: st
 }
 
 async function emit(ctx: RCtx, job: { id: string; entity: string }, userId: string, status: string, totals: Totals) {
-  await publishEvent(ctx.db, EVENT_PROGRESS, {
+  await publishEvent(ctx.db as never, EVENT_PROGRESS, {
     userId,
     jobId: job.id,
     entity: job.entity,
@@ -105,7 +105,7 @@ async function emit(ctx: RCtx, job: { id: string; entity: string }, userId: stri
 
 const stripValue = (i: Issue): Issue => {
   if (!i.params || !('value' in i.params)) return i;
-  const { value: _drop, ...rest } = i.params;
+  const rest = Object.fromEntries(Object.entries(i.params).filter(([k]) => k !== 'value'));
   return { ...i, params: rest };
 };
 
@@ -128,7 +128,10 @@ export async function countRows(ctx: RCtx, jobId: string, phase: Phase): Promise
     if (g.status === 'INVALID') t.invalid += n;
     if (g.status === 'VALID') t.valid += n;
     if (g.status === 'FAILED') t.failed += n;
-    if (g.status === 'IMPORTED') g.result === 'UPDATED' ? (t.updated += n) : (t.created += n);
+    if (g.status === 'IMPORTED') {
+      if (g.result === 'UPDATED') t.updated += n;
+      else t.created += n;
+    }
     if (g.status === 'SKIPPED') t.skipped += n;
   }
   t.processed = t.total - (phase === 'LIVE' ? t.valid : 0);
@@ -271,7 +274,7 @@ export async function runPass(services: Services, data: RunData): Promise<Totals
         data: {
           status,
           result,
-          errors: errors.length ? (errors.map(stripValueKeep) as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+          errors: errors.length ? (errors as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           warnings: warnings.length ? (warnings as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           mapped: mappedOf(plan) as unknown as Prisma.InputJsonValue,
           externalRef: ref ?? null,
@@ -287,7 +290,6 @@ export async function runPass(services: Services, data: RunData): Promise<Totals
   return finalTotals(ctx, job.id, data.phase);
 }
 
-const stripValueKeep = (i: Issue): Issue => i;
 
 /** Final counters from the rows; the simulation adds what each valid row would do. */
 export async function finalTotals(ctx: RCtx, jobId: string, phase: Phase): Promise<Totals> {

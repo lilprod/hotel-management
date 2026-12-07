@@ -176,7 +176,7 @@ function finish(
   const headerIdx = raw.findIndex((r) => !isBlank(r.cells));
   if (headerIdx < 0) throw bad('FILE_EMPTY', 'The file is empty');
   const head = raw[headerIdx]!;
-  const headers = head.cells.map((h) => h.replace(/^﻿/, '').trim());
+  const headers = head.cells.map((h) => h.replace(/^\uFEFF/, '').trim());
   while (headers.length && headers[headers.length - 1] === '') headers.pop();
   if (headers.length > limits.maxColumns)
     throw bad('TOO_MANY_COLUMNS', `At most ${limits.maxColumns} columns`, { max: limits.maxColumns });

@@ -7,7 +7,7 @@
  * date); a closed accounting month refuses a deposit dated in it. Idempotent by `externalRef`.
  */
 import { AppError } from '../../../lib/errors.js';
-import { addDays, nightsOf } from '../../availability/dates.js';
+import { nightsOf } from '../../availability/dates.js';
 import { checkDemands, freeOn, loadInventory } from '../../availability/inventory.js';
 import { isPeriodLocked, periodClosed } from '../../accounting/lock.js';
 import { openSessionOf } from '../../cashier/service.js';
@@ -19,7 +19,7 @@ import { reservationSettings } from '../../reservations/settings.js';
 import { Prisma } from '@hm/database';
 import { fold } from '../normalize.js';
 import { lookupRef, readValues, recordRef } from '../read.js';
-import { issue, issuesOfError, issuesOfZod, newPlan, type Handler, type Issue, type RowPlan } from '../types.js';
+import { issue, issuesOfError, issuesOfZod, newPlan, type Handler, type Issue } from '../types.js';
 
 type Method = 'MIXX' | 'MOOV_MONEY' | 'CASH' | 'CARD' | 'BANK_TRANSFER';
 
@@ -73,8 +73,6 @@ interface Data {
   deposit: Deposit | null;
   depositOnly?: boolean;
 }
-
-const day = (d: Date) => d.toISOString().slice(0, 10);
 
 /** Existing guest with the same e-mail or the same normalised phone (never a fuzzy name match). */
 async function exactGuest(
@@ -265,7 +263,7 @@ export const reservationsHandler: Handler<State> = {
       p.errors.push(...issuesOfError(e).map((i) => ({ ...i, field: i.field === 'arrival' || i.field === 'departure' ? i.field : 'ratePlan' })));
       return p;
     }
-    const inv = await loadInventory(ctx.db, { propertyId, from: arrival, to: departure, roomTypeIds: [type!.id], allowance: st.allowance });
+    const inv = await loadInventory(ctx.db as never, { propertyId, from: arrival, to: departure, roomTypeIds: [type!.id], allowance: st.allowance });
     const { short, clashes } = checkDemands(inv, [{ roomTypeId: type!.id, arrival, departure, roomId }]);
     if (clashes.length) {
       p.errors.push(issue('room', 'ROOM_UNAVAILABLE', { date: clashes[0]!.date, reason: clashes[0]!.reason }));
@@ -365,5 +363,3 @@ export const reservationsHandler: Handler<State> = {
   },
 };
 
-export type { RowPlan };
-export { addDays, day };
