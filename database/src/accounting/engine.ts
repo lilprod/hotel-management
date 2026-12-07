@@ -468,6 +468,7 @@ function payments(b: Builder) {
 
 function cash(b: Builder) {
   const { s, p } = b;
+  if (!s.cashVariances.some((v) => v.amount !== 0n) && !s.cashMovements.length) return;
   const till = b.account('PAYMENT_METHOD', 'CASH');
   const journal = till.journal ?? p.journals.misc;
   for (const v of s.cashVariances) {
