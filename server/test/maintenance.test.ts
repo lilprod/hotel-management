@@ -15,6 +15,7 @@ import {
   setPartsConsumer,
   type PartsConsumer,
 } from '../src/modules/maintenance/index.js';
+import { reviewLostFound, runLostFoundTick } from '../src/modules/lost-found/index.js';
 import { closeReservationQueues, systemCtx } from '../src/modules/reservations/index.js';
 import { queuesOf } from '../src/modules/reservations/context.js';
 import type { RealtimeEmitter } from '../src/realtime/socket.js';
@@ -858,6 +859,45 @@ describe('lost & found', () => {
     expect(
       (await asA('post', `/lost-found/${d.body.id}/return`).send({ returnedTo: 'Zed Zed' })).status,
     ).toBe(409);
+  });
+});
+
+describe('lost & found daily review', () => {
+  it('marks the items past their retention delay once, notifies the managers, destroys nothing', async () => {
+    const { runWithTenant } = await import('@hm/database');
+    const { admin } = env.services;
+    const mk = (tenant: TenantFixture, description: string, foundAt: string, dueAt: string) =>
+      admin.lostFoundItem.create({
+        data: {
+          tenantId: tenant.tenantId,
+          propertyId: tenant.propertyId,
+          description,
+          foundAt: new Date(foundAt),
+          disposalDueAt: new Date(`${dueAt}T00:00:00Z`),
+        },
+      });
+    const old = await mk(A, 'Veste oubliée', '2026-01-02T10:00:00Z', '2026-02-01');
+    const fresh = await mk(A, 'Lunettes', '2026-11-10T10:00:00Z', '2027-12-01');
+    const otherTenant = await mk(B, 'Sac', '2026-01-02T10:00:00Z', '2026-02-01');
+    const at = new Date('2026-11-12T08:00:00Z');
+    expect((await runLostFoundTick(env.services, at)).tenants).toBeGreaterThanOrEqual(1);
+
+    const run = () => runWithTenant(A.tenantId, () => reviewLostFound(systemCtx(env.services, A.tenantId), at));
+    const first = await run();
+    expect(first.marked).toBeGreaterThanOrEqual(1);
+    const events = await admin.lostFoundEvent.findMany({ where: { action: 'DUE_FOR_DISPOSAL' } });
+    expect(events.map((e) => e.itemId)).toContain(old.id);
+    expect(events.map((e) => e.itemId)).not.toContain(fresh.id);
+    // another tenant is not touched by A's review
+    expect(events.map((e) => e.itemId)).not.toContain(otherTenant.id);
+    // no destructive action
+    expect((await admin.lostFoundItem.findUniqueOrThrow({ where: { id: old.id } })).status).toBe('FOUND');
+    // the owner (manager) got a notice
+    const notes = await admin.notification.findMany({ where: { tenantId: A.tenantId, type: 'lost_found.due' } });
+    expect(notes.length).toBeGreaterThanOrEqual(1);
+    // idempotent
+    expect((await run()).marked).toBe(0);
+    expect(await admin.lostFoundEvent.count({ where: { itemId: old.id, action: 'DUE_FOR_DISPOSAL' } })).toBe(1);
   });
 });
 
