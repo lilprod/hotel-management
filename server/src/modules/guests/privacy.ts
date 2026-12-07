@@ -8,6 +8,7 @@ import { decryptIdNumber } from './crypto.js';
 import { crmSettings } from './settings.js';
 import type { retentionQuery } from './schemas.js';
 import { allergiesOf, requireGuest, toGuest } from './service.js';
+import { fileScanDeps } from '../security/file-scan.js';
 
 const ACTIVE = ['PENDING', 'CONFIRMED', 'CHECKED_IN'] as const;
 
@@ -39,6 +40,8 @@ export async function exportGuest(ctx: RCtx, guestId: string) {
     portalAccount,
     waitlist,
     requests,
+    bookingRequests,
+    dataRequests,
   ] = await Promise.all([
     ctx.db.guestPreference.findMany({ where: byGuest, orderBy: { key: 'asc' } }),
     ctx.db.communication.findMany({
@@ -84,6 +87,20 @@ export async function exportGuest(ctx: RCtx, guestId: string) {
     }),
     ctx.db.waitlistEntry.findMany({ where: byGuest }),
     ctx.db.guestRequest.findMany({ where: byGuest }),
+    // Stay requests of the portal: linked to the profile, or sent with its e-mail address.
+    ctx.db.bookingRequest.findMany({
+      where: {
+        OR: [
+          byGuest,
+          ...(g.email ? [{ email: { equals: g.email, mode: 'insensitive' as const } }] : []),
+        ],
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    }),
+    ctx.db.guestDataRequest.findMany({
+      where: byGuest,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    }),
   ]);
   const reservationIds = reservations.map((r) => r.id);
   const folios = reservationIds.length
@@ -135,6 +152,8 @@ export async function exportGuest(ctx: RCtx, guestId: string) {
     portalAccount,
     waitlist,
     requests,
+    bookingRequests,
+    dataRequests,
   };
   await ctx.audit({
     action: 'guest.export',
@@ -147,6 +166,8 @@ export async function exportGuest(ctx: RCtx, guestId: string) {
         reservations: reservations.length,
         policeRecords: policeRecords.length,
         folios: folios.length,
+        bookingRequests: bookingRequests.length,
+        dataRequests: dataRequests.length,
       },
     },
   });
@@ -177,6 +198,11 @@ export async function anonymizeGuest(ctx: RCtx, guestId: string) {
   if (g.anonymizedAt) throw conflict('Guest already anonymized', { reason: 'ALREADY_ANONYMIZED' });
   const at = now();
   const chain = await chainIds(ctx, guestId);
+  // Contact data captured before it is erased: stay requests sent with the same address.
+  const emails = (
+    await ctx.db.guest.findMany({ where: { id: { in: chain } }, select: { email: true } })
+  ).flatMap((x) => (x.email ? [x.email] : []));
+  const removedFiles: string[] = [];
   const row = await ctx.db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM guests WHERE id = ${guestId}::uuid FOR UPDATE`;
     const active = await tx.reservation.findFirst({
@@ -201,6 +227,10 @@ export async function anonymizeGuest(ctx: RCtx, guestId: string) {
         reason: 'GUEST_HAS_ACTIVE_RESERVATION',
         reservation: active.number,
       });
+    const idScans = await tx.guest.findMany({
+      where: { id: { in: chain }, idDocFileId: { not: null } },
+      select: { idDocFileId: true },
+    });
     for (const id of chain)
       await tx.guest.update({
         where: { id },
@@ -247,8 +277,18 @@ export async function anonymizeGuest(ctx: RCtx, guestId: string) {
       });
     await tx.waitlistEntry.updateMany({ where: byGuest, data: { notes: null } });
     await tx.guestRequest.updateMany({ where: byGuest, data: { details: null } });
+    // Free-text notes of the guest's own bookings (the reservation itself is kept).
+    await tx.reservation.updateMany({
+      where: { bookerGuestId: { in: chain } },
+      data: { notes: null },
+    });
     await tx.bookingRequest.updateMany({
-      where: byGuest,
+      where: {
+        OR: [
+          byGuest,
+          ...emails.map((email) => ({ email: { equals: email, mode: 'insensitive' as const } })),
+        ],
+      },
       data: {
         firstName: '[anonymisé]',
         lastName: '[anonymisé]',
@@ -257,7 +297,20 @@ export async function anonymizeGuest(ctx: RCtx, guestId: string) {
         message: null,
       },
     });
-    await tx.guestDataRequest.updateMany({ where: byGuest, data: { note: null } });
+    await tx.guestDataRequest.updateMany({
+      where: byGuest,
+      data: { note: null, decisionNote: null },
+    });
+    // Identity document scans: the object is deleted after commit, the row loses its name.
+    const scanIds = idScans.flatMap((x) => (x.idDocFileId ? [x.idDocFileId] : []));
+    if (scanIds.length) {
+      const files = await tx.file.findMany({
+        where: { id: { in: scanIds } },
+        select: { id: true, key: true },
+      });
+      await tx.file.updateMany({ where: { id: { in: scanIds } }, data: { originalName: null } });
+      removedFiles.push(...files.map((f) => f.key));
+    }
     await tx.consent.createMany({
       data: CONSENT_PURPOSES.map((purpose) => ({
         tenantId: ctx.tenantId,
@@ -269,12 +322,20 @@ export async function anonymizeGuest(ctx: RCtx, guestId: string) {
     });
     return tx.guest.findUniqueOrThrow({ where: { id: guestId } });
   });
+  for (const key of removedFiles)
+    await fileScanDeps(ctx.services)
+      .storage.delete(key)
+      .catch((err: unknown) =>
+        ctx.services.logger.warn('anonymization: file object not deleted', {
+          err: (err as Error).message,
+        }),
+      );
   await ctx.audit({
     action: 'guest.anonymize',
     entity: 'guest',
     entityId: guestId,
     // No personal data in the trail: only what was done.
-    after: { anonymizedAt: at.toISOString(), profiles: chain.length },
+    after: { anonymizedAt: at.toISOString(), profiles: chain.length, files: removedFiles.length },
   });
   return toGuest(
     row,
