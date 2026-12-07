@@ -13,6 +13,8 @@ import {
 } from '../auth/schemas.js';
 import * as portal from './service.js';
 
+const magicLinkBody = forgotBody.extend({ captchaToken: z.string().max(4000).optional() });
+
 const tags = ['portal: auth'];
 const guest = [requireAuth('portal')];
 
@@ -135,8 +137,8 @@ export const portalAuthRouter = createModuleRouter()
     path: '/magic-link',
     tags,
     public: true,
-    summary: 'Send a 15-min single-use sign-in link; always 202',
-    request: { body: forgotBody },
+    summary: 'Send a 15-min single-use sign-in link; always 202 (captcha checked when configured)',
+    request: { body: magicLinkBody },
     status: 202,
     responses: { 202: { description: 'Accepted', schema: acceptedResponse } },
     handler: (req) => portal.requestMagicLink(req, req.valid.body),

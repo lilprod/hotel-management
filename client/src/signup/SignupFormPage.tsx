@@ -21,6 +21,7 @@ import {
   type Cycle,
   type SlugState,
 } from './api';
+import { CaptchaWidget } from './CaptchaWidget';
 import { SignupLayout } from './SignupLayout';
 
 export const COUNTRIES = ['TG', 'BJ', 'CI', 'SN', 'BF', 'ML', 'NE'] as const;
@@ -85,6 +86,7 @@ export function SignupFormPage() {
   const [params] = useSearchParams();
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | undefined>(undefined);
   const slugTouched = useRef(false);
   const plans = useQuery({
     queryKey: ['public-plans'],
@@ -156,6 +158,7 @@ export function SignupFormPage() {
         acceptDpa: true,
         locale: i18n.language === 'en' ? 'en' : 'fr',
         ...(v.website ? { website: v.website } : {}),
+        ...(captchaToken ? { captchaToken } : {}),
       });
       navigate('/signup/check-email', {
         replace: true,
@@ -446,6 +449,7 @@ export function SignupFormPage() {
                 {...register('website')}
               />
             </div>
+            <CaptchaWidget onToken={setCaptchaToken} />
 
             <Button
               type="primary"

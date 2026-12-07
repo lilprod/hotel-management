@@ -42,6 +42,7 @@ export interface SignupInput {
   acceptDpa: true;
   locale: 'fr' | 'en';
   website?: string;
+  captchaToken?: string;
 }
 
 export interface SignupResult {

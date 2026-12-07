@@ -60,6 +60,13 @@ export const envSchema = z.object({
   CLAMAV_HOST: z.string().default('localhost'),
   CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
   CLAMAV_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+
+  /** Captcha of the public forms (doc 05 §1): `none` (dev), `turnstile` or `hcaptcha`. */
+  CAPTCHA_PROVIDER: z.enum(['none', 'turnstile', 'hcaptcha']).default('none'),
+  /** Public site key given to the widget. */
+  CAPTCHA_SITE_KEY: z.string().trim().optional(),
+  /** Server secret of `siteverify` (never sent to a client). */
+  CAPTCHA_SECRET_KEY: z.string().trim().optional(),
   JWT_AUDIENCE: z.string().default('hm-api'),
 
   /** Hosts of the Super Admin app/API (no tenant), comma-separated. */
@@ -137,6 +144,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   } catch (e) {
     problems.push((e as Error).message);
   }
+  if (data.CAPTCHA_PROVIDER !== 'none' && (!data.CAPTCHA_SITE_KEY || !data.CAPTCHA_SECRET_KEY))
+    problems.push('CAPTCHA_SITE_KEY / CAPTCHA_SECRET_KEY: required with CAPTCHA_PROVIDER');
   if (strict && data.VIRUS_SCANNER !== 'clamav')
     problems.push(`VIRUS_SCANNER: must be clamav in ${data.NODE_ENV}`);
   if (problems.length)

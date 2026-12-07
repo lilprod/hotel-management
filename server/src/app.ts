@@ -23,6 +23,7 @@ import { corsAllowlist, rateLimiter } from './middleware/security.js';
 import { subscriptionGuard } from './middleware/subscription-guard.js';
 import { tenantResolver } from './middleware/tenant-resolver.js';
 import { healthRouter } from './routes/health.js';
+import { cspDirectives } from './lib/providers/captcha.js';
 
 const SCOPE: Record<Surface, 'staff' | 'portal' | 'platform'> = {
   t: 'staff',
@@ -52,7 +53,15 @@ export function createApp(services: Services): AppBundle {
   });
   app.use(requestId());
   app.use(requestLogger(logger));
-  app.use(helmet());
+  // CSP: Helmet defaults + the captcha provider's origins only when one is configured.
+  const csp = cspDirectives(services.config);
+  app.use(
+    helmet(
+      Object.keys(csp).length
+        ? { contentSecurityPolicy: { useDefaults: true, directives: csp } }
+        : {},
+    ),
+  );
   app.use(corsAllowlist(services));
   app.use(rateLimiter(services));
 

@@ -14,6 +14,7 @@ import * as privacy from './privacy.js';
 import * as s from './schemas.js';
 import * as site from './site.js';
 import * as stay from './stay.js';
+import { captchaPublicConfig } from '../../lib/providers/captcha.js';
 
 const tags = ['portal'];
 
@@ -30,6 +31,14 @@ const sess = (req: Request) => portalSession(req);
 
 /** `/api/v1/portal/site` — vitrine (PC-01) and availability for the booking path. */
 export const siteRouter = createModuleRouter()
+  .route({
+    method: 'get',
+    path: '/captcha',
+    tags: ['portal: site'],
+    public: true,
+    summary: 'Captcha widget of the portal forms: provider and site key (none when not configured)',
+    handler: (req) => captchaPublicConfig(req.services.config),
+  })
   .route({
     method: 'get',
     path: '/',

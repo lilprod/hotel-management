@@ -49,7 +49,7 @@ async function antiAbuse(
     req.services.logger.warn('portal honeypot triggered', { scope, ip: ipKey(req) });
     throw new AppError('BAD_REQUEST', undefined, { detail: 'Request refused' });
   }
-  if (!(await getCaptchaVerifier().verify(body.captchaToken, { ip: ipKey(req) })))
+  if (!(await getCaptchaVerifier(req.services).verify(body.captchaToken, { ip: ipKey(req) })))
     throw invalid('captchaToken', 'Captcha verification failed', 'CAPTCHA_FAILED');
 }
 

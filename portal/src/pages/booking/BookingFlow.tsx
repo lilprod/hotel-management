@@ -30,6 +30,7 @@ import { useMeStore } from '../../auth/session';
 import { useApiError } from '../../auth/useApiError';
 import { shortDate } from '../../lib/dates';
 import './booking.css';
+import { CaptchaWidget } from '../../components/CaptchaWidget';
 
 export interface Search {
   checkIn: string;
@@ -290,6 +291,7 @@ function ContactStep({
   const [extras, setExtras] = useState<string[]>([]);
   const [receipt, setReceipt] = useState<{ id: string; name: string } | null>(null);
   const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | undefined>(undefined);
   const attempt = useRef<{ body: string; key: string } | null>(null);
   // Announced by the server: the same amount it records on validation.
   const depositAmount = plan.depositAmount;
@@ -352,6 +354,7 @@ function ContactStep({
           : { mode: 'AT_HOTEL' },
       locale: currentLang(),
       ...(v.website ? { website: v.website } : {}),
+      ...(captchaToken ? { captchaToken } : {}),
     };
     submit.mutate(body);
   });
@@ -543,6 +546,7 @@ function ContactStep({
           <label htmlFor="b-site">Website</label>
           <input id="b-site" tabIndex={-1} autoComplete="off" {...form.register('website')} />
         </div>
+        <CaptchaWidget onToken={setCaptchaToken} />
 
         {submit.error ? (
           <p className="form-error" role="alert">
@@ -616,6 +620,7 @@ export function RequestForm({ search }: { search: Search }) {
   const me = useMeStore((s) => s.me);
   const key = useRef(newIdempotencyKey());
   const [sent, setSent] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | undefined>(undefined);
   const form = useForm<RequestValues>({
     resolver: zodResolver(requestSchema),
     defaultValues: {
@@ -642,6 +647,7 @@ export function RequestForm({ search }: { search: Search }) {
           ...(v.phone ? { phone: v.phone } : {}),
           ...(v.message ? { message: v.message } : {}),
           ...(v.website ? { website: v.website } : {}),
+          ...(captchaToken ? { captchaToken } : {}),
           locale: currentLang(),
         },
         key.current,
@@ -716,6 +722,7 @@ export function RequestForm({ search }: { search: Search }) {
           <label htmlFor="r-site">Website</label>
           <input id="r-site" tabIndex={-1} autoComplete="off" {...form.register('website')} />
         </div>
+        <CaptchaWidget onToken={setCaptchaToken} />
         {send.error ? (
           <p className="form-error" role="alert">
             {toMessage(send.error)}
