@@ -21,6 +21,7 @@ import { seedDemoToday } from './demo-today.js';
 import { seedDemoAnalytics } from './demo-analytics.js';
 import { seedDemoMessaging } from './demo-messaging.js';
 import { seedDemoAccounting } from './demo-accounting.js';
+import { seedDemoImports } from './demo-imports.js';
 import { seedDemoPortal } from './demo-portal.js';
 import { seedDemoReservations } from './demo-reservations.js';
 import { seedDemoKpalime } from './demo-kpalime.js';
@@ -53,6 +54,7 @@ export interface SeedSummary {
   analytics: Awaited<ReturnType<typeof seedDemoAnalytics>>;
   messaging: Awaited<ReturnType<typeof seedDemoMessaging>>;
   accounting: Awaited<ReturnType<typeof seedDemoAccounting>>;
+  imports: Awaited<ReturnType<typeof seedDemoImports>>;
 }
 
 export function seedOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): SeedOptions {
@@ -93,6 +95,8 @@ export async function runSeeds(
   const messaging = await seedDemoMessaging(admin, { log });
   // Last: SYSCOHADA chart, a month of finance activity closed and exported (L22a).
   const accounting = await seedDemoAccounting(admin, { log });
+  // Import assistant history (L21): one completed and one partially failed guests import.
+  const imports = await seedDemoImports(admin, { log });
   return {
     platform,
     togo,
@@ -110,6 +114,7 @@ export async function runSeeds(
     analytics,
     messaging,
     accounting,
+    imports,
   };
 }
 
