@@ -149,7 +149,7 @@ export function ClosingsPanel({ propertyId, onPick }: { propertyId: string; onPi
           rowExpandable: (r) => r.history.length > 0,
           expandedRowRender: (r) => (
             <Timeline
-              style={{ marginTop: 12 }}
+              style={{ marginTop: 12, marginBottom: -24 }}
               items={r.history.map((h) => ({
                 color: h.action === 'CLOSE' ? 'green' : 'orange',
                 children: (
@@ -158,9 +158,11 @@ export function ClosingsPanel({ propertyId, onPick }: { propertyId: string; onPi
                     {dateTime(h.at, i18n.language)}
                     {h.reason ? <div>{t('closings.reason')} : {h.reason}</div> : null}
                     {h.entriesHash ? (
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                        {t('closings.hash')} {h.entriesHash.slice(0, 16)}…
-                      </Typography.Text>
+                      <div>
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          {t('closings.hash')} {h.entriesHash.slice(0, 16)}…
+                        </Typography.Text>
+                      </div>
                     ) : null}
                   </>
                 ),

@@ -150,7 +150,7 @@ export function PreviewModal({ id, onClose }: { id: string | null; onClose: () =
   });
   const p = q.data;
   return (
-    <Modal open={!!id} onCancel={onClose} footer={null} width={1240} title={p?.export.fileName ?? t('exports.preview')}>
+    <Modal open={!!id} onCancel={onClose} footer={null} width={1360} title={p?.export.fileName ?? t('exports.preview')}>
       <State loading={q.isLoading} error={q.error} onRetry={() => void q.refetch()}>
         {p ? (
           <>
@@ -178,11 +178,14 @@ export function PreviewModal({ id, onClose }: { id: string | null; onClose: () =
               rowKey={(_, i) => String(i)}
               dataSource={p.rows}
               pagination={{ pageSize: 15, showSizeChanger: false }}
-              scroll={{ x: 1150 }}
+              scroll={{ x: 'max-content' }}
               columns={p.columns.map((c, i) => ({
                 title: c,
                 key: String(i),
                 ellipsis: i === 5,
+                width: i === 5 ? 280 : undefined,
+                onCell: () => ({ style: { whiteSpace: i === 5 ? undefined : 'nowrap' } }),
+                onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
                 align: i === 6 || i === 7 ? ('right' as const) : undefined,
                 render: (_: unknown, r: string[]) => r[i],
               }))}
@@ -254,10 +257,10 @@ export function ExportsPanel({
           rowKey="id"
           dataSource={q.data?.items ?? []}
           pagination={{ pageSize: 20, showSizeChanger: false }}
-          scroll={{ x: 1150 }}
+          scroll={{ x: 1110 }}
           locale={{ emptyText: t('exports.empty') }}
           columns={[
-            { title: t('cols.period'), dataIndex: 'month', width: 140, render: (v: string) => monthText(v, i18n.language) },
+            { title: t('cols.period'), dataIndex: 'month', width: 125, render: (v: string) => monthText(v, i18n.language) },
             {
               title: t('exports.profile'),
               width: 150,
@@ -270,16 +273,16 @@ export function ExportsPanel({
             {
               title: t('exports.journals'),
               dataIndex: 'journals',
-              width: 120,
+              width: 80,
               render: (v: string[]) => (v.length ? v.join(', ') : t('exports.allJournals')),
             },
-            { title: t('exports.lines'), dataIndex: 'lineCount', width: 80, align: 'right' },
-            { title: t('cols.debit'), dataIndex: 'totalDebit', align: 'right', width: 130, render: (v: number, r) => money(v, r.currency) },
-            { title: t('cols.credit'), dataIndex: 'totalCredit', align: 'right', width: 130, render: (v: number, r) => money(v, r.currency) },
+            { title: t('exports.lines'), dataIndex: 'lineCount', width: 70, align: 'right' },
+            { title: t('cols.debit'), dataIndex: 'totalDebit', align: 'right', width: 120, render: (v: number, r) => money(v, r.currency) },
+            { title: t('cols.credit'), dataIndex: 'totalCredit', align: 'right', width: 120, render: (v: number, r) => money(v, r.currency) },
             {
               title: 'SHA-256',
               dataIndex: 'fileHash',
-              width: 130,
+              width: 115,
               render: (v: string | null) => (
                 <Tooltip title={v}>
                   <Typography.Text code style={{ fontSize: 11 }}>
@@ -290,7 +293,7 @@ export function ExportsPanel({
             },
             {
               title: t('exports.state'),
-              width: 110,
+              width: 95,
               render: (_, r) =>
                 r.frozen ? (
                   <Tag color="green" icon={<LockOutlined />}>
@@ -315,8 +318,7 @@ export function ExportsPanel({
             },
             {
               title: '',
-              width: 90,
-              fixed: 'right',
+              width: 80,
               render: (_, r) => (
                 <Space>
                   <Tooltip title={t('exports.preview')}>
