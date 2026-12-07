@@ -12,10 +12,13 @@ import {
   MERGE_SELF,
   MERGE_SPECIAL,
   crmSettings,
+  dispatchRetention,
+  runRetention,
 } from '../src/modules/guests/index.js';
 import {
   closeReservationQueues,
   overrideGuestNotifier,
+  runSystem,
 } from '../src/modules/reservations/index.js';
 import { eventually } from './helpers/auth.js';
 import { createTestEnv, mintToken, type TestEnv } from './helpers/env.js';
@@ -1401,6 +1404,173 @@ describe('personal data: retention (EX-56)', () => {
     await expect(
       settings.set(crmSettings.retentionMonths, 1, { tenantId: A.tenantId, scope: 'TENANT' }),
     ).rejects.toThrow();
+  });
+});
+
+describe('personal data: extended anonymization, export and retention job (FIX-8a)', () => {
+  async function stayRequest(guestId: string | null, email: string) {
+    return env.services.admin.bookingRequest.create({
+      data: {
+        tenantId: A.tenantId,
+        propertyId: A.propertyId,
+        guestId,
+        firstName: 'Kossi',
+        lastName: 'Demande',
+        email,
+        phone: '+22890112233',
+        arrival: new Date('2027-01-10'),
+        departure: new Date('2027-01-12'),
+        message: 'Chambre calme svp, allergie aux arachides',
+      },
+    });
+  }
+
+  it('exports the stay and data requests, then anonymizes notes, requests and the ID scan', async () => {
+    const { admin } = env.services;
+    const tag = uniq();
+    const email = `kossi.${tag}@example.com`;
+    const g = await mkGuest({ firstName: 'Kossi', lastName: `Notes${tag}`, email });
+    const byEmail = await stayRequest(null, email.toUpperCase());
+    const linked = await stayRequest(g.id, `autre.${tag}@example.com`);
+    const dataReq = await admin.guestDataRequest.create({
+      data: { tenantId: A.tenantId, guestId: g.id, note: 'Effacez tout', status: 'REJECTED' },
+    });
+    const scan = await admin.file.create({
+      data: {
+        tenantId: A.tenantId,
+        key: `t/${A.tenantId}/front-desk/id_scan/${tag}.png`,
+        originalName: `cni-${tag}.png`,
+        mime: 'image/png',
+        size: 10n,
+        isSensitive: true,
+      },
+    });
+    await admin.guest.update({ where: { id: g.id }, data: { idDocFileId: scan.id } });
+    const r = await book({ id: g.id });
+    await admin.reservation.update({
+      where: { id: r.reservationId },
+      data: { notes: `Arrivée tardive, code porte ${tag}`, status: 'CANCELLED' },
+    });
+    await admin.reservationRoom.updateMany({
+      where: { reservationId: r.reservationId },
+      data: { status: 'CANCELLED' },
+    });
+
+    // Right of access: booking_requests and guest_data_requests are in the export.
+    expect((await api('get', `/guests/${g.id}/export`, tokAnon)).status).toBe(403);
+    const exp = await api('get', `/guests/${g.id}/export`, tokExport);
+    expect(exp.status, JSON.stringify(exp.body)).toBe(200);
+    const reqIds = exp.body.bookingRequests.map((x: { id: string }) => x.id);
+    expect(reqIds).toEqual(expect.arrayContaining([byEmail.id, linked.id]));
+    expect(exp.body.dataRequests.map((x: { id: string }) => x.id)).toEqual([dataReq.id]);
+    // Another tenant never sees the guest.
+    expect((await api('get', `/guests/${g.id}/export`, tokB, B)).status).toBe(404);
+
+    const res = await api('post', `/guests/${g.id}/anonymize`, tokAnon).send({
+      confirm: 'ANONYMIZE',
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    for (const id of [byEmail.id, linked.id]) {
+      const br = await admin.bookingRequest.findUniqueOrThrow({ where: { id } });
+      expect(br).toMatchObject({ phone: null, message: null, email: 'anonymized@invalid.example' });
+    }
+    expect(
+      (await admin.guestDataRequest.findUniqueOrThrow({ where: { id: dataReq.id } })).note,
+    ).toBeNull();
+    expect(
+      (await admin.reservation.findUniqueOrThrow({ where: { id: r.reservationId } })).notes,
+    ).toBeNull();
+    const g2 = await admin.guest.findUniqueOrThrow({ where: { id: g.id } });
+    expect(g2.idDocFileId).toBeNull();
+    expect(
+      (await admin.file.findUniqueOrThrow({ where: { id: scan.id } })).originalName,
+    ).toBeNull();
+  });
+
+  it('retention job: anonymizes past-retention guests, never with an active stay or a balance due', async () => {
+    const { admin, settings } = env.services;
+    await settings.set(crmSettings.retentionMonths, 12, { tenantId: A.tenantId, scope: 'TENANT' });
+    const old = await mkGuest({ lastName: `Expire${uniq()}`, email: `exp.${uniq()}@example.com` });
+    const active = await mkGuest({ lastName: `ExpireActif${uniq()}` });
+    const owing = await mkGuest({ lastName: `ExpireDoit${uniq()}` });
+    const recent = await mkGuest({ lastName: `Recent${uniq()}` });
+    const bOld = await mkGuest({ lastName: `ExpireB${uniq()}` }, tokB, B);
+    await admin.guest.updateMany({
+      where: { id: { in: [old.id, active.id, owing.id, bOld.id] } },
+      data: { createdAt: new Date('2019-01-01') },
+    });
+    await book({ id: active.id }, { arrival: addDay(BD, 30), departure: addDay(BD, 32) });
+    const debt = await book({ id: owing.id });
+    await admin.reservation.update({
+      where: { id: debt.reservationId },
+      data: {
+        status: 'CHECKED_OUT',
+        arrival: new Date('2019-02-01'),
+        departure: new Date('2019-02-03'),
+      },
+    });
+    await admin.reservationRoom.updateMany({
+      where: { reservationId: debt.reservationId },
+      data: {
+        status: 'CHECKED_OUT',
+        arrival: new Date('2019-02-01'),
+        departure: new Date('2019-02-03'),
+      },
+    });
+    const debtRoom = await admin.reservationRoom.findFirstOrThrow({
+      where: { reservationId: debt.reservationId },
+    });
+    await admin.folio.create({
+      data: {
+        tenantId: A.tenantId,
+        propertyId: A.propertyId,
+        reservationId: debt.reservationId,
+        reservationRoomId: debtRoom.id,
+        number: `F-RET-${uniq()}`,
+        balance: 15_000n,
+      },
+    });
+
+    // Disabled: report only, nothing anonymized.
+    await settings.set(crmSettings.autoAnonymize, false, { tenantId: A.tenantId, scope: 'TENANT' });
+    const off = await runSystem(env.services, A.tenantId, (ctx) => runRetention(ctx));
+    expect(off.disabled).toBe(true);
+    expect(off.anonymized).toEqual([]);
+    expect((await dispatchRetention(env.services)).enqueued).not.toContain(A.tenantId);
+    expect(
+      (await admin.guest.findUniqueOrThrow({ where: { id: old.id } })).anonymizedAt,
+    ).toBeNull();
+
+    await settings.set(crmSettings.autoAnonymize, true, { tenantId: A.tenantId, scope: 'TENANT' });
+    expect((await dispatchRetention(env.services)).enqueued).toContain(A.tenantId);
+    const rep = await runSystem(env.services, A.tenantId, (ctx) => runRetention(ctx));
+    expect(rep.anonymized).toContain(old.id);
+    expect(rep.anonymized).not.toContain(active.id);
+    expect(rep.anonymized).not.toContain(recent.id);
+    expect(rep.anonymized).not.toContain(owing.id);
+    expect(rep.skipped.balanceDue).toContain(owing.id);
+    expect(
+      (await admin.guest.findUniqueOrThrow({ where: { id: old.id } })).anonymizedAt,
+    ).not.toBeNull();
+    for (const id of [active.id, owing.id, recent.id])
+      expect((await admin.guest.findUniqueOrThrow({ where: { id } })).anonymizedAt).toBeNull();
+    // Cross-tenant: tenant B is untouched by tenant A's run.
+    expect(
+      (await admin.guest.findUniqueOrThrow({ where: { id: bOld.id } })).anonymizedAt,
+    ).toBeNull();
+    // Execution report in the tenant audit trail, without personal data.
+    const audit = await eventually(() =>
+      admin.auditLog.findFirst({
+        where: {
+          tenantId: A.tenantId,
+          action: 'crm.retention.run',
+          after: { path: ['anonymized'], array_contains: [old.id] },
+        },
+        orderBy: { at: 'desc' },
+      }),
+    );
+    expect(JSON.stringify(audit.after)).toContain(old.id);
+    expect(JSON.stringify(audit.after)).not.toContain(old.lastName);
   });
 });
 

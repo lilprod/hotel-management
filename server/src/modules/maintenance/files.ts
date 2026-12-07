@@ -2,6 +2,7 @@ import type { TenantStorage } from '../../lib/storage.js';
 import { TenantStorage as S3Storage } from '../../lib/storage.js';
 import { invalid } from '../property/common.js';
 import type { RCtx } from '../reservations/context.js';
+import { isServable, queueFileScan } from '../security/file-scan.js';
 
 /** Photos of maintenance requests and found items go through the tenant storage helper. */
 type Storage = Pick<TenantStorage, 'put' | 'signedUrl' | 'delete'>;
@@ -27,7 +28,7 @@ export async function storeImage(
   ctx: RCtx,
   folder: string,
   file: UploadedFile,
-): Promise<{ fileId: string; url: string }> {
+): Promise<{ fileId: string; url: string | null; scanStatus: string }> {
   if (!(IMAGE_MIME_TYPES as readonly string[]).includes(file.mimetype))
     throw invalid('file', 'Unsupported file type', 'invalid_type');
   const ext =
@@ -45,10 +46,17 @@ export async function storeImage(
       originalName: file.originalname.slice(0, 200),
       mime: file.mimetype,
       size: BigInt(size),
+      scanStatus: 'PENDING',
       createdBy: ctx.actorId,
     },
   });
-  return { fileId: f.id, url: await storage.signedUrl(key) };
+  await queueFileScan(ctx.services, f.id);
+  // Antivirus (doc 05 §6): no URL until the photo is CLEAN.
+  return {
+    fileId: f.id,
+    url: (await isServable(ctx.services, f)) ? await storage.signedUrl(key) : null,
+    scanStatus: f.scanStatus,
+  };
 }
 
 export async function signedPhotos(ctx: RCtx, ids: readonly string[]) {
@@ -56,10 +64,16 @@ export async function signedPhotos(ctx: RCtx, ids: readonly string[]) {
   const files = await ctx.db.file.findMany({ where: { id: { in: [...ids] } } });
   const byId = new Map(files.map((f) => [f.id, f]));
   const storage = factory(ctx);
-  const out: { fileId: string; url: string }[] = [];
+  const out: { fileId: string; url: string | null; scanStatus: string }[] = [];
   for (const id of ids) {
     const f = byId.get(id);
-    if (f) out.push({ fileId: id, url: await storage.signedUrl(f.key) });
+    if (!f) continue;
+    const ok = await isServable(ctx.services, f);
+    out.push({
+      fileId: id,
+      url: ok ? await storage.signedUrl(f.key) : null,
+      scanStatus: f.scanStatus,
+    });
   }
   return out;
 }

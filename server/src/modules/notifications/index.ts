@@ -1,5 +1,5 @@
 import { defineModule } from '../../core/module.js';
-import { centerRouter } from './center-routes.js';
+import { centerRouter, smsAdminRouter } from './center-routes.js';
 import { NOTICE_EVENTS } from './center.js';
 import { sendExternalNotice } from './external.js';
 import { deliverJob, pdfRenderJob } from './jobs.js';
@@ -20,7 +20,7 @@ export type { InAppNotice } from './center.js';
  */
 export const notificationsModule = defineModule({
   key: 'notifications',
-  router: { t: centerRouter },
+  router: { t: centerRouter, admin: smsAdminRouter },
   permissions: ['messaging.read'],
   jobs: [deliverJob, pdfRenderJob],
   settings: Object.values(notificationSettings),

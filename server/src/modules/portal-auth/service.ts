@@ -31,6 +31,7 @@ import {
   setSessionCookies,
   sha256,
 } from '../auth/tokens.js';
+import { getCaptchaVerifier } from '../signup/captcha.js';
 
 /** Guest password rules (fixed: the tenant policy targets staff accounts). */
 export const GUEST_PASSWORD_RULES = { minLength: 8, requireClasses: 2 } as const;
@@ -457,13 +458,21 @@ export async function changePassword(
 }
 
 /** Always 202 (no account enumeration): a 15-minute single-use sign-in link by e-mail. */
-export async function requestMagicLink(req: Request, body: { email: string }) {
+export async function requestMagicLink(
+  req: Request,
+  body: { email: string; captchaToken?: string | undefined },
+) {
   const { services } = req;
   const tenant = tenantOf(req);
   await rateLimit(services, [
     { key: `gmagic:ip:${ipKey(req)}`, limit: 10, windowS: 60 },
     { key: `gmagic:acct:${tenant.id}:${accountKey(body.email)}`, limit: 5, windowS: 3600 },
   ]);
+  // Captcha (doc 05 §1): refused before any account lookup (no enumeration signal).
+  if (!(await getCaptchaVerifier(services).verify(body.captchaToken, { ip: ipKey(req) })))
+    throw new AppError('VALIDATION_ERROR', undefined, {
+      errors: [{ path: 'captchaToken', message: 'Captcha verification failed', code: 'CAPTCHA_FAILED' }],
+    });
   const account = await inTenant(req, () =>
     services.db.guestAccount.findFirst({
       where: { email: { equals: body.email, mode: 'insensitive' }, isActive: true },

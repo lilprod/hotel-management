@@ -11,6 +11,8 @@ import { MODULES } from '../../src/modules/index.js';
 export const PLATFORM_DOMAIN = 'hm.test';
 export const ADMIN_HOST = `admin.${PLATFORM_DOMAIN}`;
 export const TEST_JWT_SECRET = 'test-secret-test-secret-test-secret-0123';
+/** Dedicated data key of the tests (32 bytes, base64), distinct from the JWT secret. */
+export const TEST_DATA_KEY = Buffer.alloc(32, 7).toString('base64');
 
 export function testConfig(overrides: Record<string, string> = {}): Config {
   const infra = inject('infra');
@@ -22,6 +24,7 @@ export function testConfig(overrides: Record<string, string> = {}): Config {
     DATABASE_URL_ADMIN: infra.adminUrl,
     REDIS_URL: infra.redisUrl,
     JWT_ACCESS_SECRET: TEST_JWT_SECRET,
+    DATA_ENCRYPTION_KEY: TEST_DATA_KEY,
     ADMIN_HOSTS: ADMIN_HOST,
     PLATFORM_HOSTS: PLATFORM_DOMAIN,
     CORS_ORIGINS: `https://${ADMIN_HOST}`,

@@ -6,6 +6,7 @@ import { conflict, formatDay, must } from '../property/common.js';
 import { now, type RCtx } from '../reservations/context.js';
 import { TX_OPTS } from '../reservations/service.js';
 import { decryptIdNumber } from './crypto.js';
+import type { DataCipher } from '../../lib/crypto/data-cipher.js';
 import type { duplicatesQuery, mergeBody, mergeReportSchema } from './schemas.js';
 import { allergiesOf, toGuest } from './service.js';
 
@@ -160,7 +161,7 @@ const blank = (v: unknown) => v === null || v === undefined || v === '';
 const same = (a: unknown, b: unknown) =>
   a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b;
 
-function plainId(g: GuestRow, secret: string): string | null {
+function plainId(g: GuestRow, secret: DataCipher): string | null {
   if (!g.idDocNumberEnc) return null;
   try {
     return decryptIdNumber(g.idDocNumberEnc, secret);
@@ -210,7 +211,7 @@ async function buildPlan(
   target: GuestRow,
   input: MergeInput,
 ): Promise<Plan> {
-  const secret = ctx.services.config.JWT_ACCESS_SECRET;
+  const secret = ctx.services.cipher;
   const ops: (() => Promise<unknown>)[] = [];
   const moved: Record<string, number> = {};
   const S = source.id;
@@ -483,5 +484,5 @@ export async function mergeGuests(ctx: RCtx, input: MergeInput) {
   });
   const target = await ctx.db.guest.findUniqueOrThrow({ where: { id: input.targetId } });
   const allergies = (await allergiesOf(asTx(ctx.db), [target.id])).get(target.id) ?? [];
-  return { guest: toGuest(target, ctx.services.config.JWT_ACCESS_SECRET, allergies), report };
+  return { guest: toGuest(target, ctx.services.cipher, allergies), report };
 }

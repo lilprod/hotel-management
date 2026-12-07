@@ -6,6 +6,7 @@ import { notificationDeps } from '../notifications/deps.js';
 import { assertFeature, hasFeature, portalCtx, setting, tenantIdOf } from './context.js';
 import { isOffered, priceExtras } from './extras.js';
 import { portalSettings } from './settings.js';
+import { assertServable } from '../security/file-scan.js';
 
 /** Integer share of `total` (percent is an integer): no float, rounded down. */
 export function percentOf(total: number, percent: number): number {
@@ -187,9 +188,13 @@ export async function sitePhoto(req: Request, res: Response, id: string) {
     select: { id: true },
   });
   const file = owner
-    ? await req.services.db.file.findFirst({ where: { id }, select: { key: true } })
+    ? await req.services.db.file.findFirst({
+        where: { id },
+        select: { key: true, scanStatus: true },
+      })
     : null;
   if (!file) throw notFound('Photo not found');
+  await assertServable(req.services, file);
   const url = await notificationDeps(req.services).storage.signedUrl(file.key);
   res.set('Cache-Control', 'public, max-age=120');
   res.redirect(302, url);

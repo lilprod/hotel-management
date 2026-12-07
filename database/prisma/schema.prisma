@@ -2255,6 +2255,9 @@ model File {
   checksum     String?
   isSensitive  Boolean        @default(false) @map("is_sensitive")
   scanStatus   FileScanStatus @default(PENDING) @map("scan_status")
+  scannedAt    DateTime?      @map("scanned_at") @db.Timestamptz(6)
+  /// Signature reported by the antivirus (INFECTED) or the scan error.
+  scanDetail   String?        @map("scan_detail")
   createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy    String?        @map("created_by") @db.Uuid
@@ -2621,6 +2624,8 @@ model Employee {
   /// Sensitive: gross monthly salary, integer minor units of `salaryCurrency` (never a float).
   salaryAmount     BigInt?            @map("salary_amount")
   salaryCurrency   String?            @map("salary_currency") @db.Char(3)
+  /// Sensitive (FIX-8a): salary encrypted with the data key (`v{keyId}:…`); `salaryAmount` is legacy.
+  salaryEnc        String?            @map("salary_enc")
   pinSetAt         DateTime?          @map("pin_set_at") @db.Timestamptz(6)
   pinFailedCount   Int                @default(0) @map("pin_failed_count")
   pinLockedUntil   DateTime?          @map("pin_locked_until") @db.Timestamptz(6)

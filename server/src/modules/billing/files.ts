@@ -6,6 +6,7 @@ import { AppError, notFound } from '../../lib/errors.js';
 import { upload } from '../../lib/upload.js';
 import { notificationDeps } from '../notifications/deps.js';
 import { signedFileUrl } from './documents.js';
+import { assertServable, queueFileScan } from '../security/file-scan.js';
 
 /** Payment proofs (SA-31 / TN-31): image or PDF, ≤ 5 MB. */
 export const PROOF_MAX_BYTES = 5 * 1024 * 1024;
@@ -56,6 +57,7 @@ export async function storeProof(
       createdBy,
     },
   });
+  await runWithTenant(tenantId, () => queueFileScan(services, row.id));
   return { fileId: row.id, size: stored.size, mime: f.mimetype };
 }
 
@@ -64,8 +66,9 @@ export async function proofAttachment(services: Services, tenantId: string, file
   if (!fileId) throw notFound('Attachment');
   const file = await services.admin.file.findFirst({
     where: { id: fileId, tenantId },
-    select: { mime: true },
+    select: { mime: true, scanStatus: true },
   });
+  await assertServable(services, file);
   const url = file ? await signedFileUrl(services, tenantId, fileId) : null;
   if (!file || !url) throw notFound('Attachment');
   return { url, mime: file.mime };

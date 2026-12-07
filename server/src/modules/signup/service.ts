@@ -147,7 +147,7 @@ export async function signup(services: Services, req: Request, body: SignupBody)
       host: `${body.slug}.${baseDomain(services.config) ?? ''}`,
     };
   }
-  if (!(await getCaptchaVerifier().verify(body.captchaToken, { ip })))
+  if (!(await getCaptchaVerifier(services).verify(body.captchaToken, { ip })))
     throw invalid('captchaToken', 'CAPTCHA_FAILED', 'Captcha verification failed');
 
   const base = baseDomain(services.config);

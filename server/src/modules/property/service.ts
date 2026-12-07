@@ -32,6 +32,7 @@ import type {
   updateRoomBody,
   updateRoomTypeBody,
 } from './schemas.js';
+import { isServable, queueFileScan } from '../security/file-scan.js';
 
 type In<T extends z.ZodType> = z.infer<T>;
 
@@ -290,11 +291,18 @@ export async function addRoomTypePhoto(
       originalName: file.originalname.slice(0, 200),
       mime: file.mimetype,
       size: BigInt(size),
+      scanStatus: 'PENDING',
       createdBy: ctx.userId,
     },
   });
+  await queueFileScan(ctx.services, f.id);
   await ctx.db.roomType.update({ where: { id }, data: { photos: { push: f.id } } });
-  return { fileId: f.id, url: await storage.signedUrl(key) };
+  // Antivirus (doc 05 §6): no URL until the photo is CLEAN.
+  return {
+    fileId: f.id,
+    url: (await isServable(ctx.services, f)) ? await storage.signedUrl(key) : null,
+    scanStatus: f.scanStatus,
+  };
 }
 
 export async function listRoomTypePhotos(ctx: Ctx, id: string) {
@@ -305,7 +313,13 @@ export async function listRoomTypePhotos(ctx: Ctx, id: string) {
   const items = [];
   for (const fid of rt.photos) {
     const f = byId.get(fid);
-    if (f) items.push({ fileId: fid, url: await storage.signedUrl(f.key) });
+    if (!f) continue;
+    const ok = await isServable(ctx.services, f);
+    items.push({
+      fileId: fid,
+      url: ok ? await storage.signedUrl(f.key) : null,
+      scanStatus: f.scanStatus,
+    });
   }
   return { items };
 }

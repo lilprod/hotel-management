@@ -12,6 +12,7 @@ import { adoptTokens, apiClient, loadMe } from '../../auth/session';
 import { useApiError } from '../../auth/useApiError';
 import { AuthField } from '../../components/AuthField';
 import { AuthShell } from '../../components/AuthShell';
+import { CaptchaWidget } from '../../components/CaptchaWidget';
 
 // Messages are i18n keys, translated at render time.
 const email = z.string().trim().email('auth:validation.emailInvalid');
@@ -123,13 +124,18 @@ function MagicLinkRequest() {
   const { t } = useTranslation('auth');
   const { busy, error, run } = useSubmit();
   const [sent, setSent] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | undefined>(undefined);
   const form = useForm<{ email: string }>({
     resolver: zodResolver(forgotSchema),
     defaultValues: { email: '' },
   });
   const submit = form.handleSubmit((v) =>
     run(async () => {
-      await apiClient.post('/auth/magic-link', v, { skipAuth: true });
+      await apiClient.post(
+        '/auth/magic-link',
+        { ...v, ...(captchaToken ? { captchaToken } : {}) },
+        { skipAuth: true },
+      );
       setSent(true);
     }),
   );
@@ -145,6 +151,7 @@ function MagicLinkRequest() {
         error={form.formState.errors.email?.message}
         register={form.register('email')}
       />
+      <CaptchaWidget onToken={setCaptchaToken} />
       <FormError message={error} />
       <button type="submit" className="button button-ghost" disabled={busy}>
         {t('login.magicSubmit')}

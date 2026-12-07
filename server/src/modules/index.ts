@@ -58,6 +58,7 @@ import { ratesModule } from './rates/index.js';
 import { groupsModule, reservationsModule } from './reservations/index.js';
 import { sequencesModule } from './sequences/index.js';
 import { activitiesModule, spaModule } from './spa/index.js';
+import { securityModule } from './security/index.js';
 import { signupModule } from './signup/index.js';
 import { systemModule } from './system/index.js';
 import { tenantSubscriptionModule } from './tenant-subscription/index.js';
@@ -128,6 +129,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   analyticsModule,
   messagingModule,
   accountingModule,
+  securityModule,
 ];
 
 // Stock lot: plugs the restaurant (recipes, availability) and maintenance (parts) hooks.

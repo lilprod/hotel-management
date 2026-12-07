@@ -17,6 +17,7 @@ import { publishGuestRequestStatus } from './events.js';
 import { toDeposit } from './booking.js';
 import { postPortalExtras, storedExtrasTotal } from './extras.js';
 import { portalSettings } from './settings.js';
+import { isServable } from '../security/file-scan.js';
 
 /** Property filter of the caller (`*` = every property of the tenant). */
 const scope = (ctx: RCtx): { propertyId?: { in: string[] } } =>
@@ -153,9 +154,14 @@ export async function listDeposits(ctx: RCtx, q: { status?: string | undefined; 
   const storage = notificationDeps(ctx.services).storage;
   const files = rows.flatMap((r) => (r.attachmentFileId ? [r.attachmentFileId] : []));
   const fileRows = files.length
-    ? await ctx.db.file.findMany({ where: { id: { in: files } }, select: { id: true, key: true } })
+    ? await ctx.db.file.findMany({
+        where: { id: { in: files } },
+        select: { id: true, key: true, scanStatus: true },
+      })
     : [];
-  const keyOf = new Map(fileRows.map((f) => [f.id, f.key]));
+  // Antivirus (doc 05 §6): only CLEAN proofs get a signed URL.
+  const servable = await Promise.all(fileRows.map((f) => isServable(ctx.services, f)));
+  const keyOf = new Map(fileRows.filter((_, i) => servable[i]).map((f) => [f.id, f.key]));
   return {
     items: await Promise.all(
       rows.map(async (d) => {

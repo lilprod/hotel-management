@@ -6,12 +6,13 @@ import { validateCustomFields } from '../custom-fields/validation.js';
 import { conflict, formatDay, invalid, must, parseDay, toPage } from '../property/common.js';
 import type { RCtx } from '../reservations/context.js';
 import { encryptIdNumber, decryptIdNumber, maskIdNumber } from './crypto.js';
+import type { DataCipher } from '../../lib/crypto/data-cipher.js';
 import type { GuestDto, GuestInput, listGuestsQuery, updateGuestBody } from './schemas.js';
 
 type GuestRow = Prisma.GuestGetPayload<object>;
 type GuestDb = Pick<TransactionClient, 'guest' | 'customFieldDefinition'>;
 
-export function toGuest(g: GuestRow, secret: string, allergies: string[] = []): GuestDto {
+export function toGuest(g: GuestRow, secret: DataCipher, allergies: string[] = []): GuestDto {
   let masked: string | null = null;
   if (g.idDocNumberEnc) {
     try {
@@ -47,7 +48,7 @@ export function toGuest(g: GuestRow, secret: string, allergies: string[] = []): 
   };
 }
 
-const secretOf = (ctx: RCtx) => ctx.services.config.JWT_ACCESS_SECRET;
+const secretOf = (ctx: RCtx) => ctx.services.cipher;
 
 /** Allergy lists of several guests in one query (EX-44). */
 export async function allergiesOf(

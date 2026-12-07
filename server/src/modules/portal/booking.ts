@@ -18,6 +18,7 @@ import { priceExtras, storedExtrasTotal } from './extras.js';
 import type { bookingBody, declareDepositBody, requestBody } from './schemas.js';
 import { portalSettings } from './settings.js';
 import { percentOf, storefrontProperty } from './site.js';
+import { queueFileScan } from '../security/file-scan.js';
 
 type Booking = z.infer<typeof bookingBody>;
 type DepositIn = z.infer<typeof declareDepositBody>;
@@ -49,7 +50,7 @@ async function antiAbuse(
     req.services.logger.warn('portal honeypot triggered', { scope, ip: ipKey(req) });
     throw new AppError('BAD_REQUEST', undefined, { detail: 'Request refused' });
   }
-  if (!(await getCaptchaVerifier().verify(body.captchaToken, { ip: ipKey(req) })))
+  if (!(await getCaptchaVerifier(req.services).verify(body.captchaToken, { ip: ipKey(req) })))
     throw invalid('captchaToken', 'Captcha verification failed', 'CAPTCHA_FAILED');
 }
 
@@ -512,8 +513,10 @@ export async function uploadAttachment(
       mime: file.mimetype,
       size: BigInt(stored.size),
       isSensitive: true,
+      scanStatus: 'PENDING',
     },
   });
+  await queueFileScan(req.services, row.id);
   await req.services.redis.set(attachmentKey(tid, row.id), '1', 'EX', ATTACHMENT_TTL_S);
   return { fileId: row.id };
 }

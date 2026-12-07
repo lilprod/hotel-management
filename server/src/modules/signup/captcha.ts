@@ -1,20 +1,26 @@
+import type { Services } from '../../core/container.js';
+import { createCaptchaVerifier, type CaptchaVerifier } from '../../lib/providers/captcha.js';
+
+export type { CaptchaVerifier } from '../../lib/providers/captcha.js';
+
 /**
- * Optional anti-bot hook of the public signup. No external service is bundled: the default
- * verifier accepts everything (the honeypot field and the rate limiter are the built-in defences).
- * A deployment plugs a provider with `setCaptchaVerifier()` (Turnstile, hCaptcha…).
+ * Captcha of the public forms (signup, portal booking and stay request, magic link). The
+ * verifier comes from the platform configuration (`CAPTCHA_PROVIDER`: Turnstile, hCaptcha, or
+ * `none` which accepts everything). `setCaptchaVerifier()` is the test seam.
  */
-export interface CaptchaVerifier {
-  verify(token: string | undefined, ctx: { ip: string | null }): Promise<boolean>;
-}
-
-const acceptAll: CaptchaVerifier = { verify: () => Promise.resolve(true) };
-
-let current: CaptchaVerifier = acceptAll;
+let override: CaptchaVerifier | null = null;
+const verifiers = new WeakMap<Services, CaptchaVerifier>();
 
 export function setCaptchaVerifier(verifier: CaptchaVerifier | null): void {
-  current = verifier ?? acceptAll;
+  override = verifier;
 }
 
-export function getCaptchaVerifier(): CaptchaVerifier {
-  return current;
+export function getCaptchaVerifier(services: Services): CaptchaVerifier {
+  if (override) return override;
+  let v = verifiers.get(services);
+  if (!v) {
+    v = createCaptchaVerifier(services.config, services.logger);
+    verifiers.set(services, v);
+  }
+  return v;
 }

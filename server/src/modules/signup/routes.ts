@@ -13,6 +13,7 @@ import {
 } from './schemas.js';
 import * as svc from './service.js';
 import { checkSlug } from './slug.js';
+import { captchaPublicConfig } from '../../lib/providers/captcha.js';
 
 const tags = ['public: signup'];
 
@@ -21,6 +22,14 @@ const tags = ['public: signup'];
  * Every route is rate-limited by IP; the signup adds a honeypot and an optional captcha hook.
  */
 export const signupRouter = createModuleRouter()
+  .route({
+    method: 'get',
+    path: '/captcha',
+    tags,
+    public: true,
+    summary: 'Captcha widget of the public forms: provider and site key (none when not configured)',
+    handler: (req) => captchaPublicConfig(req.services.config),
+  })
   .route({
     method: 'get',
     path: '/plans',

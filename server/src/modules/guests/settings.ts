@@ -11,4 +11,12 @@ export const crmSettings = {
     description:
       'Personal-data retention: months after the last activity of a guest before the profile is proposed for anonymization (loi 2019-014)',
   }),
+  autoAnonymize: defineSetting({
+    key: 'crm.retention_auto_anonymize',
+    schema: z.boolean(),
+    default: true,
+    scopes: ['PLATFORM', 'TENANT'] as const,
+    description:
+      'Daily job anonymizing the guests past crm.retention_months (never with a current / future stay or a balance due); false disables it',
+  }),
 };

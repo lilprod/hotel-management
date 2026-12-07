@@ -152,7 +152,7 @@ export async function getProfile(ctx: RCtx, guestId: string) {
       allergiesOf(asTx(ctx.db), [guestId]),
     ]);
   return {
-    guest: toGuest(g, ctx.services.config.JWT_ACCESS_SECRET, allergies.get(guestId) ?? []),
+    guest: toGuest(g, ctx.services.cipher, allergies.get(guestId) ?? []),
     preferences,
     stats,
     stays: stays.items,
