@@ -22,7 +22,12 @@ const BATCH = 200;
 
 export async function reencryptAll(services: Services): Promise<ReencryptReport> {
   const { cipher, admin } = services;
-  const report: ReencryptReport = { keyId: cipher.currentKeyId, scanned: 0, updated: {}, failed: {} };
+  const report: ReencryptReport = {
+    keyId: cipher.currentKeyId,
+    scanned: 0,
+    updated: {},
+    failed: {},
+  };
   const bump = (bucket: Record<string, number>, k: string) => (bucket[k] = (bucket[k] ?? 0) + 1);
 
   const rotate = (label: string, value: string, purpose: CipherPurpose): string | null => {
@@ -106,7 +111,11 @@ export async function reencryptAll(services: Services): Promise<ReencryptReport>
     (a) =>
       admin.employee.findMany({
         where: {
-          OR: [{ idNumberEnc: { not: null } }, { salaryEnc: { not: null } }, { salaryAmount: { not: null } }],
+          OR: [
+            { idNumberEnc: { not: null } },
+            { salaryEnc: { not: null } },
+            { salaryAmount: { not: null } },
+          ],
         },
         select: { id: true, idNumberEnc: true, salaryEnc: true, salaryAmount: true },
         ...page(a),
@@ -173,7 +182,12 @@ export async function reencryptAll(services: Services): Promise<ReencryptReport>
       tokenEnc = cipher.encrypt(v.token, 'sms.token');
     }
     if (!tokenEnc && !v.token) continue;
-    const next = { url: v.url, tokenHeader: v.tokenHeader, sender: v.sender, tokenEnc: tokenEnc ?? v.tokenEnc };
+    const next = {
+      url: v.url,
+      tokenHeader: v.tokenHeader,
+      sender: v.sender,
+      tokenEnc: tokenEnc ?? v.tokenEnc,
+    };
     await admin.setting.update({ where: { id: s.id }, data: { value: next } });
     bump(report.updated, 'settings.sms_http');
   }

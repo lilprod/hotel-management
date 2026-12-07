@@ -11,7 +11,9 @@ export const monthQuery = z.object({ propertyId: uuid, month });
 export const idParams = z.object({ id: uuid });
 
 export const accountBody = z.object({
-  code: z.string().regex(/^[0-9][0-9A-Za-z]{1,19}$/, 'SYSCOHADA account number (class digit first)'),
+  code: z
+    .string()
+    .regex(/^[0-9][0-9A-Za-z]{1,19}$/, 'SYSCOHADA account number (class digit first)'),
   name: z.string().trim().min(2).max(120),
   journalCode: journalCode.nullish(),
   toConfirm: z.boolean().optional(),
@@ -69,7 +71,13 @@ export const exportsQuery = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 
-export const previewQuery = z.object({ limit: z.coerce.number().int().min(1).max(500).default(100) });
+export const previewQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(500).default(100),
+});
 
 export const closeBody = z.object({ propertyId: uuid, month });
-export const reopenBody = z.object({ propertyId: uuid, month, reason: z.string().trim().min(10).max(500) });
+export const reopenBody = z.object({
+  propertyId: uuid,
+  month,
+  reason: z.string().trim().min(10).max(500),
+});

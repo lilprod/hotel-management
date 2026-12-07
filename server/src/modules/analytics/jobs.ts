@@ -158,13 +158,19 @@ export async function sendScheduledReport(
     return 'sent';
   } catch (err) {
     await record({ status: 'FAILED', error: (err as Error).message.slice(0, 500) });
-    ctx.services.logger.warn('scheduled report failed', { scheduleId, err: (err as Error).message });
+    ctx.services.logger.warn('scheduled report failed', {
+      scheduleId,
+      err: (err as Error).message,
+    });
     throw err;
   }
 }
 
 const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  s.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+  );
 
 /** `report-send` (one tenant, one plan, one run). */
 export const reportSendJob = defineJob<ReportSendData>({

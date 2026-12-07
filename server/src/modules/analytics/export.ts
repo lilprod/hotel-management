@@ -36,7 +36,7 @@ export interface RenderedReport {
 /** UTF-8 byte order mark: Excel opens the CSV as UTF-8. */
 const BOM = String.fromCharCode(0xfeff);
 
-const pad2 =(n: number) => String(Math.abs(n)).padStart(2, '0');
+const pad2 = (n: number) => String(Math.abs(n)).padStart(2, '0');
 
 /** Basis points -> "66.67" (integer maths, dot decimal). */
 export function bpText(bp: number): string {
@@ -46,8 +46,15 @@ export function bpText(bp: number): string {
 }
 
 function fileName(r: TabularReport, ext: string): string {
-  const parts = [r.key, r.property?.name ?? 'all', r.from && r.to ? `${r.from}_${r.to}` : (r.generatedAt.slice(0, 10))];
-  return `${parts.join('-').normalize('NFD').replace(/[^\w.-]+/g, '_')}.${ext}`;
+  const parts = [
+    r.key,
+    r.property?.name ?? 'all',
+    r.from && r.to ? `${r.from}_${r.to}` : r.generatedAt.slice(0, 10),
+  ];
+  return `${parts
+    .join('-')
+    .normalize('NFD')
+    .replace(/[^\w.-]+/g, '_')}.${ext}`;
 }
 
 // ───────────────────────────── CSV ─────────────────────────────
@@ -69,7 +76,10 @@ export function toCsv(r: TabularReport): RenderedReport {
   const out: string[] = [
     line([csvCell(r.title, 'text', sep)]),
     line([csvCell(r.subtitle, 'text', sep)]),
-    line([csvCell(L('generatedOn'), 'text', sep), csvCell(localStamp(new Date(r.generatedAt), r.timezone), 'text', sep)]),
+    line([
+      csvCell(L('generatedOn'), 'text', sep),
+      csvCell(localStamp(new Date(r.generatedAt), r.timezone), 'text', sep),
+    ]),
   ];
   if (r.summary.length) {
     out.push('');
@@ -80,7 +90,8 @@ export function toCsv(r: TabularReport): RenderedReport {
     out.push('');
     if (s.title) out.push(csvCell(s.title, 'text', sep));
     out.push(line(s.columns.map((c) => csvCell(c.label, 'text', sep))));
-    for (const row of s.rows) out.push(line(row.map((v, i) => csvCell(v, s.columns[i]!.type, sep))));
+    for (const row of s.rows)
+      out.push(line(row.map((v, i) => csvCell(v, s.columns[i]!.type, sep))));
     if (s.totals) out.push(line(s.totals.map((v, i) => csvCell(v, s.columns[i]!.type, sep))));
   }
   for (const note of r.notes) out.push('', csvCell(note, 'text', sep));
@@ -186,7 +197,8 @@ function pdfCell(v: Cell, type: Column['type'], currency: string, lang: 'fr' | '
 }
 
 function toSection(s: Section, r: TabularReport, lang: 'fr' | 'en'): ReportSection {
-  const f = (cells: Cell[]) => cells.map((v, i) => pdfCell(v, s.columns[i]!.type, r.currency, lang));
+  const f = (cells: Cell[]) =>
+    cells.map((v, i) => pdfCell(v, s.columns[i]!.type, r.currency, lang));
   return {
     ...(s.title ? { title: s.title } : {}),
     columns: s.columns.map((c) => ({
@@ -202,13 +214,17 @@ function toSection(s: Section, r: TabularReport, lang: 'fr' | 'en'): ReportSecti
 function pdfSubtitle(r: TabularReport, lang: 'fr' | 'en'): string {
   if (!r.from || !r.to) return r.subtitle;
   const L = labelsFor(r.locale);
-  return [r.property?.name ?? L('allProperties'), `${formatDay(r.from, lang)} - ${formatDay(r.to, lang)}`].join(' | ');
+  return [
+    r.property?.name ?? L('allProperties'),
+    `${formatDay(r.from, lang)} - ${formatDay(r.to, lang)}`,
+  ].join(' | ');
 }
 
 export async function reportDocument(ctx: Ctx, r: TabularReport): Promise<ReportDocumentData> {
   const lang = langOf(r.locale);
   const propertyId =
-    r.property?.id ?? (await ctx.db.property.findFirst({ where: { deletedAt: null }, select: { id: true } }))?.id;
+    r.property?.id ??
+    (await ctx.db.property.findFirst({ where: { deletedAt: null }, select: { id: true } }))?.id;
   const hotel = propertyId
     ? await sellerParty(ctx.services, asTx(ctx.db), ctx.tenantId, propertyId)
     : { name: r.property?.name ?? '' };
@@ -217,7 +233,10 @@ export async function reportDocument(ctx: Ctx, r: TabularReport): Promise<Report
     title: r.title,
     subtitle: pdfSubtitle(r, lang),
     generatedAt: r.generatedAt,
-    summary: r.summary.map((s) => ({ label: s.label, value: pdfCell(s.value, s.type, r.currency, lang) })),
+    summary: r.summary.map((s) => ({
+      label: s.label,
+      value: pdfCell(s.value, s.type, r.currency, lang),
+    })),
     sections: r.sections.map((s) => toSection(s, r, lang)),
     notes: r.notes,
   };

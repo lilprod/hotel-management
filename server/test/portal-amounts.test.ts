@@ -129,7 +129,11 @@ describe('one amount from quote to folio payment', () => {
         payment: { mode: 'DEPOSIT', deposit: { method: 'MIXX', reference: 'MX-AMT-1' } },
       });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
-    expect(res.body.reservation).toMatchObject({ total: plan.total, subtotal: 60000, taxTotal: 14800 });
+    expect(res.body.reservation).toMatchObject({
+      total: plan.total,
+      subtotal: 60000,
+      taxTotal: 14800,
+    });
     expect(res.body.deposit.amount).toBe(plan.depositAmount);
 
     // staff reservation view
@@ -184,7 +188,9 @@ describe('one amount from quote to folio payment', () => {
       lastName: 'Kodjo',
     });
     expect(reg.status).toBe(202);
-    await portal('post', '/auth/verify-email').send({ token: tokenFrom(mail, 'guest_email_verification') });
+    await portal('post', '/auth/verify-email').send({
+      token: tokenFrom(mail, 'guest_email_verification'),
+    });
     const login = await portal('post', '/auth/login').send({ email, password: GUEST_PW });
     const tok = login.body.accessToken as string;
     const res = await portal('post', '/bookings', tok)
@@ -200,8 +206,14 @@ describe('one amount from quote to folio payment', () => {
     const id = res.body.reservation.id as string;
     // PENDING with an open declaration: nothing more to declare
     const pending = await portal('get', `/me/reservations/${id}`, tok);
-    expect(pending.body).toMatchObject({ status: 'PENDING', total: 74800, canDeclareDeposit: false });
-    expect((await desk('post', `/portal/deposits/${res.body.deposit.id}/approve`)).status).toBe(200);
+    expect(pending.body).toMatchObject({
+      status: 'PENDING',
+      total: 74800,
+      canDeclareDeposit: false,
+    });
+    expect((await desk('post', `/portal/deposits/${res.body.deposit.id}/approve`)).status).toBe(
+      200,
+    );
 
     const confirmed = await portal('get', `/me/reservations/${id}`, tok);
     expect(confirmed.body).toMatchObject({

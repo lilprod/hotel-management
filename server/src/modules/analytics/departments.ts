@@ -65,8 +65,19 @@ export async function restaurantBlock(ctx: Ctx, q: Q) {
     })),
     byWaiter: r.byWaiter
       .filter((w) => w.key !== 'none')
-      .map((w) => ({ id: w.key, name: w.label, orders: w.orders, covers: w.covers, revenue: w.total })),
-    byDay: r.byDay.map((d) => ({ date: d.key, orders: d.orders, covers: d.covers, revenue: d.total })),
+      .map((w) => ({
+        id: w.key,
+        name: w.label,
+        orders: w.orders,
+        covers: w.covers,
+        revenue: w.total,
+      })),
+    byDay: r.byDay.map((d) => ({
+      date: d.key,
+      orders: d.orders,
+      covers: d.covers,
+      revenue: d.total,
+    })),
   };
 }
 
@@ -100,7 +111,12 @@ export async function spaBlock(ctx: Ctx, q: Q) {
       revenue: t.revenue,
       occupancyPct: occupancy.therapists.find((x) => x.id === t.id)?.rate ?? 0,
     })),
-    byService: revenue.byService.map((s) => ({ id: s.id, name: s.name, count: s.count, revenue: s.revenue })),
+    byService: revenue.byService.map((s) => ({
+      id: s.id,
+      name: s.name,
+      count: s.count,
+      revenue: s.revenue,
+    })),
     rooms: occupancy.rooms.map((r) => ({ id: r.id, name: r.name, occupancyPct: r.rate })),
     byDay: revenue.byDay,
   };
@@ -147,10 +163,18 @@ const PRIORITIES = ['URGENT', 'HIGH', 'NORMAL', 'LOW'];
 export async function maintenanceBlock(ctx: Ctx, q: Q) {
   const start = parseDay(q.from);
   const end = new Date(parseDay(q.to).getTime() + 86_400_000);
-  const rows = await inTx(ctx, (tx) =>
-    tx.$queryRaw<
-      { priority: string; open: number; created: number; resolved: number; avg_minutes: number | null }[]
-    >`
+  const rows = await inTx(
+    ctx,
+    (tx) =>
+      tx.$queryRaw<
+        {
+          priority: string;
+          open: number;
+          created: number;
+          resolved: number;
+          avg_minutes: number | null;
+        }[]
+      >`
       SELECT priority::text AS priority,
              count(*) FILTER (WHERE status::text IN ${OPEN_STATUSES})::int AS open,
              count(*) FILTER (WHERE created_at >= ${start} AND created_at < ${end})::int AS created,
@@ -185,10 +209,18 @@ export async function maintenanceBlock(ctx: Ctx, q: Q) {
 export async function housekeepingBlock(ctx: Ctx, q: Q) {
   const from = parseDay(q.from);
   const to = parseDay(q.to);
-  const rows = await inTx(ctx, (tx) =>
-    tx.$queryRaw<
-      { user_id: string | null; name: string | null; cleaned: number; assigned: number; avg_minutes: number | null }[]
-    >`
+  const rows = await inTx(
+    ctx,
+    (tx) =>
+      tx.$queryRaw<
+        {
+          user_id: string | null;
+          name: string | null;
+          cleaned: number;
+          assigned: number;
+          avg_minutes: number | null;
+        }[]
+      >`
       SELECT t.assigned_to_id AS user_id, u.name AS name,
              count(*) FILTER (WHERE t.status::text IN ('DONE', 'INSPECTED'))::int AS cleaned,
              count(*)::int AS assigned,
@@ -215,8 +247,13 @@ export async function housekeepingBlock(ctx: Ctx, q: Q) {
     agents,
     cleanedPerAgent: agents ? Math.round((cleaned / agents) * 10) / 10 : 0,
     avgMinutes: timed.length
-      ? Math.round(timed.reduce((s, r) => s + (r.avgMinutes ?? 0) * r.cleaned, 0) /
-          Math.max(1, timed.reduce((s, r) => s + r.cleaned, 0)))
+      ? Math.round(
+          timed.reduce((s, r) => s + (r.avgMinutes ?? 0) * r.cleaned, 0) /
+            Math.max(
+              1,
+              timed.reduce((s, r) => s + r.cleaned, 0),
+            ),
+        )
       : null,
     byAgent,
   };
@@ -225,8 +262,10 @@ export async function housekeepingBlock(ctx: Ctx, q: Q) {
 export async function inventoryBlock(ctx: Ctx, q: Pick<Q, 'propertyId'>) {
   const [value, items] = await Promise.all([
     valuation(ctx, { propertyId: q.propertyId }),
-    inTx(ctx, (tx) =>
-      tx.$queryRaw<{ id: string; sku: string; name: string; qty: number; min_qty: number }[]>`
+    inTx(
+      ctx,
+      (tx) =>
+        tx.$queryRaw<{ id: string; sku: string; name: string; qty: number; min_qty: number }[]>`
         SELECT i.id, i.sku, i.name, sum(l.qty)::float8 AS qty, i.min_qty::float8 AS min_qty
           FROM stock_levels l
           JOIN inventory_items i ON i.id = l.item_id
@@ -244,7 +283,12 @@ export async function inventoryBlock(ctx: Ctx, q: Pick<Q, 'propertyId'>) {
     stockValue: value.total,
     stockOuts: out.length,
     belowMinimum: items.length - out.length,
-    stores: value.items.map((s) => ({ id: s.warehouseId, name: s.name, items: s.items, value: s.value })),
+    stores: value.items.map((s) => ({
+      id: s.warehouseId,
+      name: s.name,
+      items: s.items,
+      value: s.value,
+    })),
     alerts: items.slice(0, 20).map((i) => ({
       id: i.id,
       sku: i.sku,

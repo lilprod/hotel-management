@@ -36,6 +36,7 @@ import type {
   pinBody,
 } from './schemas.js';
 import { localDayOf } from '../spa/time.js';
+import { assertKeyServable, queueFileScan } from '../security/file-scan.js';
 
 type In<T extends z.ZodType> = z.infer<T>;
 const secretOf = (ctx: Ctx) => ctx.services.cipher;
@@ -505,6 +506,19 @@ export async function addDocument(
     body: file.buffer,
     contentType: file.mimetype,
   });
+  const fileRow = await ctx.db.file.create({
+    data: {
+      tenantId: ctx.tenantId,
+      key,
+      originalName: (input.name ?? file.originalname).slice(0, 200),
+      mime: file.mimetype,
+      size: BigInt(size),
+      isSensitive: true,
+      scanStatus: 'PENDING',
+      createdBy: ctx.actorId,
+    },
+  });
+  await queueFileScan(ctx.services, fileRow.id);
   const row = await ctx.db.employeeDocument.create({
     data: {
       tenantId: ctx.tenantId,
@@ -539,6 +553,7 @@ export async function documentUrl(ctx: Ctx, employeeId: string, docId: string) {
     entityId: employeeId,
     after: { documentId: docId },
   });
+  await assertKeyServable(ctx.services, d.storageKey);
   return { id: d.id, url: await factory(ctx).signedUrl(d.storageKey) };
 }
 

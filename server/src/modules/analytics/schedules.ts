@@ -70,7 +70,8 @@ async function checkRecipients(ctx: Ctx, reportKey: string, userIds: readonly st
   if (users.length !== unique.length)
     throw invalid('recipientUserIds', 'Unknown or inactive recipient', 'RECIPIENT_UNKNOWN');
   for (const u of users) {
-    if (!u.email) throw invalid('recipientUserIds', 'A recipient has no e-mail', 'RECIPIENT_NO_EMAIL');
+    if (!u.email)
+      throw invalid('recipientUserIds', 'A recipient has no e-mail', 'RECIPIENT_NO_EMAIL');
     const grants = await ctx.services.permissions.fetch(ctx.tenantId, u.id);
     if (!grants || !PermissionService.allows(grants, def.permission))
       throw invalid(
@@ -133,7 +134,11 @@ export async function createSchedule(ctx: Ctx, input: Body) {
     action: 'analytics.schedule.create',
     entity: 'report_schedule',
     entityId: row.id,
-    after: { reportKey: row.reportKey, frequency: row.frequency, recipients: recipientUserIds.length },
+    after: {
+      reportKey: row.reportKey,
+      frequency: row.frequency,
+      recipients: recipientUserIds.length,
+    },
   });
   return view(row);
 }
@@ -207,8 +212,15 @@ export async function deleteSchedule(ctx: Ctx, id: string) {
   const sent = await ctx.db.reportDelivery.count({ where: { scheduleId: id } });
   if (sent > 0) {
     if (!cur.isActive) return { deleted: false, deactivated: true };
-    await ctx.db.reportSchedule.update({ where: { id }, data: { isActive: false, nextRunAt: null } });
-    await ctx.audit({ action: 'analytics.schedule.deactivate', entity: 'report_schedule', entityId: id });
+    await ctx.db.reportSchedule.update({
+      where: { id },
+      data: { isActive: false, nextRunAt: null },
+    });
+    await ctx.audit({
+      action: 'analytics.schedule.deactivate',
+      entity: 'report_schedule',
+      entityId: id,
+    });
     return { deleted: false, deactivated: true };
   }
   await ctx.db.reportSchedule.delete({ where: { id } });
@@ -216,7 +228,10 @@ export async function deleteSchedule(ctx: Ctx, id: string) {
   return { deleted: true, deactivated: false };
 }
 
-export async function listDeliveries(ctx: Ctx, q: { scheduleId?: string | undefined; limit: number }) {
+export async function listDeliveries(
+  ctx: Ctx,
+  q: { scheduleId?: string | undefined; limit: number },
+) {
   await requireFeatureIn(ctx, SCHEDULED_FEATURE);
   const rows = await ctx.db.reportDelivery.findMany({
     where: q.scheduleId ? { scheduleId: q.scheduleId } : {},

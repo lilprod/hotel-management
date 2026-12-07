@@ -37,8 +37,7 @@ const GUEST_PW = 'Plage-Lome-2026';
 const P = '/api/v1/portal';
 const T = '/api/v1/t';
 const BD = '2026-11-12';
-const day = (n: number) =>
-  new Date(Date.parse(BD) + n * 86_400_000).toISOString().slice(0, 10);
+const day = (n: number) => new Date(Date.parse(BD) + n * 86_400_000).toISOString().slice(0, 10);
 const plus = (iso: string, n: number) =>
   new Date(Date.parse(iso) + n * 86_400_000).toISOString().slice(0, 10);
 let seq = 0;
@@ -73,9 +72,7 @@ const body = (extra: Record<string, unknown> = {}) => ({
 });
 
 async function book(extra: Record<string, unknown> = {}, f: TenantFixture = A) {
-  const res = await portal(f, 'post', '/bookings')
-    .set('Idempotency-Key', key())
-    .send(body(extra));
+  const res = await portal(f, 'post', '/bookings').set('Idempotency-Key', key()).send(body(extra));
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   return res.body as {
     reservation: {
@@ -229,8 +226,7 @@ describe('online booking (PC-02)', () => {
     });
     expect(row.channel).toBe('PORTAL');
     expect(row.pendingExpiresAt).not.toBeNull();
-    const hours =
-      (row.pendingExpiresAt!.getTime() - Date.parse(`${BD}T10:00:00Z`)) / 3_600_000;
+    const hours = (row.pendingExpiresAt!.getTime() - Date.parse(`${BD}T10:00:00Z`)) / 3_600_000;
     expect(hours).toBeGreaterThan(23);
     expect(hours).toBeLessThan(25);
     expect(notices.slice(sentBefore).map((n) => n.templateCode)).toContain(
@@ -294,9 +290,7 @@ describe('online booking (PC-02)', () => {
       });
     expect(req.status, JSON.stringify(req.body)).toBe(201);
     // no unit was held and nothing was priced
-    expect(
-      await env.services.admin.reservation.count({ where: { tenantId: B.tenantId } }),
-    ).toBe(0);
+    expect(await env.services.admin.reservation.count({ where: { tenantId: B.tenantId } })).toBe(0);
     const staff = await desk(B, 'get', '/portal/booking-requests', tokB);
     expect(staff.status, JSON.stringify(staff.body)).toBe(200);
     expect(staff.body.items).toHaveLength(1);
@@ -361,9 +355,12 @@ describe('declared deposit and reception validation', () => {
         deposit: { method: 'MOOV_MONEY', reference: 'MV-77' },
       },
     });
-    const noReason = await desk(A, 'post', `/portal/deposits/${res.deposit!.id}/reject`, tokDesk).send(
-      {},
-    );
+    const noReason = await desk(
+      A,
+      'post',
+      `/portal/deposits/${res.deposit!.id}/reject`,
+      tokDesk,
+    ).send({});
     expect(noReason.status).toBe(422);
     const before = notices.length;
     const ok = await desk(A, 'post', `/portal/deposits/${res.deposit!.id}/reject`, tokDesk).send({
@@ -376,10 +373,20 @@ describe('declared deposit and reception validation', () => {
 
   it('confirms or declines a PENDING reservation without deposit', async () => {
     const a = await book();
-    const confirmed = await desk(A, 'post', `/portal/bookings/${a.reservation.id}/confirm`, tokDesk).send({});
+    const confirmed = await desk(
+      A,
+      'post',
+      `/portal/bookings/${a.reservation.id}/confirm`,
+      tokDesk,
+    ).send({});
     expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
     const b = await book();
-    const declined = await desk(A, 'post', `/portal/bookings/${b.reservation.id}/decline`, tokDesk).send({
+    const declined = await desk(
+      A,
+      'post',
+      `/portal/bookings/${b.reservation.id}/decline`,
+      tokDesk,
+    ).send({
       reason: 'complet',
     });
     expect(declined.status, JSON.stringify(declined.body)).toBe(200);
@@ -405,7 +412,7 @@ describe('declared deposit and reception validation', () => {
 });
 
 describe('guest account (PC-03)', () => {
-  it('lists, modifies (re-quoted) and cancels only the guest\'s own reservations', async () => {
+  it("lists, modifies (re-quoted) and cancels only the guest's own reservations", async () => {
     const email = `essi${Date.now()}@guest.test`;
     const tok = await guestToken(A, email);
     const mine = await book({ guest: { firstName: 'Essi', lastName: 'Togbé', email } });
@@ -418,14 +425,21 @@ describe('guest account (PC-03)', () => {
     expect(ids).not.toContain(other.reservation.id);
 
     // another client of the same tenant: not found, never forbidden (no existence leak)
-    expect((await portal(A, 'get', `/me/reservations/${other.reservation.id}`, tok)).status).toBe(404);
+    expect((await portal(A, 'get', `/me/reservations/${other.reservation.id}`, tok)).status).toBe(
+      404,
+    );
     expect(
       (await portal(A, 'post', `/me/reservations/${other.reservation.id}/cancel`, tok).send({}))
         .status,
     ).toBe(404);
 
     const longer = plus(mine.reservation.departure, 1);
-    const quote = await portal(A, 'get', `/me/reservations/${mine.reservation.id}/quote`, tok).query({
+    const quote = await portal(
+      A,
+      'get',
+      `/me/reservations/${mine.reservation.id}/quote`,
+      tok,
+    ).query({
       departure: longer,
     });
     expect(quote.status, JSON.stringify(quote.body)).toBe(200);
@@ -437,10 +451,20 @@ describe('guest account (PC-03)', () => {
     expect(changed.status, JSON.stringify(changed.body)).toBe(200);
     expect(changed.body.total).toBe(90000);
 
-    const prev = await portal(A, 'get', `/me/reservations/${mine.reservation.id}/cancellation`, tok);
+    const prev = await portal(
+      A,
+      'get',
+      `/me/reservations/${mine.reservation.id}/cancellation`,
+      tok,
+    );
     expect(prev.status).toBe(200);
     expect(prev.body.penalty).toBe(0);
-    const cancel = await portal(A, 'post', `/me/reservations/${mine.reservation.id}/cancel`, tok).send({});
+    const cancel = await portal(
+      A,
+      'post',
+      `/me/reservations/${mine.reservation.id}/cancel`,
+      tok,
+    ).send({});
     expect(cancel.status, JSON.stringify(cancel.body)).toBe(200);
   });
 
@@ -460,9 +484,19 @@ describe('guest account (PC-03)', () => {
     ).toBe(200);
     const prev = await portal(A, 'get', `/me/reservations/${res.reservation.id}/cancellation`, tok);
     expect(prev.body.penalty).toBeGreaterThan(0);
-    const refused = await portal(A, 'post', `/me/reservations/${res.reservation.id}/cancel`, tok).send({});
+    const refused = await portal(
+      A,
+      'post',
+      `/me/reservations/${res.reservation.id}/cancel`,
+      tok,
+    ).send({});
     expect(refused.status).toBe(412);
-    const wrong = await portal(A, 'post', `/me/reservations/${res.reservation.id}/cancel`, tok).send({
+    const wrong = await portal(
+      A,
+      'post',
+      `/me/reservations/${res.reservation.id}/cancel`,
+      tok,
+    ).send({
       acceptPenalty: 1,
     });
     expect(wrong.status).toBe(412);
@@ -515,8 +549,9 @@ describe('privacy (PC-06)', () => {
     });
     expect(g2.status).toBe(200);
     const all = await portal(A, 'get', '/me/privacy/consents', tok);
-    expect(all.body.history.filter((h: { purpose: string }) => h.purpose === 'MARKETING'))
-      .toHaveLength(2);
+    expect(
+      all.body.history.filter((h: { purpose: string }) => h.purpose === 'MARKETING'),
+    ).toHaveLength(2);
 
     const exp = await portal(A, 'get', '/me/privacy/export', tok);
     expect(exp.status).toBe(200);
@@ -533,15 +568,21 @@ describe('privacy (PC-06)', () => {
     expect(queue.status, JSON.stringify(queue.body)).toBe(200);
     const id = queue.body.items.find((r: { id: string }) => r.id === ask.body.id).id;
     expect(
-      (await desk(A, 'post', `/portal/data-requests/${id}/decision`, tokReader).send({ action: 'APPROVE' }))
-        .status,
+      (
+        await desk(A, 'post', `/portal/data-requests/${id}/decision`, tokReader).send({
+          action: 'APPROVE',
+        })
+      ).status,
     ).toBe(403);
     const done = await desk(A, 'post', `/portal/data-requests/${id}/decision`, tokManager).send({
       action: 'APPROVE',
     });
     expect(done.status, JSON.stringify(done.body)).toBe(200);
     const guest = await env.services.admin.guest.findFirstOrThrow({
-      where: { tenantId: A.tenantId, id: queue.body.items.find((r: { id: string }) => r.id === id).guestId },
+      where: {
+        tenantId: A.tenantId,
+        id: queue.body.items.find((r: { id: string }) => r.id === id).guestId,
+      },
     });
     expect(guest.anonymizedAt).not.toBeNull();
     // the session is gone with the profile

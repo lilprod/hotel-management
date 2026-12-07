@@ -23,7 +23,9 @@ export interface RoleSyncReport {
 
 /** Stable hash of the system role mapping: a new deployment with a new mapping → a new run. */
 export function systemRolesVersion(): string {
-  const canon = SYSTEM_ROLE_KEYS.map((k) => `${k}=${[...SYSTEM_ROLE_PERMISSIONS[k]].sort().join(',')}`);
+  const canon = SYSTEM_ROLE_KEYS.map(
+    (k) => `${k}=${[...SYSTEM_ROLE_PERMISSIONS[k]].sort().join(',')}`,
+  );
   return createHash('sha256').update(canon.join('\n')).digest('hex').slice(0, 16);
 }
 
@@ -61,7 +63,12 @@ export async function syncSystemRoles(
     await admin.$transaction(async (tx) => {
       const roles = await tx.role.findMany({
         where: { tenantId, isSystem: true },
-        select: { id: true, name: true, description: true, rolePermissions: { select: { permissionKey: true } } },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          rolePermissions: { select: { permissionKey: true } },
+        },
       });
       const seen = new Set<SystemRoleKey>();
       for (const role of roles) {
@@ -101,7 +108,10 @@ export async function syncSystemRoles(
             isSystem: true,
             description: `Rôle système ${key}`,
             rolePermissions: {
-              create: SYSTEM_ROLE_PERMISSIONS[key].map((permissionKey) => ({ tenantId, permissionKey })),
+              create: SYSTEM_ROLE_PERMISSIONS[key].map((permissionKey) => ({
+                tenantId,
+                permissionKey,
+              })),
             },
           },
         });

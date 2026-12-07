@@ -1,4 +1,9 @@
-import { decodeDataKey, DEV_FALLBACK_DATA_KEY, parseOldKeys, type DataKey } from './lib/crypto/data-cipher.js';
+import {
+  decodeDataKey,
+  DEV_FALLBACK_DATA_KEY,
+  parseOldKeys,
+  type DataKey,
+} from './lib/crypto/data-cipher.js';
 import { z } from 'zod';
 
 const csv = z

@@ -64,8 +64,7 @@ export const allows = (ctx: Ctx, permission: string) =>
   PermissionService.allows(ctx.grants, permission);
 
 export function requirePermission(ctx: Ctx, permission: string): void {
-  if (!allows(ctx, permission))
-    throw forbidden(`Missing permission ${permission}`, { permission });
+  if (!allows(ctx, permission)) throw forbidden(`Missing permission ${permission}`, { permission });
 }
 
 export const hasFeature = (ctx: Ctx, feature: string) =>

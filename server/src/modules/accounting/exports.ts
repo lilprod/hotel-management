@@ -67,19 +67,33 @@ async function render(
   input: { journals: string[]; profile: accounting.ExportProfile; format: 'CSV' | 'XLSX' },
 ): Promise<Rendered> {
   const wanted = new Set(input.journals);
-  const entries = wanted.size ? pe.result.entries.filter((e) => wanted.has(e.journal)) : pe.result.entries;
+  const entries = wanted.size
+    ? pe.result.entries.filter((e) => wanted.has(e.journal))
+    : pe.result.entries;
   const ext = input.format === 'CSV' ? 'csv' : 'xlsx';
-  const fileName = accounting.exportFileName(pe.params.propertyCode, pe.range.from, pe.range.to, input.profile, ext);
+  const fileName = accounting.exportFileName(
+    pe.params.propertyCode,
+    pe.range.from,
+    pe.range.to,
+    input.profile,
+    ext,
+  );
   let body: Buffer;
-  if (input.format === 'CSV') body = accounting.renderCsv(entries, input.profile, pe.params.currency);
+  if (input.format === 'CSV')
+    body = accounting.renderCsv(entries, input.profile, pe.params.currency);
   else {
     const names = new Map(
-      (await ctx.db.ledgerAccount.findMany({ select: { code: true, name: true } })).map((a) => [a.code, a.name]),
+      (await ctx.db.ledgerAccount.findMany({ select: { code: true, name: true } })).map((a) => [
+        a.code,
+        a.name,
+      ]),
     );
     body = await renderXlsx(entries, input.profile, pe.params.currency, {
       title: fileName,
       date: pe.range.to,
-      balance: accounting.trialBalance(entries).map((r) => ({ ...r, name: names.get(r.account) ?? null })),
+      balance: accounting
+        .trialBalance(entries)
+        .map((r) => ({ ...r, name: names.get(r.account) ?? null })),
     });
   }
   return { body, hash: accounting.sha256(body), fileName, entries };
@@ -115,7 +129,8 @@ export async function createExport(ctx: Ctx, input: z.infer<typeof exportBody>) 
   assertExportable(pe);
   const journals = [...new Set(input.journals ?? [])].sort();
   const r = await render(ctx, pe, { journals, profile: input.profile, format: input.format });
-  if (!r.entries.length) throw failed('No entry to export for this period and these journals', { reason: 'NO_ENTRIES' });
+  if (!r.entries.length)
+    throw failed('No entry to export for this period and these journals', { reason: 'NO_ENTRIES' });
   const mime = MIME[input.format];
   const stored = await store(ctx, `accounting/exports/${randomUUID()}-${r.fileName}`, r, mime);
   const debit = r.entries.reduce((t, e) => t + e.lines.reduce((s, l) => s + l.debit, 0n), 0n);
@@ -161,7 +176,14 @@ export async function createExport(ctx: Ctx, input: z.infer<typeof exportBody>) 
     action: 'accounting.export',
     entity: 'accounting_export',
     entityId: row.id,
-    after: { month: pe.range.month, profile: input.profile, format: input.format, journals, hash: r.hash, frozen: pe.locked },
+    after: {
+      month: pe.range.month,
+      profile: input.profile,
+      format: input.format,
+      journals,
+      hash: r.hash,
+      frozen: pe.locked,
+    },
   });
   const url = await notificationDeps(ctx.services).storage.signedUrl(stored.key, 300);
   return { ...toExport(row), url };
@@ -170,13 +192,19 @@ export async function createExport(ctx: Ctx, input: z.infer<typeof exportBody>) 
 export async function listExports(ctx: Ctx, q: z.infer<typeof exportsQuery>) {
   await loadProperty(ctx, q.propertyId);
   const rows = await ctx.db.accountingExport.findMany({
-    where: { propertyId: q.propertyId, ...(q.month ? { periodStart: new Date(`${monthRange(q.month).from}T00:00:00.000Z`) } : {}) },
+    where: {
+      propertyId: q.propertyId,
+      ...(q.month ? { periodStart: new Date(`${monthRange(q.month).from}T00:00:00.000Z`) } : {}),
+    },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: q.limit,
   });
   const userIds = [...new Set(rows.map((r) => r.createdBy).filter((x): x is string => !!x))];
   const users = userIds.length
-    ? await ctx.db.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } })
+    ? await ctx.db.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, name: true },
+      })
     : [];
   const name = new Map(users.map((u) => [u.id, u.name]));
   return { items: rows.map((r) => toExport(r, r.createdBy ? name.get(r.createdBy) : null)) };
@@ -187,7 +215,12 @@ async function rerender(ctx: Ctx, row: ExportRow, prop: PropertyRow) {
   const closing = row.closingId
     ? must(await ctx.db.periodClosing.findFirst({ where: { id: row.closingId } }), 'Closing')
     : undefined;
-  const pe = await periodEntries(ctx, prop, row.periodStart.toISOString().slice(0, 7), closing ? { closing } : {});
+  const pe = await periodEntries(
+    ctx,
+    prop,
+    row.periodStart.toISOString().slice(0, 7),
+    closing ? { closing } : {},
+  );
   return render(ctx, pe, {
     journals: row.journals,
     profile: row.profile as accounting.ExportProfile,
@@ -206,15 +239,30 @@ export async function downloadExport(ctx: Ctx, id: string) {
   const { row, prop } = await loadExport(ctx, id);
   const storage = notificationDeps(ctx.services).storage;
   let key: string;
-  if (row.fileId) key = must(await ctx.db.file.findFirst({ where: { id: row.fileId } }), 'File').key;
+  if (row.fileId)
+    key = must(await ctx.db.file.findFirst({ where: { id: row.fileId } }), 'File').key;
   else {
-    if (!row.closingId) throw failed('The file of this export is not available', { reason: 'FILE_MISSING' });
+    if (!row.closingId)
+      throw failed('The file of this export is not available', { reason: 'FILE_MISSING' });
     const r = await rerender(ctx, row, prop);
     if (r.hash !== row.fileHash)
-      throw failed('The rebuilt file does not match the recorded hash', { reason: 'HASH_MISMATCH' });
-    key = (await store(ctx, `accounting/exports/${row.id}/${r.fileName}`, r, MIME[row.format as 'CSV' | 'XLSX'])).key;
+      throw failed('The rebuilt file does not match the recorded hash', {
+        reason: 'HASH_MISMATCH',
+      });
+    key = (
+      await store(
+        ctx,
+        `accounting/exports/${row.id}/${r.fileName}`,
+        r,
+        MIME[row.format as 'CSV' | 'XLSX'],
+      )
+    ).key;
   }
-  await ctx.audit({ action: 'accounting.export.download', entity: 'accounting_export', entityId: row.id });
+  await ctx.audit({
+    action: 'accounting.export.download',
+    entity: 'accounting_export',
+    entityId: row.id,
+  });
   return { url: await storage.signedUrl(key, 300), name: row.fileName, hash: row.fileHash };
 }
 

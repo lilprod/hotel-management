@@ -12,11 +12,7 @@ import { QuoteError } from '../rates/quote.js';
 import { guestLoyalty } from '../loyalty/service.js';
 import { conflict, formatDay, invalid, num } from '../property/common.js';
 import { now } from '../reservations/context.js';
-import {
-  cancelReservation,
-  previewPenalty,
-  updateReservation,
-} from '../reservations/service.js';
+import { cancelReservation, previewPenalty, updateReservation } from '../reservations/service.js';
 import { assertFeature, notYours, setting, type PortalSession } from './context.js';
 import { toDeposit } from './booking.js';
 import { percentOf } from './site.js';
@@ -35,7 +31,10 @@ const MODIFIABLE = ['PENDING', 'CONFIRMED'] as const;
 
 const include = {
   reservationRooms: {
-    include: { roomType: { select: { name: true, nameI18n: true } }, room: { select: { number: true } } },
+    include: {
+      roomType: { select: { name: true, nameI18n: true } },
+      room: { select: { number: true } },
+    },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   },
   depositDeclarations: { orderBy: { createdAt: 'desc' } },
@@ -117,7 +116,10 @@ export async function listReservations(s: PortalSession, scope: 'upcoming' | 'pa
       AND: [
         visibleTo(s.guestId),
         scope === 'upcoming'
-          ? { departure: { gte: new Date(`${today}T00:00:00.000Z`) }, status: { in: ['PENDING', 'CONFIRMED', 'CHECKED_IN'] } }
+          ? {
+              departure: { gte: new Date(`${today}T00:00:00.000Z`) },
+              status: { in: ['PENDING', 'CONFIRMED', 'CHECKED_IN'] },
+            }
           : scope === 'past'
             ? {
                 OR: [
@@ -207,8 +209,7 @@ export async function quoteChange(s: PortalSession, id: string, change: Change) 
       newTotal += q.total;
     }
   } catch (e) {
-    if (e instanceof QuoteError)
-      throw conflict(e.message, { reason: e.code });
+    if (e instanceof QuoteError) throw conflict(e.message, { reason: e.code });
     throw e;
   }
   return {
@@ -280,7 +281,11 @@ export async function cancelOwn(
     waivePenalty: false,
     notifyGuest: true,
   });
-  return { reservation: await getReservationOf(s, id), penalty: out.penalty.amount, currency: out.penalty.currency };
+  return {
+    reservation: await getReservationOf(s, id),
+    penalty: out.penalty.amount,
+    currency: out.penalty.currency,
+  };
 }
 
 // ───────────────────────────── billing (PC-05) ─────────────────────────────
@@ -291,7 +296,9 @@ async function ownFolioIds(s: PortalSession) {
   ).map((r) => r.id);
   if (!ids.length) return [];
   const folios = await s.ctx.db.folio.findMany({
-    where: { OR: [{ reservationId: { in: ids } }, { reservationRoom: { reservationId: { in: ids } } }] },
+    where: {
+      OR: [{ reservationId: { in: ids } }, { reservationRoom: { reservationId: { in: ids } } }],
+    },
     select: { id: true },
   });
   return folios.map((f) => f.id);
@@ -370,4 +377,3 @@ export async function loyaltyOf(s: PortalSession) {
     expiringSoon: a.expiringSoon,
   };
 }
-

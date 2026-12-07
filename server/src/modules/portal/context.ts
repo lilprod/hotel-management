@@ -91,4 +91,3 @@ export const setting = <T>(
 /** Not found, never "forbidden": the portal does not reveal other guests' records. */
 export const notYours = (what: string) =>
   new AppError('NOT_FOUND', undefined, { detail: `${what} not found` });
-

@@ -43,8 +43,10 @@ export async function staff(ctx: Ctx, q: Q) {
   const from = parseDay(q.from);
   const to = new Date(parseDay(q.to).getTime() + 86_400_000);
   const delays = userIds.length
-    ? await inTx(ctx, (tx) =>
-        tx.$queryRaw<{ user_id: string; avg_minutes: number }[]>`
+    ? await inTx(
+        ctx,
+        (tx) =>
+          tx.$queryRaw<{ user_id: string; avg_minutes: number }[]>`
           SELECT assigned_to_id AS user_id,
                  avg(extract(epoch FROM (completed_at - created_at)) / 60)::float8 AS avg_minutes
             FROM tasks

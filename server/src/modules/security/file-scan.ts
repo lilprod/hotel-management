@@ -76,7 +76,12 @@ export const fileScanJob = defineJob<FileScanData>({
  */
 export async function queueFileScan(services: Services, fileId: string): Promise<void> {
   try {
-    await enqueueForTenant(queuesOf(services), fileScanJob, { fileId }, { jobId: `file-scan__${fileId}` });
+    await enqueueForTenant(
+      queuesOf(services),
+      fileScanJob,
+      { fileId },
+      { jobId: `file-scan__${fileId}` },
+    );
   } catch (err) {
     services.logger.warn('file scan enqueue failed (sweeper will retry)', {
       fileId,
@@ -125,7 +130,10 @@ async function quarantine(
     await storage.delete(file.key);
   } catch (err) {
     // The row is INFECTED anyway: never served, whatever happened to the object.
-    services.logger.error('quarantine move failed', { fileId: file.id, err: (err as Error).message });
+    services.logger.error('quarantine move failed', {
+      fileId: file.id,
+      err: (err as Error).message,
+    });
   }
   const recipients = await services.db.user.findMany({
     where: {
@@ -136,7 +144,9 @@ async function quarantine(
         {
           userRoles: {
             some: {
-              role: { rolePermissions: { some: { permissionKey: { in: ['*', 'security.manage'] } } } },
+              role: {
+                rolePermissions: { some: { permissionKey: { in: ['*', 'security.manage'] } } },
+              },
             },
           },
         },
@@ -182,7 +192,12 @@ export async function sweepPendingFiles(services: Services, at: Date = new Date(
   });
   for (const r of rows)
     await runWithTenant(r.tenantId, () =>
-      enqueueForTenant(queuesOf(services), fileScanJob, { fileId: r.id }, { jobId: `file-scan__${r.id}` }),
+      enqueueForTenant(
+        queuesOf(services),
+        fileScanJob,
+        { fileId: r.id },
+        { jobId: `file-scan__${r.id}` },
+      ),
     );
   return { requeued: rows.length };
 }
@@ -244,13 +259,19 @@ export async function isServable(
 
 /** Gate by file id (current tenant context): loads the status, then `assertServable`. */
 export async function assertFileServable(services: Services, fileId: string): Promise<void> {
-  const f = await services.db.file.findFirst({ where: { id: fileId }, select: { scanStatus: true } });
+  const f = await services.db.file.findFirst({
+    where: { id: fileId },
+    select: { scanStatus: true },
+  });
   await assertServable(services, f);
 }
 
 /** Gate by object key (modules that keep the key, not the file id). */
 export async function assertKeyServable(services: Services, key: string): Promise<void> {
   const full = key.startsWith('t/') ? key : `t/${requireTenantId()}/${key}`;
-  const f = await services.db.file.findFirst({ where: { key: full }, select: { scanStatus: true } });
+  const f = await services.db.file.findFirst({
+    where: { key: full },
+    select: { scanStatus: true },
+  });
   await assertServable(services, f);
 }

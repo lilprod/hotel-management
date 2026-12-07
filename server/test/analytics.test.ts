@@ -7,18 +7,23 @@ import type {
   NotificationMessage,
   NotificationProvider,
 } from '../src/lib/providers/index.js';
-import { ManualPaymentProvider, NoneFiscalInvoiceProvider, ProviderRegistry } from '../src/lib/providers/index.js';
+import {
+  ManualPaymentProvider,
+  NoneFiscalInvoiceProvider,
+  ProviderRegistry,
+} from '../src/lib/providers/index.js';
 import { createApp } from '../src/app.js';
 import { overrideNotificationDeps } from '../src/modules/notifications/index.js';
 import { closeReservationQueues, systemCtx } from '../src/modules/reservations/context.js';
 import { runWithTenant } from '@hm/database';
-import {
-  dispatchScheduledReports,
-  sendScheduledReport,
-} from '../src/modules/analytics/jobs.js';
+import { dispatchScheduledReports, sendScheduledReport } from '../src/modules/analytics/jobs.js';
 import { kpiOf, n1Of, periodsOf, previousOf, shiftYear } from '../src/modules/analytics/kpi.js';
 import { nextRun, periodOf } from '../src/modules/analytics/scheduling.js';
-import { projectDays, windowsOf, type ForecastDayInput } from '../src/modules/analytics/forecast.js';
+import {
+  projectDays,
+  windowsOf,
+  type ForecastDayInput,
+} from '../src/modules/analytics/forecast.js';
 import { createTestEnv, mintToken, type TestEnv } from './helpers/env.js';
 import { addUser, createTenantFixture, type TenantFixture } from './helpers/fixtures.js';
 import { seedLodging, type LodgingSeed } from './helpers/lodging-seed.js';
@@ -64,9 +69,15 @@ const PREMIUM = [
 ];
 
 const get = (f: TenantFixture, tok: string, path: string) =>
-  request(app).get(`/api/v1/t/analytics${path}`).set('Host', f.host).set('Authorization', `Bearer ${tok}`);
+  request(app)
+    .get(`/api/v1/t/analytics${path}`)
+    .set('Host', f.host)
+    .set('Authorization', `Bearer ${tok}`);
 const send = (method: 'post' | 'patch' | 'delete', f: TenantFixture, tok: string, path: string) =>
-  request(app)[method](`/api/v1/t/analytics${path}`).set('Host', f.host).set('Authorization', `Bearer ${tok}`);
+  request(app)
+    [method](`/api/v1/t/analytics${path}`)
+    .set('Host', f.host)
+    .set('Authorization', `Bearer ${tok}`);
 
 const ok = <R extends { status: number; body: unknown }>(r: R, status = 200): R => {
   expect(r.status, JSON.stringify(r.body)).toBe(status);
@@ -95,7 +106,13 @@ async function staffToken(f: TenantFixture, permissions: string[], email?: strin
 function closedDay(
   f: TenantFixture,
   date: string,
-  v: { sold: number; available: number; room: number; total: number; dept?: Record<string, number> },
+  v: {
+    sold: number;
+    available: number;
+    room: number;
+    total: number;
+    dept?: Record<string, number>;
+  },
 ) {
   return env.services.admin.dailyStatsProperty.create({
     data: {
@@ -153,7 +170,15 @@ async function bookNight(
       status,
       ...(opts.createdAt ? { createdAt: opts.createdAt } : {}),
       dailyPrices: [
-        { date: night, rateId: null, seasonId: null, base: total, extraAdultAmount: 0, extraChildAmount: 0, total },
+        {
+          date: night,
+          rateId: null,
+          seasonId: null,
+          base: total,
+          extraAdultAmount: 0,
+          extraChildAmount: 0,
+          total,
+        },
       ],
     },
   });
@@ -184,8 +209,15 @@ beforeAll(async () => {
     label: 'anm',
     features: ['lodging.core', 'billing.core', 'housekeeping', 'analytics.advanced'],
   });
-  S = await createTenantFixture(admin, { label: 'ans', features: ['lodging.core', 'billing.core'] });
-  X = await createTenantFixture(admin, { label: 'anx', features: PREMIUM, subscription: 'SUSPENDED' });
+  S = await createTenantFixture(admin, {
+    label: 'ans',
+    features: ['lodging.core', 'billing.core'],
+  });
+  X = await createTenantFixture(admin, {
+    label: 'anx',
+    features: PREMIUM,
+    subscription: 'SUSPENDED',
+  });
   O = await createTenantFixture(admin, { label: 'ano', features: PREMIUM });
   SP = await seedLodging(admin, P.tenantId, P.propertyId);
   tokP = await mintToken(config, { sub: P.userId, tid: P.tenantId });
@@ -203,7 +235,13 @@ beforeAll(async () => {
   // the same days one year earlier (1 room sold, 25 000), plus the previous day Nov 11.
   for (let d = 1; d <= 11; d++) {
     const day = String(d).padStart(2, '0');
-    await closedDay(P, `2026-11-${day}`, { sold: 2, available: 5, room: 60_000, total: 80_000, dept: { ROOM: 60_000, RESTAURANT: 20_000 } });
+    await closedDay(P, `2026-11-${day}`, {
+      sold: 2,
+      available: 5,
+      room: 60_000,
+      total: 80_000,
+      dept: { ROOM: 60_000, RESTAURANT: 20_000 },
+    });
   }
   for (let d = 1; d <= 12; d++) {
     const day = String(d).padStart(2, '0');
@@ -241,7 +279,9 @@ describe('indicator maths (pure)', () => {
     expect(k.occupancyBp).toBe(4237); // 42.37 %
     expect(k.adr).toBe(30_800);
     expect(k.revpar).toBe(13_051);
-    expect(kpiOf({ sold: 0, available: 0, roomRevenue: 5, totalRevenue: 0, days: 1 })).toMatchObject({
+    expect(
+      kpiOf({ sold: 0, available: 0, roomRevenue: 5, totalRevenue: 0, days: 1 }),
+    ).toMatchObject({
       occupancyBp: 0,
       adr: 0,
       revpar: 0,
@@ -259,15 +299,26 @@ describe('indicator maths (pure)', () => {
     expect(previousOf('ytd', p.ytd)).toBeNull();
   });
   it('schedules runs in the property time zone and reports on the right period', () => {
-    const rule = { frequency: 'WEEKLY' as const, weekday: 1, sendTime: '07:00', timezone: 'Africa/Lome' };
+    const rule = {
+      frequency: 'WEEKLY' as const,
+      weekday: 1,
+      sendTime: '07:00',
+      timezone: 'Africa/Lome',
+    };
     // 2026-12-07 is a Monday.
-    expect(nextRun(rule, new Date('2026-12-02T10:00:00Z')).toISOString()).toBe('2026-12-07T07:00:00.000Z');
-    expect(nextRun(rule, new Date('2026-12-07T07:00:00Z')).toISOString()).toBe('2026-12-14T07:00:00.000Z');
-    expect(nextRun({ ...rule, frequency: 'DAILY' }, new Date('2026-12-02T10:00:00Z')).toISOString()).toBe(
-      '2026-12-03T07:00:00.000Z',
+    expect(nextRun(rule, new Date('2026-12-02T10:00:00Z')).toISOString()).toBe(
+      '2026-12-07T07:00:00.000Z',
     );
+    expect(nextRun(rule, new Date('2026-12-07T07:00:00Z')).toISOString()).toBe(
+      '2026-12-14T07:00:00.000Z',
+    );
+    expect(
+      nextRun({ ...rule, frequency: 'DAILY' }, new Date('2026-12-02T10:00:00Z')).toISOString(),
+    ).toBe('2026-12-03T07:00:00.000Z');
     const tokyo = { ...rule, frequency: 'DAILY' as const, timezone: 'Asia/Tokyo' };
-    expect(nextRun(tokyo, new Date('2026-12-02T10:00:00Z')).toISOString()).toBe('2026-12-02T22:00:00.000Z');
+    expect(nextRun(tokyo, new Date('2026-12-02T10:00:00Z')).toISOString()).toBe(
+      '2026-12-02T22:00:00.000Z',
+    );
     expect(periodOf('DAILY', '2026-12-07')).toEqual({ from: '2026-12-06', to: '2026-12-06' });
     expect(periodOf('WEEKLY', '2026-12-07')).toEqual({ from: '2026-11-30', to: '2026-12-06' });
     expect(periodOf('MONTHLY', '2026-12-01')).toEqual({ from: '2026-11-01', to: '2026-11-30' });
@@ -283,18 +334,41 @@ describe('dashboard (OP-100)', () => {
     expect(r.today.occupancy).toEqual({ sold: 3, available: 4, bp: 7500 });
     const day = r.kpis.day;
     expect(day.estimated).toBe(true);
-    expect(day.kpi).toMatchObject({ sold: 3, available: 4, roomRevenue: 110_000, adr: 36_667, revpar: 27_500 });
+    expect(day.kpi).toMatchObject({
+      sold: 3,
+      available: 4,
+      roomRevenue: 110_000,
+      adr: 36_667,
+      revpar: 27_500,
+    });
     // Previous day = closed Nov 11: 2 / 5, ADR 30 000.
-    expect(day.previous.kpi).toMatchObject({ sold: 2, available: 5, adr: 30_000, occupancyBp: 4000 });
+    expect(day.previous.kpi).toMatchObject({
+      sold: 2,
+      available: 5,
+      adr: 30_000,
+      occupancyBp: 4000,
+    });
     // N-1 of Nov 12 = closed 2025-11-12: 1 / 5, ADR 25 000.
     expect(day.n1.kpi).toMatchObject({ sold: 1, available: 5, adr: 25_000 });
     expect(day.n1.variationBp.adr).toBe(4667); // +46.67 %
     // Month to date: 11 closed days + the estimate.
     const mtd = r.kpis.mtd.kpi;
-    expect(mtd).toMatchObject({ sold: 25, available: 59, roomRevenue: 770_000, adr: 30_800, revpar: 13_051, occupancyBp: 4237 });
+    expect(mtd).toMatchObject({
+      sold: 25,
+      available: 59,
+      roomRevenue: 770_000,
+      adr: 30_800,
+      revpar: 13_051,
+      occupancyBp: 4237,
+    });
     expect(r.kpis.mtd.estimated).toBe(true);
     // Nov 1..11 only exist for N-1 as 12 closed days (1 sold, 5 available, 25 000 each).
-    expect(r.kpis.mtd.n1.kpi).toMatchObject({ sold: 12, available: 60, roomRevenue: 300_000, occupancyBp: 2000 });
+    expect(r.kpis.mtd.n1.kpi).toMatchObject({
+      sold: 12,
+      available: 60,
+      roomRevenue: 300_000,
+      occupancyBp: 2000,
+    });
     expect(r.kpis.mtd.n1.estimated).toBe(false);
     expect(r.kpis.ytd.previous).toBeNull();
   });
@@ -345,14 +419,20 @@ describe('plan gating', () => {
       expect(r.status, path).toBe(402);
       expect(r.body.code).toBe('FEATURE_NOT_IN_PLAN');
     }
-    const rep = await get(S, tokS, `/reports/restaurant?propertyId=${S.propertyId}&from=${D}&to=${D}`);
+    const rep = await get(
+      S,
+      tokS,
+      `/reports/restaurant?propertyId=${S.propertyId}&from=${D}&to=${D}`,
+    );
     expect(rep.status).toBe(402);
     ok(await get(S, tokS, `/reports/kpi?from=2026-11-01&to=2026-11-11`));
   });
 
   it('Medium: advanced analytics yes, scheduled sends no (402)', async () => {
     ok(await get(M, tokM, `/forecast`));
-    const dep = ok(await get(M, tokM, `/departments?propertyId=${M.propertyId}&from=2026-11-01&to=${D}`)).body;
+    const dep = ok(
+      await get(M, tokM, `/departments?propertyId=${M.propertyId}&from=2026-11-01&to=${D}`),
+    ).body;
     // Only the modules of the plan: housekeeping is in, restaurant / spa / inventory are not.
     expect(dep.available).toEqual(['housekeeping']);
     expect(Object.keys(dep.blocks)).toEqual(['housekeeping']);
@@ -376,9 +456,16 @@ describe('plan gating', () => {
   });
 
   it('Premium: the catalogue says what the caller can open', async () => {
-    const cat = ok(await get(P, tokDesk, '/reports')).body as { key: string; allowed: boolean; reason: string | null }[];
+    const cat = ok(await get(P, tokDesk, '/reports')).body as {
+      key: string;
+      allowed: boolean;
+      reason: string | null;
+    }[];
     expect(cat.find((r) => r.key === 'kpi')!.allowed).toBe(true);
-    expect(cat.find((r) => r.key === 'forecast')).toMatchObject({ allowed: false, reason: 'permission' });
+    expect(cat.find((r) => r.key === 'forecast')).toMatchObject({
+      allowed: false,
+      reason: 'permission',
+    });
     const prem = ok(await get(P, tokP, '/reports')).body as typeof cat;
     expect(prem.find((r) => r.key === 'staff')!.allowed).toBe(true);
     expect(prem.find((r) => r.key === 'spa')).toMatchObject({ allowed: false, reason: 'plan' });
@@ -403,7 +490,15 @@ describe('departments, forecast and staff', () => {
       },
     });
     await admin.maintenanceRequest.create({
-      data: { tenantId: P.tenantId, propertyId: P.propertyId, source: 'STAFF', title: 'Clim', priority: 'NORMAL', status: 'OPEN', createdAt: created },
+      data: {
+        tenantId: P.tenantId,
+        propertyId: P.propertyId,
+        source: 'STAFF',
+        title: 'Clim',
+        priority: 'NORMAL',
+        status: 'OPEN',
+        createdAt: created,
+      },
     });
     const agent = await addUser(admin, P.tenantId, ['housekeeping.read']);
     await admin.hkTask.create({
@@ -419,10 +514,14 @@ describe('departments, forecast and staff', () => {
         completedAt: new Date('2026-11-05T09:30:00Z'),
       },
     });
-    const r = ok(await get(P, tokP, `/departments?propertyId=${P.propertyId}&from=2026-11-01&to=2026-11-11`)).body;
+    const r = ok(
+      await get(P, tokP, `/departments?propertyId=${P.propertyId}&from=2026-11-01&to=2026-11-11`),
+    ).body;
     expect(r.available).toEqual(['restaurant', 'maintenance', 'housekeeping']);
     expect(r.blocks.maintenance).toMatchObject({ open: 1, resolved: 1, avgResolutionMinutes: 120 });
-    expect(r.blocks.maintenance.byPriority.find((p: { priority: string }) => p.priority === 'URGENT')).toMatchObject({
+    expect(
+      r.blocks.maintenance.byPriority.find((p: { priority: string }) => p.priority === 'URGENT'),
+    ).toMatchObject({
       resolved: 1,
       avgResolutionMinutes: 120,
     });
@@ -444,7 +543,12 @@ describe('departments, forecast and staff', () => {
     const trailing = { sold: 100, soldN1: null, roomRevenue: 3_000_000 };
     // No last-year history: bookings only, nothing projected.
     const none = projectDays([day(10)], trailing);
-    expect(none[0]).toMatchObject({ basis: 'bookings', projectedRooms: 4, method: 'none', pendingRooms: 2 });
+    expect(none[0]).toMatchObject({
+      basis: 'bookings',
+      projectedRooms: 4,
+      method: 'none',
+      pendingRooms: 2,
+    });
     // Default curve (60 days), N-1 level 10, 4 on the books -> gap 6.
     const at = (lead: number) => projectDays([day(lead, { n1Sold: 10, n1Otb: 0 })], trailing)[0]!;
     // J0: the projection is the real figure, nothing added.
@@ -456,14 +560,20 @@ describe('departments, forecast and staff', () => {
     // J+90: the whole gap is expected.
     expect(at(90)).toMatchObject({ projectedRooms: 10, basis: 'projection' });
     // The setting moves the curve: full at 30 days -> J+30 fills the gap.
-    expect(projectDays([day(30, { n1Sold: 10, n1Otb: 0 })], trailing, 30)[0]!.projectedRooms).toBe(10);
+    expect(projectDays([day(30, { n1Sold: 10, n1Otb: 0 })], trailing, 30)[0]!.projectedRooms).toBe(
+      10,
+    );
     // Already above last year: never reduced.
     expect(projectDays([day(90, { n1Sold: 3, n1Otb: 0 })], trailing)[0]!.projectedRooms).toBe(4);
     // Bounded by the rooms available.
     expect(projectDays([day(90, { n1Sold: 30, n1Otb: 0 })], trailing)[0]!.projectedRooms).toBe(20);
     // The trend scales the N-1 level (+20 % -> 12).
     expect(
-      projectDays([day(90, { n1Sold: 10, n1Otb: 0 })], { sold: 120, soldN1: 100, roomRevenue: 3_000_000 })[0]!.projectedRooms,
+      projectDays([day(90, { n1Sold: 10, n1Otb: 0 })], {
+        sold: 120,
+        soldN1: 100,
+        roomRevenue: 3_000_000,
+      })[0]!.projectedRooms,
     ).toBe(12);
   });
 
@@ -494,7 +604,11 @@ describe('departments, forecast and staff', () => {
       n1Sold: 5,
       n1Otb: 0,
     });
-    const out = projectDays([mk(0), mk(20), mk(40), mk(60)], { sold: 100, soldN1: 100, roomRevenue: 3_000_000 });
+    const out = projectDays([mk(0), mk(20), mk(40), mk(60)], {
+      sold: 100,
+      soldN1: 100,
+      roomRevenue: 3_000_000,
+    });
     expect(out[0]!.basis).toBe('bookings');
     const w = windowsOf(out, [4]);
     expect(w[0]!.projectionShareBp).toBe(7500);
@@ -504,11 +618,21 @@ describe('departments, forecast and staff', () => {
     const r = ok(await get(P, tokP, '/forecast?horizon=30')).body;
     expect(r.windows).toHaveLength(1);
     const first = r.days[0];
-    expect(first).toMatchObject({ date: D, otbRooms: 3, otbRevenue: 110_000, pendingRooms: 1, available: 4 });
+    expect(first).toMatchObject({
+      date: D,
+      otbRooms: 3,
+      otbRevenue: 110_000,
+      pendingRooms: 1,
+      available: 4,
+    });
     const next = r.days[1];
     expect(next).toMatchObject({ date: '2026-11-13', otbRooms: 1, pendingRooms: 1 });
     // The days of last year exist for 2025-11-12 only: the rest has no trend.
-    expect(r.days.every((d: { projectedRooms: number; otbRooms: number }) => d.projectedRooms >= d.otbRooms)).toBe(true);
+    expect(
+      r.days.every(
+        (d: { projectedRooms: number; otbRooms: number }) => d.projectedRooms >= d.otbRooms,
+      ),
+    ).toBe(true);
     expect(r.method.pickup).toContain('OTB');
     // The business date: what is booked is the figure, nothing is projected on top of it.
     expect(first).toMatchObject({ projectedRooms: 3, basis: 'bookings' });
@@ -550,9 +674,18 @@ describe('exports (OP-104)', () => {
   it('CSV neutralises formulas typed by users', async () => {
     const { toCsv } = await import('../src/modules/analytics/export.js');
     const out = toCsv({
-      key: 'x', title: 't', subtitle: 's', locale: 'fr', property: null, currency: 'XOF',
-      timezone: 'Africa/Lome', from: null, to: null, generatedAt: '2026-11-12T00:00:00.000Z',
-      summary: [], notes: [],
+      key: 'x',
+      title: 't',
+      subtitle: 's',
+      locale: 'fr',
+      property: null,
+      currency: 'XOF',
+      timezone: 'Africa/Lome',
+      from: null,
+      to: null,
+      generatedAt: '2026-11-12T00:00:00.000Z',
+      summary: [],
+      notes: [],
       sections: [{ columns: [{ label: 'n', type: 'text' }], rows: [['=HYPERLINK("x")'], ['a;b']] }],
     });
     const text = out.body.toString('utf8');
@@ -561,11 +694,13 @@ describe('exports (OP-104)', () => {
   });
 
   it('Excel: a real workbook with numeric cells', async () => {
-    const res = await get(P, tokP, `/reports/revenue/export?format=xlsx&${q}`).buffer(true).parse((r, cb) => {
-      const chunks: Buffer[] = [];
-      r.on('data', (c: Buffer) => chunks.push(c));
-      r.on('end', () => cb(null, Buffer.concat(chunks)));
-    });
+    const res = await get(P, tokP, `/reports/revenue/export?format=xlsx&${q}`)
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('spreadsheetml');
     const wb = new ExcelJS.Workbook();
@@ -584,11 +719,13 @@ describe('exports (OP-104)', () => {
 
   it('PDF: branded document rendered from the report template', async () => {
     htmls.length = 0;
-    const res = await get(P, tokP, `/reports/payments/export?format=pdf&${q}`).buffer(true).parse((r, cb) => {
-      const chunks: Buffer[] = [];
-      r.on('data', (c: Buffer) => chunks.push(c));
-      r.on('end', () => cb(null, Buffer.concat(chunks)));
-    });
+    const res = await get(P, tokP, `/reports/payments/export?format=pdf&${q}`)
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('application/pdf');
     expect((res.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
@@ -600,22 +737,26 @@ describe('exports (OP-104)', () => {
 
   it('PDF: readable dates (5 nov. 2026 / 05/11/2026), the CSV keeps the ISO date', async () => {
     htmls.length = 0;
-    await get(P, tokP, `/reports/revenue/export?format=pdf&${q}`).buffer(true).parse((r, cb) => {
-      const chunks: Buffer[] = [];
-      r.on('data', (c: Buffer) => chunks.push(c));
-      r.on('end', () => cb(null, Buffer.concat(chunks)));
-    });
+    await get(P, tokP, `/reports/revenue/export?format=pdf&${q}`)
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
     expect(htmls[0]).toContain('1 nov. 2026 - 11 nov. 2026');
     expect(htmls[0]).toContain('01/11/2026');
     expect(htmls[0]).not.toContain('2026-11-01');
     const csv = await get(P, tokP, `/reports/revenue/export?format=csv&${q}`);
     expect(csv.text).toContain('2026-11-01');
     htmls.length = 0;
-    await get(P, tokP, `/reports/revenue/export?format=pdf&locale=en&${q}`).buffer(true).parse((r, cb) => {
-      const chunks: Buffer[] = [];
-      r.on('data', (c: Buffer) => chunks.push(c));
-      r.on('end', () => cb(null, Buffer.concat(chunks)));
-    });
+    await get(P, tokP, `/reports/revenue/export?format=pdf&locale=en&${q}`)
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
     expect(htmls[0]).toContain('1 Nov 2026 - 11 Nov 2026');
     expect(htmls[0]).toContain('01/11/2026');
   });
@@ -627,7 +768,15 @@ describe('exports (OP-104)', () => {
     expect(noProp.status).toBe(422);
     expect((await get(P, tokP, `/reports/spa/export?format=csv&${q}`)).status).toBe(402);
     expect((await get(P, tokP, `/reports/kpi/export?format=docx&${q}`)).status).toBe(422);
-    expect((await get(P, tokP, `/reports/kpi/export?format=csv&propertyId=${O.propertyId}&from=${D}&to=${D}`)).status).toBe(404);
+    expect(
+      (
+        await get(
+          P,
+          tokP,
+          `/reports/kpi/export?format=csv&propertyId=${O.propertyId}&from=${D}&to=${D}`,
+        )
+      ).status,
+    ).toBe(404);
   });
 
   it('keeps exporting on a suspended subscription (read-only) but not planning', async () => {
@@ -661,12 +810,22 @@ describe('scheduled sends (Premium)', () => {
   });
 
   it('validates the plan: recipients must exist and be allowed to read the report', async () => {
-    const notAllowed = await send('post', P, tokP, '/schedules').send({ ...body(), recipientUserIds: [P.userId, (await staffToken(P, ['analytics.read'], 'desk@anp.test')).id], reportKey: 'forecast' });
+    const notAllowed = await send('post', P, tokP, '/schedules').send({
+      ...body(),
+      recipientUserIds: [P.userId, (await staffToken(P, ['analytics.read'], 'desk@anp.test')).id],
+      reportKey: 'forecast',
+    });
     expect(notAllowed.status).toBe(422);
     expect(JSON.stringify(notAllowed.body)).toContain('RECIPIENT_NOT_ALLOWED');
-    const weekly = await send('post', P, tokP, '/schedules').send({ ...body(), weekday: undefined });
+    const weekly = await send('post', P, tokP, '/schedules').send({
+      ...body(),
+      weekday: undefined,
+    });
     expect(weekly.status).toBe(422);
-    const stranger = await send('post', P, tokP, '/schedules').send({ ...body(), recipientUserIds: [O.userId] });
+    const stranger = await send('post', P, tokP, '/schedules').send({
+      ...body(),
+      recipientUserIds: [O.userId],
+    });
     expect(stranger.status).toBe(422);
     const denied = await send('post', P, tokDesk, '/schedules').send(body());
     expect(denied.status).toBe(403);
@@ -675,12 +834,22 @@ describe('scheduled sends (Premium)', () => {
   it('creates, lists, edits and pauses a plan', async () => {
     const created = ok(await send('post', P, tokP, '/schedules').send(body()), 201).body;
     scheduleId = created.id;
-    expect(created).toMatchObject({ frequency: 'WEEKLY', weekday: 1, formats: ['csv', 'xlsx', 'pdf'], isActive: true });
+    expect(created).toMatchObject({
+      frequency: 'WEEKLY',
+      weekday: 1,
+      formats: ['csv', 'xlsx', 'pdf'],
+      isActive: true,
+    });
     expect(created.nextRunAt).toBeTruthy();
     expect(new Date(created.nextRunAt).getUTCDay()).toBe(1);
     const list = ok(await get(P, tokP, '/schedules')).body;
     expect(list).toHaveLength(1);
-    const edited = ok(await send('patch', P, tokP, `/schedules/${scheduleId}`).send({ sendTime: '08:30', frequency: 'DAILY' })).body;
+    const edited = ok(
+      await send('patch', P, tokP, `/schedules/${scheduleId}`).send({
+        sendTime: '08:30',
+        frequency: 'DAILY',
+      }),
+    ).body;
     expect(edited).toMatchObject({ sendTime: '08:30', frequency: 'DAILY', weekday: null });
     ok(await send('patch', P, tokP, `/schedules/${scheduleId}`).send({ isActive: false }));
     const paused = ok(await get(P, tokP, '/schedules')).body[0];
@@ -689,33 +858,49 @@ describe('scheduled sends (Premium)', () => {
   });
 
   it('does not expose the plans of another tenant', async () => {
-    expect((await send('patch', O, tokO, `/schedules/${scheduleId}`).send({ name: 'hack' })).status).toBe(404);
+    expect(
+      (await send('patch', O, tokO, `/schedules/${scheduleId}`).send({ name: 'hack' })).status,
+    ).toBe(404);
     expect(ok(await get(O, tokO, '/schedules')).body).toEqual([]);
   });
 
   it('sends the report by e-mail with attachments, once per run, and keeps the history', async () => {
     mail.sent.length = 0;
     const ctx = systemCtx(env.services, P.tenantId);
-    const outcome = await runWithTenant(P.tenantId, () => sendScheduledReport(ctx, scheduleId, '2026-11-12'));
+    const outcome = await runWithTenant(P.tenantId, () =>
+      sendScheduledReport(ctx, scheduleId, '2026-11-12'),
+    );
     expect(outcome).toBe('sent');
     expect(mail.sent).toHaveLength(1);
     const m = mail.sent[0]!;
     expect(m.to).toBe('manager@anp.test');
     expect(m.subject).toContain('Indicateurs');
-    expect(m.attachments?.map((a) => a.filename.split('.').pop()).sort()).toEqual(['csv', 'pdf', 'xlsx']);
+    expect(m.attachments?.map((a) => a.filename.split('.').pop()).sort()).toEqual([
+      'csv',
+      'pdf',
+      'xlsx',
+    ]);
     const csv = m.attachments!.find((a) => a.filename.endsWith('.csv'))!.content.toString('utf8');
     // Daily plan of 2026-11-12: reports the previous day (closed).
     expect(csv).toContain('2026-11-11;2;5;40.00;30000;12000;60000;80000');
     // Replayed: no second e-mail.
-    const again = await runWithTenant(P.tenantId, () => sendScheduledReport(ctx, scheduleId, '2026-11-12'));
+    const again = await runWithTenant(P.tenantId, () =>
+      sendScheduledReport(ctx, scheduleId, '2026-11-12'),
+    );
     expect(again).toBe('duplicate');
     expect(mail.sent).toHaveLength(1);
     const history = ok(await get(P, tokP, `/deliveries?scheduleId=${scheduleId}`)).body;
     expect(history).toHaveLength(1);
-    expect(history[0]).toMatchObject({ status: 'SENT', periodFrom: '2026-11-11', periodTo: '2026-11-11' });
+    expect(history[0]).toMatchObject({
+      status: 'SENT',
+      periodFrom: '2026-11-11',
+      periodTo: '2026-11-11',
+    });
     expect(history[0].recipients).toEqual([{ userId: managerId, email: 'manager@anp.test' }]);
     expect(history[0].fileIds).toHaveLength(3);
-    const url = ok(await get(P, tokP, `/deliveries/${history[0].id}/files/${history[0].fileIds[0]}`)).body;
+    const url = ok(
+      await get(P, tokP, `/deliveries/${history[0].id}/files/${history[0].fileIds[0]}`),
+    ).body;
     expect(url.url).toContain('https://files.test/');
     // A plan with sends is deactivated, not deleted (history is kept).
     const del = ok(await send('delete', P, tokP, `/schedules/${scheduleId}`)).body;
@@ -724,8 +909,18 @@ describe('scheduled sends (Premium)', () => {
 
   it('the dispatcher claims due plans once and skips tenants that lost the feature or are suspended', async () => {
     const { admin } = env.services;
-    const plan = ok(await send('post', P, tokP, '/schedules').send({ ...body(), name: 'Quotidien', frequency: 'DAILY' }), 201).body;
-    await admin.reportSchedule.update({ where: { id: plan.id }, data: { nextRunAt: new Date('2026-11-12T07:00:00Z') } });
+    const plan = ok(
+      await send('post', P, tokP, '/schedules').send({
+        ...body(),
+        name: 'Quotidien',
+        frequency: 'DAILY',
+      }),
+      201,
+    ).body;
+    await admin.reportSchedule.update({
+      where: { id: plan.id },
+      data: { nextRunAt: new Date('2026-11-12T07:00:00Z') },
+    });
     const at = new Date('2026-11-12T07:05:00Z');
     const first = await dispatchScheduledReports(env.services, at);
     expect(first.enqueued).toContain(plan.id);
@@ -767,7 +962,9 @@ describe('performance (TR-04): one year of closed days', () => {
     };
     await timed('/dashboard'); // warm-up
     const dash = await timed('/dashboard');
-    const year = await timed(`/reports/kpi?propertyId=${F.propertyId}&from=2026-01-01&to=2026-11-12`);
+    const year = await timed(
+      `/reports/kpi?propertyId=${F.propertyId}&from=2026-01-01&to=2026-11-12`,
+    );
     const fc = await timed('/forecast?horizon=90');
     for (const ms of [dash, year, fc]) expect(ms).toBeLessThan(2000);
     const body = (await get(F, tok, '/dashboard')).body;

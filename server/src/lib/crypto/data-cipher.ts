@@ -13,7 +13,8 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:cr
  * - Legacy envelopes `v1.{iv}.{tag}.{ct}` (key derived with HKDF from the JWT secret, before
  *   FIX-8a) stay readable while `legacySecret` is configured, until re-encrypted.
  */
-export type CipherPurpose = 'mfa.totp' | 'guests.id_doc' | 'hr.id_number' | 'hr.salary' | 'sms.token';
+export type CipherPurpose =
+  'mfa.totp' | 'guests.id_doc' | 'hr.id_number' | 'hr.salary' | 'sms.token';
 
 /** HKDF salt / info of the pre-FIX-8a derivations (per purpose). */
 const LEGACY_DERIVATION: Partial<Record<CipherPurpose, [string, string]>> = {
@@ -136,7 +137,10 @@ function open(key: Buffer, iv: string, tag: string, enc: string, ad: Buffer | nu
 
 /** Decodes a base64 (or base64url) 32-byte key; throws a readable error otherwise. */
 export function decodeDataKey(value: string, label: string): Buffer {
-  const buf = Buffer.from(value.trim(), value.includes('-') || value.includes('_') ? 'base64url' : 'base64');
+  const buf = Buffer.from(
+    value.trim(),
+    value.includes('-') || value.includes('_') ? 'base64url' : 'base64',
+  );
   if (buf.length !== 32) throw new DataCipherError(`${label} must be 32 bytes encoded in base64`);
   return buf;
 }

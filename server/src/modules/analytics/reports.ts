@@ -189,7 +189,11 @@ async function revenueReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Partia
       },
       {
         title: L('byDay'),
-        columns: [col(L('date'), 'date'), ...codes.map((c) => col(name(c), 'money')), col(L('total'), 'money')],
+        columns: [
+          col(L('date'), 'date'),
+          ...codes.map((c) => col(name(c), 'money')),
+          col(L('total'), 'money'),
+        ],
         rows,
         totals: [L('total'), ...codes.map((c) => total.byDept[c] ?? 0), grand],
       },
@@ -227,7 +231,12 @@ async function taxesReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Partial<
   const { rows } = await inTx(ctx, (tx) => closedLedger(tx, b.properties, p.from, p.to));
   const by = new Map<string, { name: string; kind: string; amount: number }>();
   for (const r of rows)
-    for (const t of (r.taxes ?? []) as { code: string; name: string; kind: string; amount: number }[]) {
+    for (const t of (r.taxes ?? []) as {
+      code: string;
+      name: string;
+      kind: string;
+      amount: number;
+    }[]) {
       const e = by.get(t.code) ?? { name: t.name, kind: t.kind, amount: 0 };
       e.amount += t.amount;
       by.set(t.code, e);
@@ -259,7 +268,11 @@ const need = (b: Base) => {
   return p;
 };
 
-async function restaurantReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Partial<TabularReport>> {
+async function restaurantReport(
+  ctx: Ctx,
+  p: ReportParams,
+  b: Base,
+): Promise<Partial<TabularReport>> {
   const { L } = b;
   const r = await restaurantBlock(ctx, { propertyId: need(b).id, from: p.from, to: p.to });
   return {
@@ -272,17 +285,32 @@ async function restaurantReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Par
     sections: [
       {
         title: L('byOutlet'),
-        columns: [col(L('outlet')), col(L('orders'), 'int'), col(L('covers'), 'int'), col(L('revenue'), 'money')],
+        columns: [
+          col(L('outlet')),
+          col(L('orders'), 'int'),
+          col(L('covers'), 'int'),
+          col(L('revenue'), 'money'),
+        ],
         rows: r.byOutlet.map((o) => [o.name, o.orders, o.covers, o.revenue]),
       },
       {
         title: L('byWaiter'),
-        columns: [col(L('waiter')), col(L('orders'), 'int'), col(L('covers'), 'int'), col(L('revenue'), 'money')],
+        columns: [
+          col(L('waiter')),
+          col(L('orders'), 'int'),
+          col(L('covers'), 'int'),
+          col(L('revenue'), 'money'),
+        ],
         rows: r.byWaiter.map((o) => [o.name, o.orders, o.covers, o.revenue]),
       },
       {
         title: L('byDay'),
-        columns: [col(L('date'), 'date'), col(L('orders'), 'int'), col(L('covers'), 'int'), col(L('revenue'), 'money')],
+        columns: [
+          col(L('date'), 'date'),
+          col(L('orders'), 'int'),
+          col(L('covers'), 'int'),
+          col(L('revenue'), 'money'),
+        ],
         rows: r.byDay.map((d) => [d.date, d.orders, d.covers, d.revenue]),
         totals: [L('total'), r.orders, r.covers, r.revenue],
       },
@@ -298,13 +326,26 @@ async function spaReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Partial<Ta
     summary: [
       { label: L('appointments'), value: r.appointments, type: 'int' },
       { label: L('revenue'), value: r.revenue, type: 'money' },
-      { label: `${L('therapist')} - ${L('occupancyRate')}`, value: r.therapistOccupancyPct, type: 'decimal' },
-      { label: `${L('rooms')} - ${L('occupancyRate')}`, value: r.roomOccupancyPct, type: 'decimal' },
+      {
+        label: `${L('therapist')} - ${L('occupancyRate')}`,
+        value: r.therapistOccupancyPct,
+        type: 'decimal',
+      },
+      {
+        label: `${L('rooms')} - ${L('occupancyRate')}`,
+        value: r.roomOccupancyPct,
+        type: 'decimal',
+      },
     ],
     sections: [
       {
         title: L('byTherapist'),
-        columns: [col(L('therapist')), col(L('appointments'), 'int'), col(L('revenue'), 'money'), col(L('occupancyRate'), 'decimal')],
+        columns: [
+          col(L('therapist')),
+          col(L('appointments'), 'int'),
+          col(L('revenue'), 'money'),
+          col(L('occupancyRate'), 'decimal'),
+        ],
         rows: r.byTherapist.map((t) => [t.name, t.appointments, t.revenue, t.occupancyPct]),
       },
       {
@@ -322,7 +363,11 @@ async function spaReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Partial<Ta
   };
 }
 
-async function activitiesReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Partial<TabularReport>> {
+async function activitiesReport(
+  ctx: Ctx,
+  p: ReportParams,
+  b: Base,
+): Promise<Partial<TabularReport>> {
   const { L } = b;
   const r = await activitiesBlock(ctx, { propertyId: need(b).id, from: p.from, to: p.to });
   return {
@@ -333,7 +378,12 @@ async function activitiesReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Par
     ],
     sections: [
       {
-        columns: [col(L('activity')), col(L('bookings'), 'int'), col(L('participants'), 'int'), col(L('revenue'), 'money')],
+        columns: [
+          col(L('activity')),
+          col(L('bookings'), 'int'),
+          col(L('participants'), 'int'),
+          col(L('revenue'), 'money'),
+        ],
         rows: r.byActivity.map((a) => [a.name, a.bookings, a.participants, a.revenue]),
         totals: [L('total'), r.bookings, r.participants, r.revenue],
       },
@@ -341,7 +391,11 @@ async function activitiesReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Par
   };
 }
 
-async function maintenanceReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Partial<TabularReport>> {
+async function maintenanceReport(
+  ctx: Ctx,
+  p: ReportParams,
+  b: Base,
+): Promise<Partial<TabularReport>> {
   const { L } = b;
   const r = await maintenanceBlock(ctx, { propertyId: need(b).id, from: p.from, to: p.to });
   const lang = langOf(b.locale);
@@ -354,7 +408,13 @@ async function maintenanceReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Pa
     sections: [
       {
         title: L('byPriority'),
-        columns: [col(L('priority')), col(L('open'), 'int'), col(L('created'), 'int'), col(L('resolved'), 'int'), col(L('avgResolution'), 'int')],
+        columns: [
+          col(L('priority')),
+          col(L('open'), 'int'),
+          col(L('created'), 'int'),
+          col(L('resolved'), 'int'),
+          col(L('avgResolution'), 'int'),
+        ],
         rows: r.byPriority.map((x) => [
           PRIORITY_LABELS[lang][x.priority] ?? x.priority,
           x.open,
@@ -368,7 +428,11 @@ async function maintenanceReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Pa
   };
 }
 
-async function housekeepingReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Partial<TabularReport>> {
+async function housekeepingReport(
+  ctx: Ctx,
+  p: ReportParams,
+  b: Base,
+): Promise<Partial<TabularReport>> {
   const { L } = b;
   const r = await housekeepingBlock(ctx, { propertyId: need(b).id, from: p.from, to: p.to });
   return {
@@ -379,15 +443,29 @@ async function housekeepingReport(ctx: Ctx, p: ReportParams, b: Base): Promise<P
     sections: [
       {
         title: L('byAgent'),
-        columns: [col(L('agent')), col(L('cleaned'), 'int'), col(L('assigned'), 'int'), col(L('avgMinutes'), 'int')],
+        columns: [
+          col(L('agent')),
+          col(L('cleaned'), 'int'),
+          col(L('assigned'), 'int'),
+          col(L('avgMinutes'), 'int'),
+        ],
         rows: r.byAgent.map((a) => [a.name, a.cleaned, a.assigned, a.avgMinutes]),
-        totals: [L('total'), r.roomsCleaned, r.byAgent.reduce((s, a) => s + a.assigned, 0), r.avgMinutes],
+        totals: [
+          L('total'),
+          r.roomsCleaned,
+          r.byAgent.reduce((s, a) => s + a.assigned, 0),
+          r.avgMinutes,
+        ],
       },
     ],
   };
 }
 
-async function inventoryReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Partial<TabularReport>> {
+async function inventoryReport(
+  ctx: Ctx,
+  p: ReportParams,
+  b: Base,
+): Promise<Partial<TabularReport>> {
   const { L } = b;
   const r = await inventoryBlock(ctx, { propertyId: need(b).id });
   return {
@@ -404,8 +482,20 @@ async function inventoryReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Part
       },
       {
         title: L('stockOut'),
-        columns: [col(L('sku')), col(L('item')), col(L('qty'), 'decimal'), col(L('minQty'), 'decimal'), col(L('stockOut'))],
-        rows: r.alerts.map((a) => [a.sku, a.name, a.qty, a.minQty, a.stockOut ? L('yes') : L('no')]),
+        columns: [
+          col(L('sku')),
+          col(L('item')),
+          col(L('qty'), 'decimal'),
+          col(L('minQty'), 'decimal'),
+          col(L('stockOut')),
+        ],
+        rows: r.alerts.map((a) => [
+          a.sku,
+          a.name,
+          a.qty,
+          a.minQty,
+          a.stockOut ? L('yes') : L('no'),
+        ]),
       },
     ],
   };
@@ -504,7 +594,13 @@ async function staffReport(ctx: Ctx, p: ReportParams, b: Base): Promise<Partial<
   if (r.waiters)
     sections.push({
       title: L('byWaiter'),
-      columns: [col(L('waiter')), col(L('orders'), 'int'), col(L('covers'), 'int'), col(L('revenue'), 'money'), col(L('avgTicket'), 'money')],
+      columns: [
+        col(L('waiter')),
+        col(L('orders'), 'int'),
+        col(L('covers'), 'int'),
+        col(L('revenue'), 'money'),
+        col(L('avgTicket'), 'money'),
+      ],
       rows: r.waiters.map((w) => [w.name, w.orders, w.covers, w.revenue, w.averageTicket]),
     });
   if (r.practitioners)
@@ -540,9 +636,14 @@ const BUILDERS: Record<string, Builder> = {
 };
 
 /** Builds one report after the permission and plan checks of its catalogue entry. */
-export async function buildReport(ctx: Ctx, key: string, params: ReportParams): Promise<TabularReport> {
+export async function buildReport(
+  ctx: Ctx,
+  key: string,
+  params: ReportParams,
+): Promise<TabularReport> {
   const def = await assertReportAccess(ctx, key);
-  const needsProperty = def.group !== 'lodging' && def.group !== 'finance' && def.key !== 'forecast';
+  const needsProperty =
+    def.group !== 'lodging' && def.group !== 'finance' && def.key !== 'forecast';
   if (needsProperty && !params.propertyId)
     throw invalid('propertyId', 'propertyId is required for this report', 'required');
   if (def.period) checkRange(params.from, params.to);

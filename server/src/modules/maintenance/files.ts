@@ -69,7 +69,11 @@ export async function signedPhotos(ctx: RCtx, ids: readonly string[]) {
     const f = byId.get(id);
     if (!f) continue;
     const ok = await isServable(ctx.services, f);
-    out.push({ fileId: id, url: ok ? await storage.signedUrl(f.key) : null, scanStatus: f.scanStatus });
+    out.push({
+      fileId: id,
+      url: ok ? await storage.signedUrl(f.key) : null,
+      scanStatus: f.scanStatus,
+    });
   }
   return out;
 }

@@ -22,6 +22,7 @@ import {
   type PublicAssetKind,
   type PublicBranding,
 } from './schemas.js';
+import { isServable, queueFileScan } from '../security/file-scan.js';
 
 export const DEFAULT_PRIMARY = '#7a5a14';
 export const DEFAULT_SECONDARY = '#1f2a37';
@@ -239,8 +240,10 @@ export class BrandingService {
       mime: info.mime,
       size: BigInt(stored.size),
       checksum: createHash('sha256').update(file.buffer).digest('hex'),
+      scanStatus: 'PENDING',
       createdBy: userId,
     });
+    await queueFileScan(this.services, fileRow.id);
     const previous = await this.repo.setAsset(tenantId, spec.column, fileRow.id);
     if (previous) await this.dropFile(previous);
     recordAudit(req, {
@@ -278,7 +281,7 @@ export class BrandingService {
     const id = row?.[ASSET_SPECS[kind].column];
     if (!row || !id) return null;
     const file = await this.repo.fileById(id);
-    if (!file) return null;
+    if (!file || !(await isServable(this.services, file))) return null;
     return brandingDeps(this.services).storage.signedUrl(file.key);
   }
 

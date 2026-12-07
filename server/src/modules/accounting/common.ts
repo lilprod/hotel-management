@@ -25,7 +25,14 @@ export async function loadProperty(ctx: Ctx, propertyId: string): Promise<Proper
   const p = must(
     await ctx.db.property.findFirst({
       where: { id: propertyId, deletedAt: null },
-      select: { id: true, name: true, timezone: true, currency: true, businessDate: true, closedThroughDate: true },
+      select: {
+        id: true,
+        name: true,
+        timezone: true,
+        currency: true,
+        businessDate: true,
+        closedThroughDate: true,
+      },
     }),
     'Property',
   );
@@ -43,7 +50,8 @@ export interface MonthRange {
 }
 
 export function monthRange(month: string): MonthRange {
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw invalid('month', 'Expected YYYY-MM', 'BAD_MONTH');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+    throw invalid('month', 'Expected YYYY-MM', 'BAD_MONTH');
   const [y, m] = month.split('-').map(Number) as [number, number];
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return { month, from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
@@ -58,9 +66,13 @@ export function shiftMonth(month: string, n: number): string {
 export const defaultPropertyCode = accounting.defaultPropertyCode;
 
 /** Current accounting parameters of a property (settings + resolved mappings). */
-export async function currentParams(ctx: Ctx, p: PropertyRow): Promise<accounting.AccountingParams> {
+export async function currentParams(
+  ctx: Ctx,
+  p: PropertyRow,
+): Promise<accounting.AccountingParams> {
   const scope = { tenantId: ctx.tenantId, propertyId: p.id };
-  const get = <T>(def: { key: string; default: T }) => ctx.services.settings.get(def as never, scope) as Promise<T>;
+  const get = <T>(def: { key: string; default: T }) =>
+    ctx.services.settings.get(def as never, scope) as Promise<T>;
   const [recognition, journals, code] = await Promise.all([
     get(accountingSettings.recognition),
     get(accountingSettings.journals),
@@ -71,14 +83,21 @@ export async function currentParams(ctx: Ctx, p: PropertyRow): Promise<accountin
     journals,
     propertyCode: code ?? defaultPropertyCode(p.name),
     currency: p.currency,
-    mappings: await accounting.resolveMappings(asTx(ctx.db), { tenantId: ctx.tenantId, propertyId: p.id }),
+    mappings: await accounting.resolveMappings(asTx(ctx.db), {
+      tenantId: ctx.tenantId,
+      propertyId: p.id,
+    }),
   };
 }
 
 export type ClosingRow = Prisma.PeriodClosingGetPayload<object>;
 
 /** Latest revision of a month's closing (its state), or null when never closed. */
-export async function latestClosing(ctx: Ctx, propertyId: string, from: string): Promise<ClosingRow | null> {
+export async function latestClosing(
+  ctx: Ctx,
+  propertyId: string,
+  from: string,
+): Promise<ClosingRow | null> {
   return ctx.db.periodClosing.findFirst({
     where: { propertyId, periodStart: new Date(`${from}T00:00:00.000Z`) },
     orderBy: { revision: 'desc' },
@@ -112,7 +131,8 @@ export async function periodEntries(
   opts: { closing?: ClosingRow | null } = {},
 ): Promise<PeriodEntries> {
   const range = monthRange(month);
-  const closing = opts.closing !== undefined ? opts.closing : await latestClosing(ctx, property.id, range.from);
+  const closing =
+    opts.closing !== undefined ? opts.closing : await latestClosing(ctx, property.id, range.from);
   const locked = closing?.action === 'CLOSE';
   const params = locked && closing ? snapshotParams(closing) : await currentParams(ctx, property);
   const sources = await ctx.db.$transaction((tx) =>
@@ -125,7 +145,8 @@ export async function periodEntries(
     }),
   );
   const result = accounting.buildEntries(params, sources);
-  const intact = locked && closing ? accounting.entriesHash(result.entries) === closing.entriesHash : null;
+  const intact =
+    locked && closing ? accounting.entriesHash(result.entries) === closing.entriesHash : null;
   return { property, range, closing, locked, params, result, intact };
 }
 

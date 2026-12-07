@@ -55,7 +55,9 @@ export function createServices(config: Config, opts: CreateServicesOptions): Ser
   const db = createAppClient({ url: config.DATABASE_URL, ...poolOpts });
   const modules = new ModuleRegistry(opts.modules);
   if (config.dataKeys.devFallback)
-    logger.warn('DATA_ENCRYPTION_KEY is not set: using the public development key (never in production)');
+    logger.warn(
+      'DATA_ENCRYPTION_KEY is not set: using the public development key (never in production)',
+    );
   const cipher = new DataCipher({
     current: config.dataKeys.current,
     previous: config.dataKeys.previous,

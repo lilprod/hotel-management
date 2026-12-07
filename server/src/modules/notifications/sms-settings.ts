@@ -112,7 +112,13 @@ async function upsert(services: Services, target: Target, key: string, value: un
     await runWithTenant(target.tenantId, () =>
       services.db.setting.upsert({
         where: { scope_scopeId_key: { scope: 'TENANT', scopeId: target.tenantId, key } },
-        create: { tenantId: target.tenantId, scope: 'TENANT', scopeId: target.tenantId, key, value: json },
+        create: {
+          tenantId: target.tenantId,
+          scope: 'TENANT',
+          scopeId: target.tenantId,
+          key,
+          value: json,
+        },
         update: { value: json },
       }),
     );
@@ -146,8 +152,8 @@ export async function saveSmsSettings(services: Services, target: Target, body: 
     const sender = body.sender ?? stored?.sender;
     const tokenEnc = body.token
       ? services.cipher.encrypt(body.token, 'sms.token')
-      : stored?.tokenEnc ??
-        (stored?.token ? services.cipher.encrypt(stored.token, 'sms.token') : undefined);
+      : (stored?.tokenEnc ??
+        (stored?.token ? services.cipher.encrypt(stored.token, 'sms.token') : undefined));
     if (!url || !sender || !tokenEnc)
       throw new AppError('VALIDATION_ERROR', undefined, {
         errors: [

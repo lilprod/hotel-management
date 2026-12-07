@@ -21,6 +21,7 @@ import type {
   sendMessageBody,
 } from './schemas.js';
 import { departmentOfUser, syncDepartmentConversations } from './sync.js';
+import { assertServable, queueFileScan } from '../security/file-scan.js';
 
 type Ctx = RCtx;
 type In<T extends z.ZodType> = z.infer<T>;
@@ -571,6 +572,7 @@ export async function uploadAttachment(ctx: Ctx, id: string, file: UploadedFile 
       createdBy: ctx.userId,
     },
   });
+  await queueFileScan(ctx.services, row.id);
   return { id: row.id, name: row.originalName, mimeType: row.mime, sizeBytes: stored.size };
 }
 
@@ -759,6 +761,7 @@ export async function attachmentUrl(ctx: Ctx, fileId: string) {
   });
   if (!m) throw notFound('Attachment not found');
   const f = must(await ctx.db.file.findFirst({ where: { id: fileId } }), 'Attachment');
+  await assertServable(ctx.services, f);
   const { storage } = notificationDeps(ctx.services);
   return { id: f.id, name: f.originalName, url: await storage.signedUrl(f.key) };
 }

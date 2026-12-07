@@ -50,13 +50,15 @@ export const accountingRouter = createModuleRouter()
     summary: 'Rename, (de)activate an account or set its treasury journal',
     middleware: [configure],
     request: { params: s.idParams, body: s.accountPatch },
-    handler: (req) => withRCtx(req, (ctx) => updateAccount(ctx, req.valid.params.id, req.valid.body)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => updateAccount(ctx, req.valid.params.id, req.valid.body)),
   })
   .route({
     method: 'post',
     path: '/accounts/defaults',
     tags,
-    summary: 'Create the missing accounts of the default SYSCOHADA hotel chart and default mappings',
+    summary:
+      'Create the missing accounts of the default SYSCOHADA hotel chart and default mappings',
     middleware: [configure],
     handler: (req) => withRCtx(req, (ctx) => initDefaults(ctx)),
   })
@@ -100,7 +102,8 @@ export const accountingRouter = createModuleRouter()
     method: 'get',
     path: '/tax-statement',
     tags,
-    summary: 'Monthly VAT and tourist tax statement (EX-52): taxes report and tax accounts of the entries',
+    summary:
+      'Monthly VAT and tourist tax statement (EX-52): taxes report and tax accounts of the entries',
     middleware: [read, can('analytics.read', scope)],
     request: { query: s.monthQuery },
     handler: (req) =>
@@ -121,7 +124,9 @@ export const accountingRouter = createModuleRouter()
         return {
           month,
           report,
-          ledger: [...ledger].sort((a, b) => a[0].localeCompare(b[0])).map(([account, amount]) => ({ account, amount })),
+          ledger: [...ledger]
+            .sort((a, b) => a[0].localeCompare(b[0]))
+            .map(([account, amount]) => ({ account, amount })),
         };
       }),
   })
@@ -161,7 +166,8 @@ export const accountingRouter = createModuleRouter()
     summary: 'Table preview of an export file and hash check',
     middleware: [read, requireFeature(EXPORT_FEATURE)],
     request: { params: s.idParams, query: s.previewQuery },
-    handler: (req) => withRCtx(req, (ctx) => previewExport(ctx, req.valid.params.id, req.valid.query.limit)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => previewExport(ctx, req.valid.params.id, req.valid.query.limit)),
   })
   // ── monthly closing (EX-55, every plan) ──
   .route({
@@ -180,7 +186,8 @@ export const accountingRouter = createModuleRouter()
     summary: 'Closing controls of a month (dry run)',
     middleware: [read],
     request: { query: s.monthQuery },
-    handler: (req) => withRCtx(req, (ctx) => checkClosing(ctx, req.valid.query.propertyId, req.valid.query.month)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => checkClosing(ctx, req.valid.query.propertyId, req.valid.query.month)),
   })
   .route({
     method: 'post',
@@ -190,7 +197,8 @@ export const accountingRouter = createModuleRouter()
     middleware: [can('accounting.close', scope)],
     request: { body: s.closeBody },
     status: 201,
-    handler: (req) => withRCtx(req, (ctx) => closePeriod(ctx, req.valid.body.propertyId, req.valid.body.month)),
+    handler: (req) =>
+      withRCtx(req, (ctx) => closePeriod(ctx, req.valid.body.propertyId, req.valid.body.month)),
   })
   .route({
     method: 'post',

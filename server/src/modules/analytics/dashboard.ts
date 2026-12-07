@@ -289,9 +289,7 @@ export function kpiBlock(ledger: Ledger, key: PeriodKey, period: Period): KpiBlo
     estimated: cur.estimated,
     n1: { period: n1p, kpi: n1k, estimated: n1.estimated, variationBp: variations(kpi, n1k) },
     previous:
-      prevP && prevK
-        ? { period: prevP, kpi: prevK, variationBp: variations(kpi, prevK) }
-        : null,
+      prevP && prevK ? { period: prevP, kpi: prevK, variationBp: variations(kpi, prevK) } : null,
   };
 }
 
@@ -304,7 +302,10 @@ export async function dashboard(ctx: Ctx, q: DashboardQuery) {
   if (!properties.length)
     return { empty: true as const, properties: [], currency: 'XOF', timezone: null };
   // Reference day: the latest open business date of the selection.
-  const D = properties.map((p) => p.businessDate).sort().at(-1)!;
+  const D = properties
+    .map((p) => p.businessDate)
+    .sort()
+    .at(-1)!;
   const periods = periodsOf(D);
   const monthsBack = shiftMonthStart(D, -11);
   const from = [shiftYear(yearStart(D), -1), shiftYear(monthsBack, -1)].sort()[0]!;

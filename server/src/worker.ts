@@ -3,6 +3,7 @@ import { loadConfig } from './config.js';
 import { closeServices, createServices } from './core/container.js';
 import { QueueFactory, startWorkers } from './jobs/index.js';
 import { MODULES } from './modules/index.js';
+import { enqueueStartupSecurityJobs } from './modules/security/index.js';
 import { createRealtime } from './realtime/socket.js';
 
 /** BullMQ workers entry point (outbox relay, domain events, module jobs). */
@@ -14,6 +15,8 @@ export async function runWorker(): Promise<void> {
   services.realtime = realtime.emitter;
   const queues = new QueueFactory(config.REDIS_URL);
   await startWorkers(services, queues);
+  // FIX-8a: system roles of existing tenants + re-encryption under the current data key.
+  await enqueueStartupSecurityJobs(services, queues);
   services.logger.info('workers started', { jobs: services.modules.jobs().map((j) => j.name) });
 
   const shutdown = async (signal: string) => {
