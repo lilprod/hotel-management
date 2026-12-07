@@ -6,14 +6,14 @@ const uuid = z.string().uuid();
 /** Plain text only: tags are refused (the client renders text nodes, links are detected on read). */
 const HTML_RE = /<\/?[a-zA-Z!][^>]*>?/;
 
+/** Control characters (except tab and new line) never reach the thread. */
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+
 export const messageText = z
   .string()
   .max(MESSAGING_LIMITS.bodyMax)
-  // Control characters (except tab and new line) never reach the thread.
-  // eslint-disable-next-line no-control-regex
-  .transform((s) =>
-    s.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ''),
-  )
+  .transform((s) => s.replace(/\r\n?/g, '\n').replace(CONTROL_CHARS, ''))
   .refine((s) => !HTML_RE.test(s), { message: 'HTML is not allowed in a message' });
 
 export const idParams = z.object({ id: uuid });

@@ -280,7 +280,15 @@
     "everyDay": "Chaque jour à {{time}}",
     "everyWeek": "Chaque {{day}} à {{time}}",
     "everyMonth": "Le {{day}} de chaque mois à {{time}}",
-    "day": { "1": "lundi", "2": "mardi", "3": "mercredi", "4": "jeudi", "5": "vendredi", "6": "samedi", "7": "dimanche" },
+    "day": {
+      "1": "lundi",
+      "2": "mardi",
+      "3": "mercredi",
+      "4": "jeudi",
+      "5": "vendredi",
+      "6": "samedi",
+      "7": "dimanche"
+    },
     "next": "Prochain envoi",
     "active": "Actif",
     "history": "Historique des envois",

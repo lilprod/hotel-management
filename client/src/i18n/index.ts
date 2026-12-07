@@ -13,6 +13,7 @@ import enCrm from './locales/en/crm.json';
 import enFrontDesk from './locales/en/frontDesk.json';
 import enInventory from './locales/en/inventory.json';
 import enLoyalty from './locales/en/loyalty.json';
+import enMessages from './locales/en/messages.json';
 import enNav from './locales/en/nav.json';
 import enNightAudit from './locales/en/nightAudit.json';
 import enReservations from './locales/en/reservations.json';
@@ -37,6 +38,7 @@ import frCrm from './locales/fr/crm.json';
 import frFrontDesk from './locales/fr/frontDesk.json';
 import frInventory from './locales/fr/inventory.json';
 import frLoyalty from './locales/fr/loyalty.json';
+import frMessages from './locales/fr/messages.json';
 import frNav from './locales/fr/nav.json';
 import frNightAudit from './locales/fr/nightAudit.json';
 import frReservations from './locales/fr/reservations.json';
@@ -66,6 +68,7 @@ void i18n.use(initReactI18next).init({
       frontDesk: frFrontDesk,
       inventory: frInventory,
       loyalty: frLoyalty,
+      messages: frMessages,
       nav: frNav,
       nightAudit: frNightAudit,
       onboarding: frOnboarding,
@@ -93,6 +96,7 @@ void i18n.use(initReactI18next).init({
       frontDesk: enFrontDesk,
       inventory: enInventory,
       loyalty: enLoyalty,
+      messages: enMessages,
       nav: enNav,
       nightAudit: enNightAudit,
       onboarding: enOnboarding,
@@ -123,6 +127,7 @@ void i18n.use(initReactI18next).init({
     'errors',
     'frontDesk',
     'loyalty',
+    'messages',
     'nav',
     'operations',
     'portalDesk',

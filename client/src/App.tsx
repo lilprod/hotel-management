@@ -39,6 +39,8 @@ import { SpaPage } from './spa/SpaPage';
 import { KioskPage } from './staff/KioskPage';
 import { StaffPage } from './staff/StaffPage';
 import { PortalDeskPage } from './portal-desk/PortalDeskPage';
+import { MessagesPage } from './messaging/MessagesPage';
+import { NotificationPreferencesPage } from './messaging/NotificationPreferencesPage';
 import { TasksPage } from './tasks/TasksPage';
 import { RestaurantPage } from './restaurant/RestaurantPage';
 import { WaitlistPage } from './reservations/WaitlistPage';
@@ -140,6 +142,12 @@ function moduleElement(m: (typeof modules)[number]) {
     return (
       <Guard {...guard}>
         <TasksPage />
+      </Guard>
+    );
+  if (m.key === 'messages')
+    return (
+      <Guard {...guard}>
+        <MessagesPage />
       </Guard>
     );
   if (m.key === 'activities')
@@ -272,6 +280,14 @@ export function App() {
           >
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="/account" element={<AccountPage />} />
+            <Route
+              path="/account/notifications"
+              element={
+                <Guard permission="messaging.read">
+                  <NotificationPreferencesPage />
+                </Guard>
+              }
+            />
             <Route path="/onboarding" element={<OnboardingPage />} />
             <Route
               path="/reservations/new"

@@ -6,7 +6,7 @@ import {
   PlusOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import { Badge, Button, Dropdown, Grid, Space } from 'antd';
+import { Button, Dropdown, Grid, Space } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
@@ -15,6 +15,7 @@ import { LanguageSwitch, ThemeToggle, useSessionStore } from '@hm/ui';
 import { logout } from '../auth/session';
 import { useCan } from '../auth/useCan';
 import { SUBSCRIPTION_PATH } from '../billing/common';
+import { NOTIFICATION_PREFERENCES_PATH, NotificationBell } from '../messaging/NotificationBell';
 
 export function HeaderBar() {
   const { t } = useTranslation();
@@ -76,14 +77,15 @@ export function HeaderBar() {
       )}
       <LanguageSwitch label={t('language')} />
       <ThemeToggle label={t('toggleTheme')} />
-      <Badge dot offset={[-6, 6]}>
-        <Button type="text" icon={<BellOutlined />} aria-label={t('notifications')} />
-      </Badge>
+      <NotificationBell />
       <Dropdown
         trigger={['click']}
         menu={{
           items: [
             { key: 'profile', label: t('profile'), icon: <UserOutlined /> },
+            ...(can('messaging.read')
+              ? [{ key: 'notifications', label: t('messages:prefs.title'), icon: <BellOutlined /> }]
+              : []),
             ...(can('billing.manage')
               ? [
                   {
@@ -98,6 +100,7 @@ export function HeaderBar() {
           ],
           onClick: ({ key }) => {
             if (key === 'profile') navigate('/account');
+            if (key === 'notifications') navigate(NOTIFICATION_PREFERENCES_PATH);
             if (key === 'subscription') navigate(SUBSCRIPTION_PATH);
             if (key === 'logout') void logout().then(() => navigate('/login'));
           },

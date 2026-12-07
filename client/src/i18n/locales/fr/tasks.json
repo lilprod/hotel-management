@@ -9,7 +9,12 @@
   "scope": "Affichage",
   "scopes": { "mine": "Mes tâches", "department": "Mon département", "all": "Toutes" },
   "status": "Statut",
-  "statuses": { "TODO": "À faire", "IN_PROGRESS": "En cours", "DONE": "Terminée", "CANCELLED": "Annulée" },
+  "statuses": {
+    "TODO": "À faire",
+    "IN_PROGRESS": "En cours",
+    "DONE": "Terminée",
+    "CANCELLED": "Annulée"
+  },
   "openOnly": "Filtre d'ouverture",
   "open": "Ouvertes",
   "everything": "Toutes",

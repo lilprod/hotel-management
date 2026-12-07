@@ -1,4 +1,4 @@
-import { Layout, Menu, Tag, theme as antTheme } from 'antd';
+import { Badge, Layout, Menu, Tag, theme as antTheme } from 'antd';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 
@@ -11,6 +11,8 @@ export interface ShellNavItem {
   label: string;
   icon?: ReactNode;
   path: string;
+  /** Optional counter shown next to the label (e.g. unread messages). */
+  badge?: number;
 }
 
 export interface AppShellProps {
@@ -146,7 +148,20 @@ export function AppShell({
             theme="dark"
             mode="inline"
             selectedKeys={selectedKey ? [selectedKey] : []}
-            items={items.map((i) => ({ key: i.key, icon: i.icon, label: i.label }))}
+            items={items.map((i) => ({
+              key: i.key,
+              icon: i.icon,
+              label: i.badge ? (
+                <span
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+                >
+                  <span>{i.label}</span>
+                  <Badge count={i.badge} overflowCount={99} size="small" />
+                </span>
+              ) : (
+                i.label
+              ),
+            }))}
             onClick={({ key }) => {
               const item = items.find((i) => i.key === key);
               if (item) onNavigate(item.path);

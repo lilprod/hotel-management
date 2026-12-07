@@ -280,7 +280,15 @@
     "everyDay": "Every day at {{time}}",
     "everyWeek": "Every {{day}} at {{time}}",
     "everyMonth": "On day {{day}} of each month at {{time}}",
-    "day": { "1": "Monday", "2": "Tuesday", "3": "Wednesday", "4": "Thursday", "5": "Friday", "6": "Saturday", "7": "Sunday" },
+    "day": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
     "next": "Next send",
     "active": "Active",
     "history": "Send history",

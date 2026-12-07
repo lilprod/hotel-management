@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { AppShell, filterModules, useSessionStore } from '@hm/ui';
 
+import { useUnreadMessages } from '../messaging/api';
 import { modules } from '../modules';
 import { BillingBanners } from './BillingBanners';
 import { HeaderBar } from './HeaderBar';
@@ -19,6 +20,7 @@ export function ShellLayout() {
   const permissions = useSessionStore((s) => s.permissions);
 
   const visible = filterModules(modules, { features, permissions });
+  const unread = useUnreadMessages(visible.some((m) => m.key === 'messages'));
   const current = [...modules]
     .sort((a, b) => b.path.length - a.path.length)
     .find((m) => pathname === m.path || pathname.startsWith(`${m.path}/`));
@@ -33,6 +35,7 @@ export function ShellLayout() {
         label: t(m.labelKey),
         icon: m.icon,
         path: m.path,
+        ...(m.key === 'messages' && unread > 0 ? { badge: unread } : {}),
       }))}
       selectedKey={current?.key}
       onNavigate={(path) => navigate(path)}

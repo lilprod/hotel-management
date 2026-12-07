@@ -129,3 +129,69 @@ export function useRealtimeEvents(
     };
   }, [key]);
 }
+
+/**
+ * Like `useRealtimeEvents`, but also listens to the bare events the server emits straight to a
+ * user or conversation room (`message.created`, `conversation.updated`, `notification.created`...).
+ */
+export function useSocketEvents(
+  types: readonly string[],
+  onEvent: (type: string, payload: Record<string, unknown>) => void,
+): void {
+  const cb = useRef(onEvent);
+  useEffect(() => {
+    cb.current = onEvent;
+  });
+  const key = types.join('|');
+  useEffect(() => {
+    if (!key) return;
+    const names = key.split('|');
+    const s = acquire();
+    const onEnvelope = (msg: { type?: string; payload?: Record<string, unknown> }) => {
+      if (msg?.type && names.includes(msg.type)) cb.current(msg.type, msg.payload ?? {});
+    };
+    const bare = new Map(
+      names.map((n) => [n, (payload?: Record<string, unknown>) => cb.current(n, payload ?? {})]),
+    );
+    s.on(ENVELOPE, onEnvelope);
+    for (const [n, h] of bare) s.on(n, h);
+    return () => {
+      s.off(ENVELOPE, onEnvelope);
+      for (const [n, h] of bare) s.off(n, h);
+      release();
+    };
+  }, [key]);
+}
+
+/** Typing indicator: the returned function tells the other members (throttled to one per 2 s). */
+export function useTyping(
+  conversationId: string | null,
+  onTyping: (userId: string) => void,
+): () => void {
+  const cb = useRef(onTyping);
+  useEffect(() => {
+    cb.current = onTyping;
+  });
+  const last = useRef(0);
+  const sock = useRef<Socket | null>(null);
+  useEffect(() => {
+    if (!conversationId) return;
+    const s = acquire();
+    sock.current = s;
+    const h = (p?: { conversationId?: string; userId?: string }) => {
+      if (p?.conversationId === conversationId && p.userId) cb.current(p.userId);
+    };
+    s.on('conversation.typing', h);
+    return () => {
+      s.off('conversation.typing', h);
+      sock.current = null;
+      release();
+    };
+  }, [conversationId]);
+  return () => {
+    const now = Date.now();
+    if (!conversationId || !sock.current || now - last.current < 2_000) return;
+    last.current = now;
+    sock.current.emit?.('typing', { conversationId }, () => undefined);
+  };
+}
