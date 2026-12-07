@@ -3,10 +3,11 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { meGet, mePost, newIdempotencyKey, qk } from '../../api/portal';
-import type { GuestRequest, StayView } from '../../api/portal';
+import type { GuestRequest, StayServices as Services, StayView } from '../../api/portal';
 import { useApiError } from '../../auth/useApiError';
 import { useGuestEvents } from '../../realtime';
 import { AccountShell, shortDate } from './AccountShell';
+import { StayServices } from './StayServices';
 
 type RequestType = GuestRequest['type'];
 const TYPES: RequestType[] = ['ROOM_SERVICE', 'AMENITY', 'MAINTENANCE', 'OTHER'];
@@ -18,7 +19,7 @@ export function StayPage() {
   const qc = useQueryClient();
   const stay = useQuery({
     queryKey: qk.stay,
-    queryFn: () => meGet<{ stay: StayView | null }>('/stay'),
+    queryFn: () => meGet<{ stay: StayView | null; services?: Services }>('/stay'),
   });
   const active = !!stay.data?.stay;
   const requests = useQuery({
@@ -65,6 +66,10 @@ export function StayPage() {
               departure: shortDate(stay.data.stay.departure, i18n.language),
             })}
           </p>
+          <StayServices
+            services={stay.data.services}
+            tz={stay.data.stay.timezone ?? 'Africa/Lome'}
+          />
           <form
             className="panel"
             aria-label={t('stay.new')}

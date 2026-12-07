@@ -90,6 +90,32 @@
       "IN_PROGRESS": "En cours",
       "DONE": "Terminée",
       "CANCELLED": "Annulée"
+    },
+    "services": "Réserver pendant le séjour",
+    "choose": "Choisir…",
+    "date": "Date",
+    "slots": "Horaires disponibles",
+    "noSlots": "Aucun horaire disponible ce jour-là.",
+    "confirm": "Confirmer la réservation",
+    "spa": {
+      "title": "Un soin au spa",
+      "service": "Soin",
+      "billing": "Le soin ({{price}}) sera ajouté à la note de votre chambre après la séance.",
+      "done": "Soin confirmé, {{day}} à {{time}}. Il sera ajouté à la note de votre chambre."
+    },
+    "table": {
+      "title": "Une table au restaurant",
+      "outlet": "Restaurant",
+      "party": "Nombre de personnes",
+      "done": "Table réservée pour {{count}} personne(s), {{day}} à {{time}}."
+    },
+    "activity": {
+      "title": "Une activité",
+      "slots": "Activités à venir",
+      "people": "Nombre de participants",
+      "billing": "{{total}} ajoutés tout de suite à la note de votre chambre.",
+      "done": "Activité réservée.",
+      "doneCharged": "Activité réservée. Le montant est ajouté à la note de votre chambre."
     }
   },
   "billing": {

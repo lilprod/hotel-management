@@ -627,6 +627,9 @@ describe('stay services (PC-04)', () => {
     const stay = await portal(A, 'get', '/me/stay', tok);
     expect(stay.status, JSON.stringify(stay.body)).toBe(200);
     expect(stay.body.stay).not.toBeNull();
+    // slots are displayed in the establishment timezone; services follow the plan
+    expect(stay.body.stay.timezone).toBeTruthy();
+    expect(stay.body.services).toMatchObject({ spa: false, restaurant: false, activities: false });
 
     const created = await portal(A, 'post', '/me/requests', tok)
       .set('Idempotency-Key', key())

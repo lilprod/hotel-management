@@ -14,7 +14,7 @@ import {
   cancelAppointment,
   createAppointment,
 } from '../spa/appointments.js';
-import { cancelBooking, createBooking } from '../spa/activities.js';
+import { cancelBooking, chargeBooking, createBooking } from '../spa/activities.js';
 import { assertFeature, notYours, type PortalSession } from './context.js';
 import { publishGuestRequestCreated } from './events.js';
 import type {
@@ -91,7 +91,16 @@ export async function stayOverview(s: PortalSession) {
     has('activities'),
     has('lodging.core'),
   ]);
-  return { stay, services: { restaurant, spa, activities, maintenance } };
+  const property = stay
+    ? await s.ctx.db.property.findFirst({
+        where: { id: stay.propertyId },
+        select: { timezone: true },
+      })
+    : null;
+  return {
+    stay: stay ? { ...stay, timezone: property?.timezone ?? 'Africa/Lome' } : null,
+    services: { restaurant, spa, activities, maintenance },
+  };
 }
 
 // ───────────────────────────── guest requests ─────────────────────────────
@@ -439,13 +448,19 @@ export async function activitySlots(s: PortalSession, q: z.infer<typeof activity
 export async function bookActivity(s: PortalSession, body: z.infer<typeof activityBookingBody>) {
   await assertFeature(s.ctx.services, s.tenantId, 'activities');
   const stay = await currentStay(s);
-  return createBooking(s.ctx, {
+  const booked = await createBooking(s.ctx, {
     slotId: body.slotId,
     guestId: s.guestId,
     participants: body.participants,
     ...(stay ? { stayId: stay.stayId } : {}),
     ...(body.notes ? { notes: body.notes } : {}),
   } as never);
+  // In house: the price goes on the room folio at once (the guest is told so before confirming).
+  if (stay && (booked.amount ?? 0) > 0) {
+    const charged = await chargeBooking(s.ctx, booked.id, { stayId: stay.stayId });
+    return { ...charged.booking, chargedToRoom: true };
+  }
+  return { ...booked, chargedToRoom: false };
 }
 
 export async function listActivityBookings(s: PortalSession) {

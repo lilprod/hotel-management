@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -345,5 +345,143 @@ describe('account area', () => {
       expect(await runAxe(container), path).toEqual([]);
       unmount();
     }
+  });
+});
+
+describe('in-stay bookings', () => {
+  const confirmIn = (title: string) =>
+    within(screen.getByRole('region', { name: title })).getByRole('button', {
+      name: 'Confirmer la réservation',
+    });
+  const STAY = {
+    stayId: 's1',
+    propertyId: 'p1',
+    reservationId: 'r1',
+    roomNumber: '204',
+    departure: '2026-12-22',
+    timezone: 'Africa/Lome',
+  };
+  const stayApi = (services: Record<string, boolean>) => [
+    ...base,
+    (c: { path: string }) =>
+      c.path === '/me/stay' ? json(200, { stay: STAY, services }) : undefined,
+    (c: { path: string; method: string }) =>
+      c.method === 'GET' && c.path === '/me/requests' ? json(200, { items: [] }) : undefined,
+  ];
+
+  it('shows only the sections of the plan', async () => {
+    signIn();
+    stubApi(stayApi({ restaurant: false, spa: false, activities: false }));
+    renderApp('/account/stay');
+    await screen.findByText("Une demande à l'hôtel");
+    expect(screen.queryByText('Un soin au spa')).not.toBeInTheDocument();
+    expect(screen.queryByText('Une table au restaurant')).not.toBeInTheDocument();
+  });
+
+  it('books a spa treatment, a table and an activity with the available slots', async () => {
+    signIn();
+    const calls = stubApi([
+      ...stayApi({ restaurant: true, spa: true, activities: true }),
+      (c) =>
+        c.path === '/me/spa/services'
+          ? json(200, {
+              items: [
+                {
+                  id: 'sv1',
+                  name: 'Massage',
+                  description: null,
+                  durationMin: 60,
+                  price: 25000,
+                  currency: 'XOF',
+                },
+              ],
+            })
+          : undefined,
+      (c) =>
+        c.path === '/me/spa/slots'
+          ? json(200, { slots: ['2026-12-21T10:00:00.000Z', '2026-12-21T11:00:00.000Z'] })
+          : undefined,
+      (c) =>
+        c.method === 'POST' && c.path === '/me/spa/appointments'
+          ? json(201, { id: 'a1', startAt: '2026-12-21T10:00:00.000Z', chargedToRoom: true })
+          : undefined,
+      (c) =>
+        c.path === '/me/restaurant/outlets'
+          ? json(200, { items: [{ id: 'o1', name: 'Le Jardin', type: 'RESTAURANT', menu: [] }] })
+          : undefined,
+      (c) =>
+        c.path === '/me/restaurant/slots'
+          ? json(200, {
+              resident: true,
+              slots: [{ startAt: '2026-12-21T19:30:00.000Z', endAt: '2026-12-21T21:00:00.000Z' }],
+            })
+          : undefined,
+      (c) =>
+        c.method === 'POST' && c.path === '/me/restaurant/bookings'
+          ? json(201, { id: 't1', startAt: '2026-12-21T19:30:00.000Z' })
+          : undefined,
+      (c) =>
+        c.path === '/me/activities/slots'
+          ? json(200, {
+              items: [
+                {
+                  id: 'as1',
+                  activityId: 'ac1',
+                  name: 'Kayak',
+                  startAt: '2026-12-21T15:00:00.000Z',
+                  endAt: '2026-12-21T17:00:00.000Z',
+                  remaining: 6,
+                  pricePerPerson: 8000,
+                  currency: 'XOF',
+                },
+              ],
+            })
+          : undefined,
+      (c) =>
+        c.method === 'POST' && c.path === '/me/activities/bookings'
+          ? json(201, { id: 'b1', chargedToRoom: true })
+          : undefined,
+    ]);
+    const user = userEvent.setup();
+    const { container } = renderApp('/account/stay');
+    await screen.findByText('Un soin au spa');
+
+    await user.selectOptions(await screen.findByLabelText('Soin'), 'sv1');
+    await user.click(await screen.findByLabelText('10:00'));
+    await user.click(confirmIn('Un soin au spa'));
+    expect(await screen.findByText(/Soin confirmé/)).toBeInTheDocument();
+    expect(calls.find((c) => c.path === '/me/spa/appointments')!.body).toMatchObject({
+      serviceId: 'sv1',
+      startAt: '2026-12-21T10:00:00.000Z',
+    });
+
+    await user.selectOptions(screen.getByLabelText('Restaurant'), 'o1');
+    await user.click(await screen.findByLabelText('19:30'));
+    await user.click(confirmIn('Une table au restaurant'));
+    expect(await screen.findByText(/Table réservée pour 2/)).toBeInTheDocument();
+
+    await user.click(await screen.findByLabelText(/Kayak/));
+    await user.type(screen.getByLabelText('Nombre de participants'), '{Backspace}3');
+    expect(screen.getByText(/ajoutés tout de suite/)).toBeInTheDocument();
+    await user.click(confirmIn('Une activité'));
+    expect(await screen.findByText(/Activité réservée\. Le montant/)).toBeInTheDocument();
+    expect(calls.find((c) => c.path === '/me/activities/bookings')!.body).toMatchObject({
+      slotId: 'as1',
+      participants: 3,
+    });
+    expect(await runAxe(container)).toEqual([]);
+  });
+
+  it('is available in English', async () => {
+    signIn();
+    useUiStore.setState({ language: 'en' });
+    await i18n.changeLanguage('en');
+    stubApi([
+      ...stayApi({ restaurant: false, spa: true, activities: false }),
+      (c) => (c.path === '/me/spa/services' ? json(200, { items: [] }) : undefined),
+    ]);
+    renderApp('/account/stay');
+    expect(await screen.findByText('A spa treatment')).toBeInTheDocument();
+    expect(screen.getByLabelText('Treatment')).toBeInTheDocument();
   });
 });

@@ -90,6 +90,32 @@
       "IN_PROGRESS": "In progress",
       "DONE": "Done",
       "CANCELLED": "Cancelled"
+    },
+    "services": "Book during your stay",
+    "choose": "Choose…",
+    "date": "Date",
+    "slots": "Available times",
+    "noSlots": "No time available that day.",
+    "confirm": "Confirm booking",
+    "spa": {
+      "title": "A spa treatment",
+      "service": "Treatment",
+      "billing": "The treatment ({{price}}) will be added to your room bill after the session.",
+      "done": "Treatment confirmed, {{day}} at {{time}}. It will be added to your room bill."
+    },
+    "table": {
+      "title": "A table at the restaurant",
+      "outlet": "Restaurant",
+      "party": "Number of guests",
+      "done": "Table booked for {{count}} guest(s), {{day}} at {{time}}."
+    },
+    "activity": {
+      "title": "An activity",
+      "slots": "Upcoming activities",
+      "people": "Number of participants",
+      "billing": "{{total}} added to your room bill right away.",
+      "done": "Activity booked.",
+      "doneCharged": "Activity booked. The amount is added to your room bill."
     }
   },
   "billing": {

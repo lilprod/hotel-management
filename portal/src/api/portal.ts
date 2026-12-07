@@ -358,6 +358,39 @@ export interface StayView {
   reservationId: string;
   roomNumber: string | null;
   departure: string;
+  /** Establishment timezone: slot times are shown in it. */
+  timezone?: string;
+}
+
+export interface StayServices {
+  restaurant: boolean;
+  spa: boolean;
+  activities: boolean;
+}
+
+export interface SpaTreatment {
+  id: string;
+  name: string;
+  description: string | null;
+  durationMin: number;
+  price: number;
+  currency: string;
+}
+
+export interface TableOutlet {
+  id: string;
+  name: string;
+  type: string;
+}
+
+export interface ActivitySlot {
+  id: string;
+  name: string;
+  startAt: string;
+  endAt: string;
+  remaining: number;
+  pricePerPerson: number;
+  currency: string;
 }
 
 export interface GuestRequest {
