@@ -42,10 +42,13 @@ const MEDIUM_FEATURES: readonly FeatureKey[] = [
   'security.custom_roles',
   'security.ip_restriction',
   'sms',
+  // L22a (EX-50): SYSCOHADA journal exports. The monthly closing (EX-55) is not gated.
+  'accounting_export',
 ];
 
-// Premium: every core feature. Extra (doc 08) features are add-ons / rollouts, not in default plans.
-const PREMIUM_FEATURES: readonly FeatureKey[] = [...CORE_FEATURE_KEYS];
+// Premium: every core feature, plus the extra (doc 08) features its matrix includes. Other extra
+// features are add-ons / rollouts, not in default plans.
+const PREMIUM_FEATURES: readonly FeatureKey[] = [...CORE_FEATURE_KEYS, 'accounting_export'];
 
 export const DEFAULT_PLANS: Record<DefaultPlanCode, PlanDefinition> = {
   STANDARD: {

@@ -40,6 +40,10 @@ describe('default plan matrix', () => {
     expect(med).not.toContain('reports.scheduled');
     expect(med).not.toContain('branding.custom_domain');
     expect(DEFAULT_PLANS.PREMIUM.features).toContain('api');
+    // L22a: SYSCOHADA export Medium+ (EX-50).
+    expect(std).not.toContain('accounting_export');
+    expect(med).toContain('accounting_export');
+    expect(DEFAULT_PLANS.PREMIUM.features).toContain('accounting_export');
     expect(DEFAULT_PLANS.PREMIUM.quotas.units).toBeNull();
     expect(DEFAULT_PLANS.STANDARD.quotas).toMatchObject({ properties: 1, units: 20, users: 5 });
   });

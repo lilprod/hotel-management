@@ -88,7 +88,10 @@ export const PERMISSION_CATALOG = {
   // Read-only product catalogue (product picker when posting a charge).
   catalog: ['read'],
   imports: ['read', 'run'],
-  accounting: ['read', 'manage', 'export'],
+  // L22a: `configure` = chart of accounts and mappings, `export` = SYSCOHADA journals (plan feature
+  // `accounting_export`), `close` = monthly closing (every plan), `reopen` = sensitive, audited.
+  // `manage` is kept for existing custom roles and is equivalent to `configure`.
+  accounting: ['read', 'manage', 'export', 'configure', 'close', 'reopen'],
   audit: ['read', 'export'],
   integrations: ['read', 'manage'],
 } as const satisfies Record<string, readonly string[]>;
@@ -127,6 +130,7 @@ export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
   'billing.manage',
   'guests.export',
   'analytics.staff',
+  'accounting.reopen',
 ];
 
 export function isSensitivePermission(permission: string): boolean {
@@ -226,6 +230,8 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'users.read',
     'settings.read',
     'audit.read',
+    // L22a: the accounting entries and closings are visible, not configured nor exported.
+    'accounting.read',
   ],
   FRONT_DESK: [
     'reservations.*',
@@ -316,5 +322,10 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly string[]> =
     'city_ledger.*',
     'exports.*',
     'loyalty.read',
+    // L22a: chart of accounts, mappings, journal exports and monthly closing; no reopening.
+    'accounting.read',
+    'accounting.configure',
+    'accounting.export',
+    'accounting.close',
   ],
 };
