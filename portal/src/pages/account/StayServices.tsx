@@ -33,7 +33,7 @@ function dayIn(iso: string, tz: string, lang: string) {
 
 interface PickerProps {
   legend: string;
-  slots: { value: string; label: string }[];
+  slots: { value: string; label: ReactNode }[];
   value: string;
   onChange: (v: string) => void;
   empty: string;
@@ -361,7 +361,13 @@ function ActivityFlow({ tz }: Ctx) {
         legend={t('stay.activity.slots')}
         slots={(slots.data?.items ?? []).map((x) => ({
           value: x.id,
-          label: `${x.name} · ${dayIn(x.startAt, tz, i18n.language)} ${timeIn(x.startAt, tz, i18n.language)}`,
+          label: (
+            <>
+              <strong>{x.name}</strong>
+              <br />
+              {dayIn(x.startAt, tz, i18n.language)} · {timeIn(x.startAt, tz, i18n.language)}
+            </>
+          ),
         }))}
         value={slotId}
         onChange={(v) => {

@@ -102,6 +102,38 @@
 /* In-stay bookings: slots are large touch targets, one column on phones. */
 .stay-service {
   max-width: 40rem;
+  min-width: 0;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+}
+.stay-service > *,
+.stay-service .field {
+  min-width: 0;
+}
+.stay-service select,
+.stay-service input[type='date'],
+.stay-service input[type='number'] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  text-overflow: ellipsis;
+}
+.stay-service select {
+  min-height: 50px;
+  padding: 0 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.stay-service input[type='date'],
+.stay-service input[type='number'] {
+  min-height: 50px;
+  padding: 0 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
 }
 .slots {
   border: 0;
@@ -161,4 +193,11 @@
   .stay-service {
     padding: 0.85rem;
   }
+}
+
+.slot strong {
+  font-weight: 600;
+}
+.slot-grid:has(.slot strong) {
+  grid-template-columns: 1fr;
 }
