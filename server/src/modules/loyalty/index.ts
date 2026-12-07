@@ -1,6 +1,7 @@
 import { defineModule } from '../../core/module.js';
 import { loyaltyExpiryDispatchJob, loyaltyExpiryJob } from './jobs.js';
 import { loyaltyRouter } from './routes.js';
+import { loyaltySettings } from './tier-discount.js';
 
 export {
   earnForInvoice,
@@ -18,6 +19,7 @@ export {
   LOYALTY_QUEUE,
 } from './jobs.js';
 export * as loyaltyRules from './rules.js';
+export { installLoyaltyHooks, loyaltySettings } from './tier-discount.js';
 
 /**
  * Loyalty (OP-31, L9b): program and tiers, immutable points ledger, earning at invoice issue,
@@ -29,5 +31,6 @@ export const loyaltyModule = defineModule({
   router: { t: loyaltyRouter },
   permissions: ['loyalty.read', 'loyalty.manage', 'loyalty.adjust'],
   features: ['loyalty'],
+  settings: Object.values(loyaltySettings),
   jobs: [loyaltyExpiryJob, loyaltyExpiryDispatchJob],
 });

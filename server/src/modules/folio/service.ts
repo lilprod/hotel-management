@@ -448,6 +448,13 @@ function taxFailure(e: unknown): never {
 }
 
 /** Writes a charge line and its tax lines (one line per tax, linked by `source_id`). */
+export type ChargeHook = (ctx: FCtx, tx: Tx, folio: FolioRow, line: LineRow) => Promise<void>;
+const chargeHooks: ChargeHook[] = [];
+/** Registers a reaction to the creation of a charge (loyalty tier discount…), in its transaction. */
+export function onChargePosted(hook: ChargeHook): void {
+  chargeHooks.push(hook);
+}
+
 export async function insertCharge(
   ctx: FCtx,
   tx: Tx,
@@ -508,6 +515,7 @@ export async function insertCharge(
         createdBy: ctx.actorId,
       },
     });
+  for (const hook of chargeHooks) await hook(ctx, tx, folio, base);
   return base;
 }
 
@@ -772,6 +780,94 @@ export interface DiscountInput {
   reason: string;
 }
 
+/**
+ * Discount on a charge inside a transaction: reduces its HT base and its percentage taxes (one
+ * DISCOUNT line + tax lines, reversible like any line). Shared by the manual discount and the
+ * automatic loyalty-tier discount.
+ */
+export async function discountInTx(
+  ctx: FCtx,
+  tx: Tx,
+  folio: FolioRow,
+  target: LineRow,
+  input: DiscountInput & { businessDate?: string | undefined; sourceType?: string | undefined },
+): Promise<{ line: LineRow; ttc: bigint }> {
+  if (!isLive(target) || target.type === 'TAX' || target.type === 'DISCOUNT' || target.amount <= 0n)
+    throw conflict('Only a live positive charge can be discounted', {
+      reason: 'NOT_DISCOUNTABLE',
+    });
+  const taxes = await taxesByCode(tx, folio.propertyId);
+  const group = await lineGroup(tx, folio.id, target);
+  const own = group.filter((l) => l.type === 'TAX' && l.sourceId === target.id);
+  const pct = own.filter((l) => taxes.get(l.departmentCode ?? '')?.type === 'PERCENT');
+  const ttc = target.amount + pct.reduce((s, l) => s + l.amount, 0n);
+  const already = group
+    .filter((l) => l.type === 'DISCOUNT' || (l.type === 'TAX' && l.sourceId !== target.id))
+    .reduce((s, l) => s + l.amount, 0n);
+  const remaining = ttc + already;
+  const amount =
+    input.amount !== undefined
+      ? BigInt(input.amount)
+      : mulDivRound(ttc, BigInt(Math.round((input.percent ?? 0) * 100)), 10_000n);
+  if (amount <= 0n) throw invalid('amount', 'The discount must be positive');
+  if (amount > remaining)
+    throw invalid(
+      'amount',
+      `The discount exceeds the remaining amount of the line (${remaining})`,
+      'TOO_LARGE',
+    );
+  const split = splitProportional(amount, {
+    net: target.amount,
+    taxes: pct.map((l) => l.amount),
+  });
+  const prop = await loadProperty(tx, folio.propertyId);
+  const businessDate = input.businessDate ?? prop.businessDate;
+  await assertDayOpen(tx, folio.propertyId, businessDate);
+  const day = parseDay(businessDate);
+  const d = await tx.folioLine.create({
+    data: {
+      tenantId: ctx.tenantId,
+      propertyId: folio.propertyId,
+      folioId: folio.id,
+      businessDate: day,
+      type: 'DISCOUNT',
+      departmentCode: target.departmentCode ?? DEPT.discount,
+      label: `Remise sur ${target.label} : ${input.reason}`.slice(0, 250),
+      reason: input.reason.slice(0, 200),
+      qty: '1',
+      currency: folio.currency,
+      unitAmount: -split.net,
+      amount: -split.net,
+      taxAmount: -split.taxes.reduce((s, x) => s + x, 0n),
+      sourceType: input.sourceType ?? SRC.discount,
+      sourceId: target.id,
+      createdBy: ctx.actorId,
+    },
+    include: lineInclude,
+  });
+  for (const [i, l] of pct.entries())
+    if (split.taxes[i] !== 0n)
+      await tx.folioLine.create({
+        data: {
+          tenantId: ctx.tenantId,
+          propertyId: folio.propertyId,
+          folioId: folio.id,
+          businessDate: day,
+          type: 'TAX',
+          departmentCode: l.departmentCode,
+          label: l.label,
+          qty: '1',
+          currency: folio.currency,
+          unitAmount: -split.taxes[i]!,
+          amount: -split.taxes[i]!,
+          sourceType: SRC.tax,
+          sourceId: d.id,
+          createdBy: ctx.actorId,
+        },
+      });
+  return { line: d, ttc: amount };
+}
+
 /** Discount on a charge (folio.discount, reason): reduces its HT base and its percentage taxes. */
 export async function postDiscount(ctx: FCtx, folioId: string, input: DiscountInput) {
   const f0 = await loadFolio(ctx, folioId);
@@ -779,89 +875,13 @@ export async function postDiscount(ctx: FCtx, folioId: string, input: DiscountIn
     const folio = await lockFolio(tx, f0.id);
     assertOpen(folio);
     const target = await loadLine(tx, folio.id, input.lineId);
-    if (
-      !isLive(target) ||
-      target.type === 'TAX' ||
-      target.type === 'DISCOUNT' ||
-      target.amount <= 0n
-    )
-      throw conflict('Only a live positive charge can be discounted', {
-        reason: 'NOT_DISCOUNTABLE',
-      });
-    const taxes = await taxesByCode(tx, folio.propertyId);
-    const group = await lineGroup(tx, folio.id, target);
-    const own = group.filter((l) => l.type === 'TAX' && l.sourceId === target.id);
-    const pct = own.filter((l) => taxes.get(l.departmentCode ?? '')?.type === 'PERCENT');
-    const ttc = target.amount + pct.reduce((s, l) => s + l.amount, 0n);
-    const already = group
-      .filter((l) => l.type === 'DISCOUNT' || (l.type === 'TAX' && l.sourceId !== target.id))
-      .reduce((s, l) => s + l.amount, 0n);
-    const remaining = ttc + already;
-    const amount =
-      input.amount !== undefined
-        ? BigInt(input.amount)
-        : mulDivRound(ttc, BigInt(Math.round((input.percent ?? 0) * 100)), 10_000n);
-    if (amount <= 0n) throw invalid('amount', 'The discount must be positive');
-    if (amount > remaining)
-      throw invalid(
-        'amount',
-        `The discount exceeds the remaining amount of the line (${remaining})`,
-        'TOO_LARGE',
-      );
-    const split = splitProportional(amount, {
-      net: target.amount,
-      taxes: pct.map((l) => l.amount),
-    });
-    const prop = await loadProperty(tx, folio.propertyId);
-    await assertDayOpen(tx, folio.propertyId, prop.businessDate);
-    const day = parseDay(prop.businessDate);
-    const d = await tx.folioLine.create({
-      data: {
-        tenantId: ctx.tenantId,
-        propertyId: folio.propertyId,
-        folioId: folio.id,
-        businessDate: day,
-        type: 'DISCOUNT',
-        departmentCode: target.departmentCode ?? DEPT.discount,
-        label: `Remise sur ${target.label} : ${input.reason}`.slice(0, 250),
-        reason: input.reason.slice(0, 200),
-        qty: '1',
-        currency: folio.currency,
-        unitAmount: -split.net,
-        amount: -split.net,
-        taxAmount: -split.taxes.reduce((s, x) => s + x, 0n),
-        sourceType: SRC.discount,
-        sourceId: target.id,
-        createdBy: ctx.actorId,
-      },
-      include: lineInclude,
-    });
-    for (const [i, l] of pct.entries())
-      if (split.taxes[i] !== 0n)
-        await tx.folioLine.create({
-          data: {
-            tenantId: ctx.tenantId,
-            propertyId: folio.propertyId,
-            folioId: folio.id,
-            businessDate: day,
-            type: 'TAX',
-            departmentCode: l.departmentCode,
-            label: l.label,
-            qty: '1',
-            currency: folio.currency,
-            unitAmount: -split.taxes[i]!,
-            amount: -split.taxes[i]!,
-            sourceType: SRC.tax,
-            sourceId: d.id,
-            createdBy: ctx.actorId,
-          },
-        });
+    const { line: d, ttc } = await discountInTx(ctx, tx, folio, target, input);
     await finishPosting(ctx, tx, folio, 'discount_posted', { lineId: d.id });
     await ctx.audit({
       action: 'folio.discount',
       entity: 'folio_line',
       entityId: d.id,
-      after: { ...toLine(d), reason: input.reason, targetLineId: target.id, ttc: num(amount) },
+      after: { ...toLine(d), reason: input.reason, targetLineId: target.id, ttc: num(ttc) },
     });
     return d.id;
   }, TX_OPTS);

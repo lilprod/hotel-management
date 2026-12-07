@@ -67,6 +67,7 @@ interface StayOpts {
   f?: TenantFixture;
   s?: LodgingSeed;
   status?: 'CHECKED_IN' | 'CHECKED_OUT';
+  guestId?: string;
 }
 
 /** A one-night stay written directly; its night (price + TVA 18 %) is posted on its folio. */
@@ -75,9 +76,11 @@ async function stay(o: StayOpts = {}) {
   const s = o.s ?? SA;
   const price = o.price ?? 30_000;
   const { admin } = env.services;
-  const guest = await admin.guest.create({
-    data: { tenantId: f.tenantId, firstName: 'Ama', lastName: `Koffi${uniq()}` },
-  });
+  const guest = o.guestId
+    ? { id: o.guestId }
+    : await admin.guest.create({
+        data: { tenantId: f.tenantId, firstName: 'Ama', lastName: `Koffi${uniq()}` },
+      });
   const r = await admin.reservation.create({
     data: {
       tenantId: f.tenantId,
@@ -460,6 +463,68 @@ describe('earning at invoice issue', () => {
     expect(
       (await env.services.admin.guest.findUniqueOrThrow({ where: { id: st.guestId } })).vip,
     ).toBe(true);
+  });
+});
+
+// ───────────────────────────── tier discount ─────────────────────────────
+
+describe('automatic tier discount on the folio', () => {
+  it('discounts the room night of a Gold guest with a traced, reversible line; per-tenant setting', async () => {
+    const m = await member(0);
+    const gold = await env.services.admin.loyaltyTier.findFirstOrThrow({
+      where: { tenantId: A.tenantId, code: 'GOLD' },
+    });
+    await env.services.admin.loyaltyAccount.update({
+      where: { id: m.accountId },
+      data: { tierId: gold.id },
+    });
+    const full = (await folioOf(m.folioId)).balance; // posted before the enrolment: no discount
+    expect(full).toBeGreaterThan(0);
+
+    const st = await stay({ guestId: m.guestId });
+    const f = await folioOf(st.folioId);
+    const disc = f.lines.filter((l) => l.type === 'DISCOUNT');
+    expect(disc).toHaveLength(1);
+    expect(disc[0]!.departmentCode).toBe('ROOM');
+    // 10 % of the TTC of the night, taxes included
+    expect(f.balance).toBe(full - Math.round(full / 10));
+    const dline = await env.services.admin.folioLine.findUniqueOrThrow({ where: { id: disc[0]!.id } });
+    expect(dline.reason).toMatch(/Fidélité Gold/);
+
+    // reversing the charge reverses its discount: the folio is back to zero
+    const room = f.lines.find((l) => l.type === 'ROOM')!;
+    const rev = await api('post', `/folios/${st.folioId}/lines/${room.id}/reverse`).send({
+      reason: 'Erreur de saisie',
+    });
+    expect(rev.status, JSON.stringify(rev.body)).toBe(201);
+    expect((await folioOf(st.folioId)).balance).toBe(0);
+
+    // the tenant can switch it off
+    await env.services.admin.setting.create({
+      data: {
+        tenantId: A.tenantId,
+        scope: 'TENANT',
+        scopeId: A.tenantId,
+        key: 'loyalty.tier_discount',
+        value: { enabled: false, departments: ['ROOM'] },
+      },
+    });
+    try {
+      const off = await stay({ guestId: m.guestId });
+      const g = await folioOf(off.folioId);
+      expect(g.lines.some((l) => l.type === 'DISCOUNT')).toBe(false);
+      expect(g.balance).toBe(full);
+    } finally {
+      await env.services.admin.setting.deleteMany({
+        where: { tenantId: A.tenantId, key: 'loyalty.tier_discount' },
+      });
+    }
+  });
+
+  it('never discounts a guest of another tenant program nor a non-member', async () => {
+    const st = await stay({ f: B, s: SB });
+    const f = await folioOf(st.folioId, tokB, B);
+    expect(f.lines.some((l) => l.type === 'DISCOUNT')).toBe(false);
   });
 });
 
