@@ -197,7 +197,7 @@ describe('activity bookings', () => {
     ]);
     setup();
     await user.click(await screen.findByRole('tab', { name: 'Réservations' }));
-    expect(await screen.findByText('2026-12-06 12:30')).toBeInTheDocument();
-    expect(screen.queryByText('2026-12-05 23:30')).not.toBeInTheDocument();
+    expect(await screen.findByText(/06\/12\/2026.*12:30/)).toBeInTheDocument();
+    expect(screen.queryByText(/05\/12\/2026.*23:30/)).not.toBeInTheDocument();
   });
 });

@@ -410,6 +410,7 @@ export async function seedActivity(
           unitPrice: a.pricePerPerson,
           amount: a.pricePerPerson * BigInt(p),
           settlement: k % 2 === 0 ? 'PAID' : 'ROOM',
+          settledAt: new Date(`${date}T16:00:00Z`),
           businessDate: new Date(`${date}T00:00:00Z`),
         };
         await admin.activityBooking.upsert({

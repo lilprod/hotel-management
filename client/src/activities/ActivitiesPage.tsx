@@ -59,6 +59,13 @@ export function ActivitiesPage() {
   );
 }
 
+/** `YYYY-MM-DDTHH:mm` (local to the establishment) shown with the locale's date format. */
+function localStamp(local: string, lang: string): string {
+  const d = new Date(`${local.slice(0, 16)}:00Z`);
+  if (Number.isNaN(d.getTime())) return local;
+  return new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short', timeZone: 'UTC' }).format(d);
+}
+
 function useActivities(propertyId: string | null) {
   return useQuery({
     queryKey: [...aKeys.list, propertyId],
@@ -158,7 +165,7 @@ function CatalogTab({ propertyId }: { propertyId: string | null }) {
 }
 
 function SlotsTab({ propertyId }: { propertyId: string | null }) {
-  const { t } = useTranslation('activities');
+  const { t, i18n } = useTranslation('activities');
   const { can } = useCan();
   const qc = useQueryClient();
   const spaError = useSpaError();
@@ -217,7 +224,7 @@ function SlotsTab({ propertyId }: { propertyId: string | null }) {
           scroll={{ x: 640 }}
           dataSource={q.data?.items ?? []}
           columns={[
-            { title: t('when'), render: (_, s) => (s.localStart ?? s.startAt).replace('T', ' ').slice(0, 16) },
+            { title: t('when'), render: (_, s) => localStamp(s.localStart ?? s.startAt, i18n.language) },
             { title: t('activity'), dataIndex: 'activityName' },
             {
               title: t('places'),
@@ -289,7 +296,7 @@ function SlotsTab({ propertyId }: { propertyId: string | null }) {
 }
 
 function BookingsTab({ propertyId }: { propertyId: string | null }) {
-  const { t } = useTranslation('activities');
+  const { t, i18n } = useTranslation('activities');
   const { can } = useCan();
   const qc = useQueryClient();
   const spaError = useSpaError();
@@ -327,7 +334,7 @@ function BookingsTab({ propertyId }: { propertyId: string | null }) {
           scroll={{ x: 720 }}
           dataSource={q.data ?? []}
           columns={[
-            { title: t('when'), render: (_, b) => (b.localStart ?? b.startAt).replace('T', ' ').slice(0, 16) },
+            { title: t('when'), render: (_, b) => localStamp(b.localStart ?? b.startAt, i18n.language) },
             { title: t('activity'), dataIndex: 'activityName' },
             { title: t('guest'), dataIndex: 'guestName' },
             { title: t('participants'), dataIndex: 'participants', align: 'right' },

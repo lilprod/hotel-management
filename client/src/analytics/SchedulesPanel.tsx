@@ -233,21 +233,24 @@ export function SchedulesPanel({ propertyId }: { propertyId: string | null }) {
             size="small"
             rowKey="id"
             pagination={false}
-            scroll={{ x: 'max-content' }}
+            tableLayout="fixed"
+            scroll={{ x: 900 }}
             dataSource={schedules.data ?? []}
             locale={{ emptyText: t('schedules.empty') }}
             columns={[
-              { title: t('schedules.name'), dataIndex: 'name' },
-              { title: t('schedules.report'), render: (_, s) => t(`report.${s.reportKey}`) },
-              { title: t('schedules.when'), render: (_, s) => when(s) },
+              { title: t('schedules.name'), dataIndex: 'name', width: 190, ellipsis: true },
+              { title: t('schedules.report'), width: 190, ellipsis: true, render: (_, s) => t(`report.${s.reportKey}`) },
+              { title: t('schedules.when'), width: 150, ellipsis: true, render: (_, s) => when(s) },
               {
                 title: t('schedules.formats'),
+                width: 110,
                 render: (_, s) => s.formats.map((f) => <Tag key={f}>{f.toUpperCase()}</Tag>),
               },
-              { title: t('schedules.recipients'), align: 'right', render: (_, s) => s.recipientUserIds.length },
-              { title: t('schedules.next'), render: (_, s) => stamp(s.nextRunAt, s.timezone) },
+              { title: t('schedules.recipients'), align: 'right', width: 90, render: (_, s) => s.recipientUserIds.length },
+              { title: t('schedules.next'), width: 160, render: (_, s) => stamp(s.nextRunAt, s.timezone) },
               {
                 title: t('schedules.active'),
+                width: 70,
                 render: (_, s) => (
                   <Switch
                     checked={s.isActive}
@@ -259,6 +262,7 @@ export function SchedulesPanel({ propertyId }: { propertyId: string | null }) {
               },
               {
                 title: '',
+                width: 90,
                 render: (_, s) =>
                   manage ? (
                     <Flex gap={4}>
@@ -288,7 +292,7 @@ export function SchedulesPanel({ propertyId }: { propertyId: string | null }) {
             rowKey="id"
             pagination={{ pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
             tableLayout="fixed"
-            scroll={{ x: 920 }}
+            scroll={{ x: 1000 }}
             dataSource={deliveries.data ?? []}
             locale={{ emptyText: t('schedules.noHistory') }}
             columns={[
@@ -300,9 +304,9 @@ export function SchedulesPanel({ propertyId }: { propertyId: string | null }) {
                     ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(d.sentAt))
                     : '—',
               },
-              { title: t('schedules.name'), dataIndex: 'scheduleName', width: 160, ellipsis: true },
-              { title: t('schedules.report'), width: 130, ellipsis: true, render: (_, d) => t(`report.${d.reportKey}`) },
-              { title: t('schedules.period'), width: 150, ellipsis: true, render: (_, d) => (d.periodFrom && d.periodTo ? rangeText(d.periodFrom, d.periodTo, i18n.language) : '—') },
+              { title: t('schedules.name'), dataIndex: 'scheduleName', width: 190, ellipsis: true },
+              { title: t('schedules.report'), width: 190, ellipsis: true, render: (_, d) => t(`report.${d.reportKey}`) },
+              { title: t('schedules.period'), width: 210, ellipsis: true, render: (_, d) => (d.periodFrom && d.periodTo ? rangeText(d.periodFrom, d.periodTo, i18n.language) : '—') },
               { title: t('schedules.formats'), width: 100, render: (_, d) => d.formats.map((f) => <Tag key={f}>{f.toUpperCase()}</Tag>) },
               { title: t('schedules.recipients'), ellipsis: true, render: (_, d) => d.recipients.map((r) => r.email).join(', ') },
               {
