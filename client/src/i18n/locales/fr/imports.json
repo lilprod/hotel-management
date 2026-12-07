@@ -1,0 +1,235 @@
+{
+  "tab": "Import",
+  "title": "Import de données",
+  "intro": "Reprenez vos données existantes (clients, chambres, tarifs, réservations à venir, stock) depuis un fichier CSV ou Excel. Chaque ligne est contrôlée avant l'import, et rien n'est écrit tant que vous ne lancez pas l'import.",
+  "tabs": {
+    "wizard": "Assistant d'import",
+    "history": "Historique"
+  },
+  "readOnly": "Vous pouvez consulter l'historique des imports, mais pas en lancer (permission « imports.run » requise).",
+  "loadError": "Impossible de charger les données de l'import.",
+  "steps": {
+    "type": "Type de données",
+    "file": "Fichier",
+    "mapping": "Colonnes",
+    "preview": "Contrôle",
+    "run": "Import",
+    "report": "Rapport"
+  },
+  "entities": {
+    "guests": {
+      "name": "Clients",
+      "hint": "Fiches clients avec coordonnées. Les doublons probables sont signalés, jamais fusionnés automatiquement."
+    },
+    "companies": {
+      "name": "Sociétés",
+      "hint": "Entreprises clientes : NIF, contact, plafond de crédit, délai de paiement."
+    },
+    "room_types": {
+      "name": "Types de chambre",
+      "hint": "Catégories de chambres : capacité, lits, équipements."
+    },
+    "rooms": {
+      "name": "Chambres",
+      "hint": "Numéros de chambres avec étage, statut et caractéristiques."
+    },
+    "rates": {
+      "name": "Tarifs",
+      "hint": "Plans tarifaires et prix par période et type de chambre, en francs CFA entiers."
+    },
+    "reservations": {
+      "name": "Réservations futures",
+      "hint": "Séjours à venir confirmés, chambre facultative, acompte déjà encaissé. Jamais de réservation passée."
+    },
+    "items": {
+      "name": "Articles de stock",
+      "hint": "Articles, unités, catégories et stock initial (enregistré comme un mouvement d'inventaire)."
+    }
+  },
+  "type": {
+    "heading": "Que voulez-vous importer ?",
+    "notInPlan": "Non inclus dans votre forfait",
+    "choose": "Choisir",
+    "template": "Modèle",
+    "templateCsv": "Modèle CSV",
+    "templateXlsx": "Modèle Excel",
+    "templateHint": "Téléchargez le modèle : en-têtes en français et une ligne d'exemple togolaise.",
+    "limits": "Limites : {{rows}} lignes et {{size}} par fichier."
+  },
+  "file": {
+    "heading": "Déposez votre fichier",
+    "drop": "Glissez un fichier CSV ou Excel (.xlsx) ici, ou cliquez pour le choisir",
+    "formats": "Séparateur (; , tabulation) et encodage (UTF-8, Latin-1) détectés automatiquement.",
+    "uploading": "Analyse du fichier…",
+    "tooBig": "Le fichier dépasse {{size}}.",
+    "badType": "Choisissez un fichier .csv ou .xlsx.",
+    "failed": "Fichier refusé",
+    "property": "Établissement concerné : {{name}}",
+    "noProperty": "Choisissez d'abord un établissement dans la liste en haut de la page.",
+    "detected": "Fichier « {{name}} » : {{rows}} lignes, format {{format}}",
+    "detectedCsv": "séparateur « {{sep}} », encodage {{enc}}",
+    "separators": {
+      "tab": "tabulation"
+    }
+  },
+  "mapping": {
+    "heading": "Associez les colonnes de votre fichier",
+    "intro": "Les colonnes ont été reconnues automatiquement quand c'était possible. Vérifiez, corrigez, puis lancez le contrôle.",
+    "field": "Champ",
+    "column": "Colonne du fichier",
+    "sample": "Exemples",
+    "required": "obligatoire",
+    "ignore": "— ignorer —",
+    "fromModel": "Modèle de correspondance appliqué : « {{name}} »",
+    "fromAuto": "Correspondance proposée automatiquement d'après les noms de colonnes.",
+    "missing": "Champs obligatoires non associés : {{fields}}",
+    "reused": "Une même colonne ne peut alimenter qu'un seul champ.",
+    "saveModel": "Enregistrer cette correspondance comme modèle",
+    "modelName": "Nom du modèle",
+    "modelPlaceholder": "ex. Export de l'ancien logiciel",
+    "applyModel": "Appliquer un modèle enregistré",
+    "options": "Options",
+    "duplicates": "Doublons probables de clients",
+    "duplicatesSkip": "Ne pas créer (garder la fiche existante)",
+    "duplicatesCreate": "Créer quand même",
+    "existing": "Enregistrements déjà présents",
+    "existingUpdate": "Mettre à jour",
+    "existingSkip": "Laisser tels quels",
+    "batch": "Taille des lots",
+    "validate": "Contrôler le fichier",
+    "back": "Retour"
+  },
+  "preview": {
+    "heading": "Contrôle du fichier",
+    "validating": "Contrôle des lignes en cours…",
+    "rows": "Lignes",
+    "valid": "Valides",
+    "invalid": "En erreur",
+    "warnings": "Avertissements",
+    "duplicates": "Doublons",
+    "skipped": "Seront ignorées",
+    "updated": "Seront mises à jour",
+    "created": "Seront créées",
+    "filter": "Afficher",
+    "all": "Toutes",
+    "onlyInvalid": "En erreur",
+    "onlyWarnings": "Avertissements",
+    "onlyValid": "Valides",
+    "line": "Ligne",
+    "status": "Statut",
+    "values": "Contenu",
+    "messages": "Messages",
+    "dup": "Doublon probable de {{label}} : {{reasons}}",
+    "empty": "Aucune ligne à afficher pour ce filtre.",
+    "simulate": "Simuler (sans rien écrire)",
+    "simulated": "Simulation terminée : {{create}} à créer, {{update}} à mettre à jour, {{skip}} ignorées, {{invalid}} en erreur. Rien n'a été écrit.",
+    "run": "Importer {{count}} ligne(s) valide(s)",
+    "runConfirm": "Lancer l'import de {{count}} ligne(s) ?",
+    "runConfirmText": "Les lignes valides seront enregistrées par les services métier. Les lignes en erreur seront ignorées et listées dans le rapport.",
+    "noValid": "Aucune ligne valide : corrigez le fichier ou les colonnes puis recommencez.",
+    "downloadErrors": "Télécharger les lignes en erreur (CSV)",
+    "remap": "Modifier les colonnes",
+    "retry": "Nouveau fichier",
+    "more": "Charger la suite",
+    "reasons": {
+      "EMAIL": "même e-mail",
+      "PHONE": "même téléphone",
+      "NAME": "nom très proche"
+    }
+  },
+  "run": {
+    "heading": "Import en cours",
+    "progress": "{{done}} / {{total}} lignes traitées",
+    "created": "Créées",
+    "updated": "Mises à jour",
+    "skipped": "Ignorées",
+    "failed": "Échecs",
+    "invalid": "Refusées au contrôle",
+    "stopped": "L'import s'est interrompu : {{error}}. Les lignes déjà traitées sont conservées et ne seront pas rejouées.",
+    "resume": "Reprendre l'import",
+    "cancel": "Abandonner",
+    "keepOpen": "Vous pouvez quitter cette page : l'import continue en arrière-plan et reste visible dans l'historique.",
+    "live": "Progression en direct"
+  },
+  "report": {
+    "heading": "Rapport d'import",
+    "done": "Import terminé",
+    "doneWithErrors": "Import terminé avec des lignes en erreur",
+    "created": "Créées",
+    "updated": "Mises à jour",
+    "skipped": "Ignorées",
+    "failed": "En erreur",
+    "errors": "Lignes en erreur",
+    "none": "Aucune ligne en erreur.",
+    "downloadErrors": "Télécharger les lignes en erreur (CSV)",
+    "downloadHint": "Corrigez ce fichier puis réimportez-le : les lignes déjà importées ne seront pas dupliquées si votre fichier contient une référence externe.",
+    "newImport": "Nouvel import",
+    "history": "Voir l'historique",
+    "purged": "Les valeurs de cet import ont été effacées après la période de conservation.",
+    "truncated": "Seules les 500 premières lignes en erreur sont conservées dans le rapport.",
+    "line": "Ligne",
+    "reason": "Motif",
+    "file": "Fichier",
+    "when": "Date",
+    "by": "Par"
+  },
+  "history": {
+    "heading": "Historique des imports",
+    "hint": "Les imports sont conservés sans modification possible : qui, quand, quel fichier et quel résultat.",
+    "when": "Date",
+    "entity": "Type",
+    "file": "Fichier",
+    "by": "Par",
+    "mode": "Mode",
+    "status": "Statut",
+    "result": "Résultat",
+    "live": "Import",
+    "dry": "Simulation",
+    "completed": "Terminé",
+    "failed": "Interrompu",
+    "empty": "Aucun import pour le moment",
+    "emptyHint": "Les imports lancés depuis l'assistant apparaîtront ici avec leur rapport.",
+    "open": "Rapport",
+    "close": "Fermer",
+    "all": "Tous les types",
+    "totals": "{{created}} créées · {{updated}} mises à jour · {{skipped}} ignorées · {{bad}} en erreur"
+  },
+  "status": {
+    "VALID": "Valide",
+    "INVALID": "En erreur",
+    "IMPORTED": "Importée",
+    "FAILED": "Échec",
+    "SKIPPED": "Ignorée",
+    "PENDING": "En attente"
+  },
+  "result": {
+    "CREATED": "Créée",
+    "UPDATED": "Mise à jour",
+    "SKIPPED": "Ignorée",
+    "SIMULATED": "Simulée"
+  },
+  "errors": {
+    "STATE": "Cet import n'est plus dans un état qui permet cette action.",
+    "NO_VALID_ROWS": "Aucune ligne valide à importer.",
+    "FILE_INFECTED": "Le fichier a été rejeté par l'antivirus.",
+    "PURGED": "Les valeurs de cet import ont été effacées.",
+    "generic": "L'opération a échoué."
+  },
+  "fileErrors": {
+    "FILE_EMPTY": "Le fichier est vide.",
+    "TOO_MANY_ROWS": "Le fichier contient trop de lignes (maximum autorisé dépassé).",
+    "TOO_MANY_COLUMNS": "Le fichier contient trop de colonnes.",
+    "EMPTY_HEADER": "Une colonne de la première ligne n'a pas de titre.",
+    "DUPLICATE_HEADER": "Deux colonnes portent le même titre : renommez-en une.",
+    "NO_ROWS": "Le fichier ne contient que la ligne de titres, aucune donnée.",
+    "XLSX_INVALID": "Ce fichier n'est pas un classeur Excel (.xlsx) valide.",
+    "XLS_UNSUPPORTED": "Le format .xls n'est pas pris en charge : enregistrez le fichier en .xlsx ou en CSV.",
+    "NOT_TEXT": "Ce fichier n'est pas un fichier texte CSV.",
+    "FILE_TOO_LARGE": "Le fichier est trop volumineux.",
+    "required": "Valeur obligatoire manquante.",
+    "REQUIRED_FIELDS": "Des champs obligatoires ne sont pas associés à une colonne.",
+    "UNKNOWN_FIELD": "Champ inconnu dans la correspondance.",
+    "UNKNOWN_COLUMN": "Une colonne de la correspondance n'existe pas dans le fichier.",
+    "COLUMN_REUSED": "Une même colonne ne peut alimenter qu'un seul champ."
+  }
+}

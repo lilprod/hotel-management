@@ -12,6 +12,7 @@ import enBranding from './locales/en/branding.json';
 import enCommon from './locales/en/common.json';
 import enCrm from './locales/en/crm.json';
 import enFrontDesk from './locales/en/frontDesk.json';
+import enImports from './locales/en/imports.json';
 import enInventory from './locales/en/inventory.json';
 import enLoyalty from './locales/en/loyalty.json';
 import enMessages from './locales/en/messages.json';
@@ -38,6 +39,7 @@ import frBranding from './locales/fr/branding.json';
 import frCommon from './locales/fr/common.json';
 import frCrm from './locales/fr/crm.json';
 import frFrontDesk from './locales/fr/frontDesk.json';
+import frImports from './locales/fr/imports.json';
 import frInventory from './locales/fr/inventory.json';
 import frLoyalty from './locales/fr/loyalty.json';
 import frMessages from './locales/fr/messages.json';
@@ -69,6 +71,7 @@ void i18n.use(initReactI18next).init({
       crm: frCrm,
       errors: errorMessages.fr,
       frontDesk: frFrontDesk,
+      imports: frImports,
       inventory: frInventory,
       loyalty: frLoyalty,
       messages: frMessages,
@@ -98,6 +101,7 @@ void i18n.use(initReactI18next).init({
       crm: enCrm,
       errors: errorMessages.en,
       frontDesk: enFrontDesk,
+      imports: enImports,
       inventory: enInventory,
       loyalty: enLoyalty,
       messages: enMessages,
@@ -131,6 +135,7 @@ void i18n.use(initReactI18next).init({
     'crm',
     'errors',
     'frontDesk',
+    'imports',
     'loyalty',
     'messages',
     'nav',

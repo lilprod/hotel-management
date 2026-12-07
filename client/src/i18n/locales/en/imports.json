@@ -1,0 +1,235 @@
+{
+  "tab": "Import",
+  "title": "Data import",
+  "intro": "Bring your existing data (guests, rooms, rates, future reservations, stock) from a CSV or Excel file. Every row is checked before the import and nothing is written until you start it.",
+  "tabs": {
+    "wizard": "Import assistant",
+    "history": "History"
+  },
+  "readOnly": "You can browse the import history but not start an import (permission \"imports.run\" required).",
+  "loadError": "Unable to load the import data.",
+  "steps": {
+    "type": "Data type",
+    "file": "File",
+    "mapping": "Columns",
+    "preview": "Check",
+    "run": "Import",
+    "report": "Report"
+  },
+  "entities": {
+    "guests": {
+      "name": "Guests",
+      "hint": "Guest profiles with contact details. Probable duplicates are flagged, never merged automatically."
+    },
+    "companies": {
+      "name": "Companies",
+      "hint": "Corporate clients: tax ID, contact, credit limit, payment terms."
+    },
+    "room_types": {
+      "name": "Room types",
+      "hint": "Room categories: capacity, beds, amenities."
+    },
+    "rooms": {
+      "name": "Rooms",
+      "hint": "Room numbers with floor, status and features."
+    },
+    "rates": {
+      "name": "Rates",
+      "hint": "Rate plans and prices per period and room type, in whole CFA francs."
+    },
+    "reservations": {
+      "name": "Future reservations",
+      "hint": "Confirmed upcoming stays, optional room, deposit already paid. Never a past reservation."
+    },
+    "items": {
+      "name": "Stock items",
+      "hint": "Items, units, categories and initial stock (recorded as an inventory movement)."
+    }
+  },
+  "type": {
+    "heading": "What do you want to import?",
+    "notInPlan": "Not included in your plan",
+    "choose": "Choose",
+    "template": "Template",
+    "templateCsv": "CSV template",
+    "templateXlsx": "Excel template",
+    "templateHint": "Download the template: French headers and one Togolese example row.",
+    "limits": "Limits: {{rows}} rows and {{size}} per file."
+  },
+  "file": {
+    "heading": "Drop your file",
+    "drop": "Drag a CSV or Excel (.xlsx) file here, or click to choose one",
+    "formats": "Separator (; , tab) and encoding (UTF-8, Latin-1) are detected automatically.",
+    "uploading": "Analysing the file…",
+    "tooBig": "The file exceeds {{size}}.",
+    "badType": "Choose a .csv or .xlsx file.",
+    "failed": "File rejected",
+    "property": "Property: {{name}}",
+    "noProperty": "Pick a property in the list at the top of the page first.",
+    "detected": "File \"{{name}}\": {{rows}} rows, {{format}} format",
+    "detectedCsv": "separator \"{{sep}}\", encoding {{enc}}",
+    "separators": {
+      "tab": "tab"
+    }
+  },
+  "mapping": {
+    "heading": "Match the columns of your file",
+    "intro": "Columns were recognised automatically when possible. Check, adjust, then start the check.",
+    "field": "Field",
+    "column": "File column",
+    "sample": "Examples",
+    "required": "required",
+    "ignore": "— ignore —",
+    "fromModel": "Saved mapping applied: \"{{name}}\"",
+    "fromAuto": "Mapping suggested automatically from the column names.",
+    "missing": "Required fields not matched: {{fields}}",
+    "reused": "A column can only feed one field.",
+    "saveModel": "Save this mapping as a model",
+    "modelName": "Model name",
+    "modelPlaceholder": "e.g. Export from the old software",
+    "applyModel": "Apply a saved model",
+    "options": "Options",
+    "duplicates": "Probable guest duplicates",
+    "duplicatesSkip": "Do not create (keep the existing profile)",
+    "duplicatesCreate": "Create anyway",
+    "existing": "Records that already exist",
+    "existingUpdate": "Update them",
+    "existingSkip": "Leave as they are",
+    "batch": "Batch size",
+    "validate": "Check the file",
+    "back": "Back"
+  },
+  "preview": {
+    "heading": "File check",
+    "validating": "Checking rows…",
+    "rows": "Rows",
+    "valid": "Valid",
+    "invalid": "With errors",
+    "warnings": "Warnings",
+    "duplicates": "Duplicates",
+    "skipped": "Will be skipped",
+    "updated": "Will be updated",
+    "created": "Will be created",
+    "filter": "Show",
+    "all": "All",
+    "onlyInvalid": "With errors",
+    "onlyWarnings": "Warnings",
+    "onlyValid": "Valid",
+    "line": "Line",
+    "status": "Status",
+    "values": "Content",
+    "messages": "Messages",
+    "dup": "Probable duplicate of {{label}}: {{reasons}}",
+    "empty": "No row for this filter.",
+    "simulate": "Simulate (write nothing)",
+    "simulated": "Simulation done: {{create}} to create, {{update}} to update, {{skip}} skipped, {{invalid}} with errors. Nothing was written.",
+    "run": "Import {{count}} valid row(s)",
+    "runConfirm": "Start importing {{count}} row(s)?",
+    "runConfirmText": "Valid rows are saved through the business services. Rows with errors are skipped and listed in the report.",
+    "noValid": "No valid row: fix the file or the columns and start again.",
+    "downloadErrors": "Download rows with errors (CSV)",
+    "remap": "Change columns",
+    "retry": "New file",
+    "more": "Load more",
+    "reasons": {
+      "EMAIL": "same e-mail",
+      "PHONE": "same phone",
+      "NAME": "very similar name"
+    }
+  },
+  "run": {
+    "heading": "Import in progress",
+    "progress": "{{done}} / {{total}} rows processed",
+    "created": "Created",
+    "updated": "Updated",
+    "skipped": "Skipped",
+    "failed": "Failures",
+    "invalid": "Rejected at check",
+    "stopped": "The import stopped: {{error}}. Rows already processed are kept and will not be replayed.",
+    "resume": "Resume the import",
+    "cancel": "Abandon",
+    "keepOpen": "You can leave this page: the import keeps running in the background and stays visible in the history.",
+    "live": "Live progress"
+  },
+  "report": {
+    "heading": "Import report",
+    "done": "Import finished",
+    "doneWithErrors": "Import finished with rows in error",
+    "created": "Created",
+    "updated": "Updated",
+    "skipped": "Skipped",
+    "failed": "In error",
+    "errors": "Rows in error",
+    "none": "No row in error.",
+    "downloadErrors": "Download rows with errors (CSV)",
+    "downloadHint": "Fix this file and import it again: rows already imported are not duplicated when your file has an external reference.",
+    "newImport": "New import",
+    "history": "See the history",
+    "purged": "The values of this import were erased after the retention period.",
+    "truncated": "Only the first 500 rows in error are kept in the report.",
+    "line": "Line",
+    "reason": "Reason",
+    "file": "File",
+    "when": "Date",
+    "by": "By"
+  },
+  "history": {
+    "heading": "Import history",
+    "hint": "Imports are kept unchanged: who, when, which file and what result.",
+    "when": "Date",
+    "entity": "Type",
+    "file": "File",
+    "by": "By",
+    "mode": "Mode",
+    "status": "Status",
+    "result": "Result",
+    "live": "Import",
+    "dry": "Simulation",
+    "completed": "Completed",
+    "failed": "Interrupted",
+    "empty": "No import yet",
+    "emptyHint": "Imports started from the assistant will appear here with their report.",
+    "open": "Report",
+    "close": "Close",
+    "all": "All types",
+    "totals": "{{created}} created · {{updated}} updated · {{skipped}} skipped · {{bad}} in error"
+  },
+  "status": {
+    "VALID": "Valid",
+    "INVALID": "With errors",
+    "IMPORTED": "Imported",
+    "FAILED": "Failed",
+    "SKIPPED": "Skipped",
+    "PENDING": "Pending"
+  },
+  "result": {
+    "CREATED": "Created",
+    "UPDATED": "Updated",
+    "SKIPPED": "Skipped",
+    "SIMULATED": "Simulated"
+  },
+  "errors": {
+    "STATE": "This import is no longer in a state that allows this action.",
+    "NO_VALID_ROWS": "No valid row to import.",
+    "FILE_INFECTED": "The file was rejected by the antivirus.",
+    "PURGED": "The values of this import were erased.",
+    "generic": "The operation failed."
+  },
+  "fileErrors": {
+    "FILE_EMPTY": "The file is empty.",
+    "TOO_MANY_ROWS": "The file has too many rows (maximum exceeded).",
+    "TOO_MANY_COLUMNS": "The file has too many columns.",
+    "EMPTY_HEADER": "A column of the first row has no title.",
+    "DUPLICATE_HEADER": "Two columns have the same title: rename one.",
+    "NO_ROWS": "The file only has the title row, no data.",
+    "XLSX_INVALID": "This file is not a valid Excel (.xlsx) workbook.",
+    "XLS_UNSUPPORTED": "The .xls format is not supported: save the file as .xlsx or CSV.",
+    "NOT_TEXT": "This file is not a CSV text file.",
+    "FILE_TOO_LARGE": "The file is too large.",
+    "required": "Required value is missing.",
+    "REQUIRED_FIELDS": "Required fields are not matched to a column.",
+    "UNKNOWN_FIELD": "Unknown field in the mapping.",
+    "UNKNOWN_COLUMN": "A column of the mapping does not exist in the file.",
+    "COLUMN_REUSED": "A column can only feed one field."
+  }
+}
