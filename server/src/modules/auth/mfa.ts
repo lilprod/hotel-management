@@ -7,8 +7,6 @@ import {
   type Principal,
 } from './secure-store.js';
 import {
-  decryptSecret,
-  encryptSecret,
   generateBackupCodes,
   generateTotpSecret,
   hashBackupCode,
@@ -32,7 +30,7 @@ export async function startMfaSetup(
   const secret = generateTotpSecret();
   await services.redis.set(
     pendingKey(p),
-    encryptSecret(secret, services.config.JWT_ACCESS_SECRET),
+    services.cipher.encrypt(secret, 'mfa.totp'),
     'EX',
     PENDING_TTL_S,
   );
@@ -55,14 +53,14 @@ export async function activateMfa(services: Services, p: Principal, code: string
     throw new AppError('PRECONDITION_FAILED', 'No MFA enrolment in progress', {
       meta: { reason: 'MFA_SETUP_NOT_STARTED' },
     });
-  const secret = decryptSecret(pending, services.config.JWT_ACCESS_SECRET);
+  const secret = services.cipher.decrypt(pending, 'mfa.totp');
   const step = verifyTotp(secret, code.trim());
   if (step === null) throw invalidCode();
   await services.redis.set(lastStepKey(p), String(step), 'EX', 120);
   await services.redis.del(pendingKey(p));
   const backupCodes = generateBackupCodes();
   await replaceBackupCodes(services, p, backupCodes.map(hashBackupCode));
-  return { secretEnc: encryptSecret(secret, services.config.JWT_ACCESS_SECRET), backupCodes };
+  return { secretEnc: services.cipher.encrypt(secret, 'mfa.totp'), backupCodes };
 }
 
 export async function regenerateBackupCodes(services: Services, p: Principal): Promise<string[]> {
@@ -93,7 +91,7 @@ export async function verifySecondFactor(
 ): Promise<'totp' | 'backup_code'> {
   const raw = code.trim();
   if (/^\d{6}$/.test(raw)) {
-    const secret = decryptSecret(secretEnc, services.config.JWT_ACCESS_SECRET);
+    const secret = services.cipher.decrypt(secretEnc, 'mfa.totp');
     const step = verifyTotp(secret, raw);
     if (step === null) throw invalidCode();
     const last = Number((await services.redis.get(lastStepKey(p))) ?? -1);

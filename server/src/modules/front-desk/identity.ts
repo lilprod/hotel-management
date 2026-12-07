@@ -42,7 +42,7 @@ export interface ResolvedGuest {
   identity: Identity;
 }
 
-const secretOf = (ctx: RCtx) => ctx.services.config.JWT_ACCESS_SECRET;
+const secretOf = (ctx: RCtx) => ctx.services.cipher;
 
 export interface PoliceSnapshot {
   version: 1;

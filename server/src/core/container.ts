@@ -1,5 +1,6 @@
 import { createAdminClient, createAppClient, type AdminClient, type AppClient } from '@hm/database';
 import type { Config } from '../config.js';
+import { DataCipher } from '../lib/crypto/data-cipher.js';
 import { createLogger, type Logger } from '../lib/logger.js';
 import { createRedis, JsonCache, type Redis } from '../lib/redis.js';
 import type { RealtimeEmitter } from '../realtime/socket.js';
@@ -31,6 +32,8 @@ export interface Services {
   /** Effective `security_policies` of a tenant (cached). */
   securityPolicies: SecurityPolicyService;
   settings: SettingsService;
+  /** Application-level encryption of sensitive fields (dedicated, versioned keys). */
+  cipher: DataCipher;
   modules: ModuleRegistry;
   /** Set once Socket.io is created (HTTP process) or the emit-only instance (worker). */
   realtime?: RealtimeEmitter;
@@ -51,7 +54,15 @@ export function createServices(config: Config, opts: CreateServicesOptions): Ser
   const admin = createAdminClient({ url: config.DATABASE_URL_ADMIN, ...poolOpts });
   const db = createAppClient({ url: config.DATABASE_URL, ...poolOpts });
   const modules = new ModuleRegistry(opts.modules);
+  if (config.dataKeys.devFallback)
+    logger.warn('DATA_ENCRYPTION_KEY is not set: using the public development key (never in production)');
+  const cipher = new DataCipher({
+    current: config.dataKeys.current,
+    previous: config.dataKeys.previous,
+    legacySecret: config.DATA_ENCRYPTION_LEGACY_JWT ? config.JWT_ACCESS_SECRET : undefined,
+  });
   return {
+    cipher,
     config,
     logger,
     redis,

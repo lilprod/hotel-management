@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineSetting } from '../../core/settings.js';
-import { smsHttpConfigSchema } from '../../lib/providers/sms-http.js';
+import { smsHttpStoredSchema } from '../../lib/providers/sms-http.js';
 
 /** Per-tenant adapter choice and aggregator configuration (settings hierarchy). */
 export const notificationSettings = {
@@ -20,9 +20,10 @@ export const notificationSettings = {
   }),
   smsHttp: defineSetting({
     key: 'notifications.sms_http',
-    schema: smsHttpConfigSchema.nullable(),
+    schema: smsHttpStoredSchema.nullable(),
     default: null,
-    scopes: ['TENANT'],
-    description: 'Generic HTTP SMS aggregator: URL, token header and value, sender id.',
+    scopes: ['PLATFORM', 'TENANT'],
+    description:
+      'Generic HTTP SMS aggregator: URL, token header, encrypted token (never returned), sender id.',
   }),
 } as const;

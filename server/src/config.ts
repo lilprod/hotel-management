@@ -1,3 +1,4 @@
+import { decodeDataKey, DEV_FALLBACK_DATA_KEY, parseOldKeys, type DataKey } from './lib/crypto/data-cipher.js';
 import { z } from 'zod';
 
 const csv = z
@@ -30,6 +31,30 @@ export const envSchema = z.object({
   /** HS256 secret of access tokens (>= 32 chars). */
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_ISSUER: z.string().default('hm'),
+
+  /**
+   * Data encryption key (doc 05 §5): 32 random bytes in base64 (`openssl rand -base64 32`).
+   * Required in staging / production, must differ from the JWT secret.
+   */
+  DATA_ENCRYPTION_KEY: z.string().trim().optional(),
+  /** Version id of DATA_ENCRYPTION_KEY, stored with every ciphertext (`v{id}:…`). */
+  DATA_ENCRYPTION_KEY_ID: z.coerce.number().int().min(1).max(999_999).default(1),
+  /** Older keys kept for decryption during a rotation: `<id>:<base64>,<id>:<base64>`. */
+  DATA_ENCRYPTION_OLD_KEYS: z.string().default(''),
+  /**
+   * Accept the pre-FIX-8a ciphertexts (key derived from the JWT secret) until the re-encryption
+   * job has run; set to false afterwards.
+   */
+  DATA_ENCRYPTION_LEGACY_JWT: z
+    .enum(['true', 'false', '1', '0'])
+    .default('true')
+    .transform((v) => v === 'true' || v === '1'),
+
+  /** Antivirus adapter (doc 05 §6): `clamav` (clamd INSTREAM), `none` (dev only), `fake` (tests). */
+  VIRUS_SCANNER: z.enum(['clamav', 'none', 'fake']).default('none'),
+  CLAMAV_HOST: z.string().default('localhost'),
+  CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+  CLAMAV_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
   JWT_AUDIENCE: z.string().default('hm-api'),
 
   /** Hosts of the Super Admin app/API (no tenant), comma-separated. */
@@ -67,7 +92,11 @@ export const envSchema = z.object({
   OUTBOX_BATCH: z.coerce.number().int().positive().max(1000).default(100),
 });
 
-export type Config = z.infer<typeof envSchema> & { isProduction: boolean };
+export type Config = z.infer<typeof envSchema> & {
+  isProduction: boolean;
+  /** Decoded data keys (current + previous), validated at start-up. */
+  dataKeys: { current: DataKey; previous: DataKey[]; devFallback: boolean };
+};
 
 export class ConfigError extends Error {
   override readonly name = 'ConfigError';
@@ -80,5 +109,36 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     const lines = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`);
     throw new ConfigError(`Invalid environment:\n${lines.join('\n')}`);
   }
-  return { ...parsed.data, isProduction: parsed.data.NODE_ENV === 'production' };
+  const data = parsed.data;
+  const strict = data.NODE_ENV === 'production' || data.NODE_ENV === 'staging';
+  const problems: string[] = [];
+  let current: DataKey = { id: data.DATA_ENCRYPTION_KEY_ID, key: DEV_FALLBACK_DATA_KEY };
+  let previous: DataKey[] = [];
+  const devFallback = !data.DATA_ENCRYPTION_KEY;
+  try {
+    if (data.DATA_ENCRYPTION_KEY) {
+      if (data.DATA_ENCRYPTION_KEY === data.JWT_ACCESS_SECRET)
+        problems.push('DATA_ENCRYPTION_KEY: must differ from JWT_ACCESS_SECRET');
+      const key = decodeDataKey(data.DATA_ENCRYPTION_KEY, 'DATA_ENCRYPTION_KEY');
+      if (key.equals(Buffer.from(data.JWT_ACCESS_SECRET, 'utf8').subarray(0, 32)))
+        problems.push('DATA_ENCRYPTION_KEY: must differ from JWT_ACCESS_SECRET');
+      current = { id: data.DATA_ENCRYPTION_KEY_ID, key };
+    } else if (strict) {
+      problems.push(`DATA_ENCRYPTION_KEY: required in ${data.NODE_ENV}`);
+    }
+    previous = parseOldKeys(data.DATA_ENCRYPTION_OLD_KEYS);
+    if (previous.some((k) => k.id === current.id))
+      problems.push('DATA_ENCRYPTION_OLD_KEYS: must not reuse DATA_ENCRYPTION_KEY_ID');
+  } catch (e) {
+    problems.push((e as Error).message);
+  }
+  if (strict && data.VIRUS_SCANNER !== 'clamav')
+    problems.push(`VIRUS_SCANNER: must be clamav in ${data.NODE_ENV}`);
+  if (problems.length)
+    throw new ConfigError(`Invalid environment:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+  return {
+    ...data,
+    isProduction: data.NODE_ENV === 'production',
+    dataKeys: { current, previous, devFallback },
+  };
 }

@@ -1,12 +1,4 @@
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHash,
-  createHmac,
-  hkdfSync,
-  randomBytes,
-  timingSafeEqual,
-} from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
@@ -88,45 +80,6 @@ export function otpauthUri(opts: { issuer: string; account: string; secret: stri
     period: String(TOTP_PERIOD_S),
   });
   return `otpauth://totp/${label}?${params.toString()}`;
-}
-
-// ---------------------------------------------------------------------------
-// Secret encryption at rest (AES-256-GCM, key derived with HKDF from the server secret)
-// ---------------------------------------------------------------------------
-
-const keyCache = new Map<string, Buffer>();
-function keyOf(serverSecret: string): Buffer {
-  let k = keyCache.get(serverSecret);
-  if (!k) {
-    k = Buffer.from(hkdfSync('sha256', serverSecret, 'hm-mfa', 'totp-secret-v1', 32));
-    keyCache.set(serverSecret, k);
-  }
-  return k;
-}
-
-/** `v1.<iv>.<tag>.<ciphertext>` (base64url). */
-export function encryptSecret(plain: string, serverSecret: string): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', keyOf(serverSecret), iv);
-  const enc = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return ['v1', iv, tag, enc]
-    .map((p) => (typeof p === 'string' ? p : p.toString('base64url')))
-    .join('.');
-}
-
-export function decryptSecret(payload: string, serverSecret: string): string {
-  const [v, iv, tag, enc] = payload.split('.');
-  if (v !== 'v1' || !iv || !tag || !enc) throw new Error('Unsupported secret format');
-  const decipher = createDecipheriv(
-    'aes-256-gcm',
-    keyOf(serverSecret),
-    Buffer.from(iv, 'base64url'),
-  );
-  decipher.setAuthTag(Buffer.from(tag, 'base64url'));
-  return Buffer.concat([decipher.update(Buffer.from(enc, 'base64url')), decipher.final()]).toString(
-    'utf8',
-  );
 }
 
 // ---------------------------------------------------------------------------

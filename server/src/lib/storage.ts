@@ -1,4 +1,5 @@
 import {
+  CopyObjectCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   PutObjectCommand,
@@ -98,6 +99,28 @@ export class TenantStorage {
       new PutObjectCommand({ Bucket: this.bucket, Key, ContentType: contentType }),
       { expiresIn: SIGNED_URL_TTL_S },
     );
+  }
+
+  /** Object bytes (antivirus scan; never streamed to a client). */
+  async get(key: string): Promise<Buffer> {
+    const out = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucket, Key: this.ownKey(key) }),
+    );
+    if (!out.Body) throw new AppError('NOT_FOUND', 'Object not found');
+    return Buffer.from(await out.Body.transformToByteArray());
+  }
+
+  /** Server-side copy inside the current tenant prefix (quarantine). */
+  async copy(from: string, to: string): Promise<string> {
+    const Key = this.keyFor(to);
+    await this.client.send(
+      new CopyObjectCommand({
+        Bucket: this.bucket,
+        Key,
+        CopySource: `${this.bucket}/${this.ownKey(from)}`,
+      }),
+    );
+    return Key;
   }
 
   async delete(key: string): Promise<void> {

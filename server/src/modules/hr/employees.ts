@@ -38,14 +38,14 @@ import type {
 import { localDayOf } from '../spa/time.js';
 
 type In<T extends z.ZodType> = z.infer<T>;
-const secretOf = (ctx: Ctx) => ctx.services.config.JWT_ACCESS_SECRET;
+const secretOf = (ctx: Ctx) => ctx.services.cipher;
 
 export function toEmployee(ctx: Ctx, e: EmployeeRow, opts: { sensitive?: boolean } = {}) {
   const sensitive = opts.sensitive ?? allows(ctx, 'hr.sensitive.read');
   let idNumber: string | null = null;
   if (sensitive && e.idNumberEnc) {
     try {
-      idNumber = maskIdNumber(decryptIdNumber(e.idNumberEnc, secretOf(ctx)));
+      idNumber = maskIdNumber(decryptIdNumber(e.idNumberEnc, secretOf(ctx), 'hr.id_number'));
     } catch {
       idNumber = null;
     }
@@ -77,12 +77,24 @@ export function toEmployee(ctx: Ctx, e: EmployeeRow, opts: { sensitive?: boolean
     // Sensitive block: absent (null) without `hr.sensitive.read`.
     sensitive: sensitive
       ? {
-          salaryAmount: e.salaryAmount === null ? null : Number(e.salaryAmount),
+          salaryAmount: salaryOf(ctx, e),
           salaryCurrency: e.salaryCurrency,
           idNumber,
         }
       : null,
   };
+}
+
+/** Salary in minor units: encrypted column first, legacy plain column until re-encrypted. */
+export function salaryOf(ctx: Ctx, e: Pick<EmployeeRow, 'salaryEnc' | 'salaryAmount'>) {
+  if (e.salaryEnc) {
+    try {
+      return Number(ctx.services.cipher.decrypt(e.salaryEnc, 'hr.salary'));
+    } catch {
+      return null;
+    }
+  }
+  return e.salaryAmount === null ? null : Number(e.salaryAmount);
 }
 
 /** Next free staff number `EMP-0001`… (unique per tenant, retried on a concurrent insert). */
@@ -111,16 +123,23 @@ function sensitiveData(ctx: Ctx, input: Record<string, unknown>) {
   requirePermission(ctx, 'hr.sensitive.read', 'Salary and identity data need hr.sensitive.read');
   const data: {
     salaryAmount?: bigint | null;
+    salaryEnc?: string | null;
     salaryCurrency?: string | null;
     idNumberEnc?: string | null;
   } = {};
-  if (input.salaryAmount !== undefined)
-    data.salaryAmount = input.salaryAmount === null ? null : BigInt(input.salaryAmount as number);
+  if (input.salaryAmount !== undefined) {
+    // Never stored in clear any more (FIX-8a): the legacy column is emptied.
+    data.salaryAmount = null;
+    data.salaryEnc =
+      input.salaryAmount === null
+        ? null
+        : secretOf(ctx).encrypt(String(Math.trunc(input.salaryAmount as number)), 'hr.salary');
+  }
   if (input.salaryCurrency !== undefined)
     data.salaryCurrency = input.salaryCurrency as string | null;
   if (input.idNumber !== undefined)
     data.idNumberEnc = input.idNumber
-      ? encryptIdNumber(input.idNumber as string, secretOf(ctx))
+      ? encryptIdNumber(input.idNumber as string, secretOf(ctx), 'hr.id_number')
       : null;
   return data;
 }
@@ -280,7 +299,7 @@ export async function listEmployees(ctx: Ctx, q: In<typeof listEmployeesQuery>) 
 export async function getEmployee(ctx: Ctx, id: string) {
   const e = await loadEmployee(ctx, id, { includeInactive: true });
   const out = toEmployee(ctx, e);
-  if (out.sensitive && (e.salaryAmount !== null || e.idNumberEnc))
+  if (out.sensitive && (e.salaryAmount !== null || e.salaryEnc || e.idNumberEnc))
     await ctx.audit({
       action: 'hr.employee.sensitive_read',
       entity: 'employee',

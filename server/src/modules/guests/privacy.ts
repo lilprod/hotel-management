@@ -110,7 +110,7 @@ export async function exportGuest(ctx: RCtx, guestId: string) {
         orderBy: [{ number: 'asc' }],
       })
     : [];
-  const secret = ctx.services.config.JWT_ACCESS_SECRET;
+  const secret = ctx.services.cipher;
   let idDocNumber: string | null = null;
   if (g.idDocNumberEnc) {
     try {
@@ -278,7 +278,7 @@ export async function anonymizeGuest(ctx: RCtx, guestId: string) {
   });
   return toGuest(
     row,
-    ctx.services.config.JWT_ACCESS_SECRET,
+    ctx.services.cipher,
     (await allergiesOf(asTx(ctx.db), [guestId])).get(guestId) ?? [],
   );
 }

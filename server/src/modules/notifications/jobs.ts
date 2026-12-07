@@ -15,6 +15,7 @@ import type { NotificationProvider } from '../../lib/providers/index.js';
 import { loadTenantMessaging } from './branding-loader.js';
 import { notificationDeps } from './deps.js';
 import { notificationSettings } from './settings.js';
+import { toRuntimeConfig } from './sms-settings.js';
 import { providerSettings } from '../../lib/providers/index.js';
 
 export interface DeliverData {
@@ -50,7 +51,7 @@ export async function resolveProvider(
         : await services.settings.get(notificationSettings.whatsapp, at);
   if (name === 'sms-http') {
     const cfg = await services.settings.get(notificationSettings.smsHttp, at);
-    if (cfg) return new HttpSmsProvider(cfg, f);
+    if (cfg) return new HttpSmsProvider(toRuntimeConfig(services, cfg), f);
     services.logger.warn('sms-http selected without configuration, console fallback', { tenantId });
     return providers.notification('sms-console');
   }

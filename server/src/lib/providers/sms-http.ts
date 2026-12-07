@@ -20,6 +20,27 @@ export const smsHttpConfigSchema = z.object({
 export type SmsHttpConfig = z.infer<typeof smsHttpConfigSchema>;
 
 /**
+ * Stored form of the setting (FIX-8a): the token is encrypted at rest (`tokenEnc`, data key,
+ * purpose `sms.token`) and never returned by the API. `token` (clear) is the legacy form, still
+ * read until the re-encryption job converts it.
+ */
+export const smsHttpStoredSchema = z
+  .object({
+    url: smsHttpConfigSchema.shape.url,
+    tokenHeader: smsHttpConfigSchema.shape.tokenHeader,
+    tokenEnc: z.string().min(1).max(2000).optional(),
+    token: z.string().min(1).max(500).optional(),
+    sender: smsHttpConfigSchema.shape.sender,
+  })
+  .refine((v) => !!v.tokenEnc || !!v.token, 'tokenEnc is required');
+export type SmsHttpStored = z.infer<typeof smsHttpStoredSchema>;
+
+/** `••••1234`: the only form of a secret the API ever returns. */
+export function maskSecret(plain: string): string {
+  return `••••${plain.length > 8 ? plain.slice(-4) : ''}`;
+}
+
+/**
  * Generic JSON aggregator: `POST url {"to","from","message"}` with the token in a header.
  * Any 2xx is accepted; anything else throws so the queue retries with backoff.
  */

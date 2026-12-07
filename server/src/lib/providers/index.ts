@@ -17,7 +17,14 @@ import type {
 export * from './types.js';
 export { ManualPaymentProvider, SmtpNotificationProvider, ConsoleNotificationProvider };
 export { GotenbergPdfRenderer, NoneFiscalInvoiceProvider };
-export { HttpSmsProvider, smsHttpConfigSchema, type SmsHttpConfig } from './sms-http.js';
+export {
+  HttpSmsProvider,
+  maskSecret,
+  smsHttpConfigSchema,
+  smsHttpStoredSchema,
+  type SmsHttpConfig,
+  type SmsHttpStored,
+} from './sms-http.js';
 export { withDisplayName } from './notification.js';
 
 /** Tenant-level adapter selection (settings hierarchy). */

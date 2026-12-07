@@ -14,6 +14,11 @@ export default async function setup(project: TestProject) {
     startTestPostgres({ database: 'hm_server_test' }),
     startTestRedis(),
   ]);
+  // Uploaded files are served while their antivirus scan is PENDING (tests run no worker);
+  // test/security-files.test.ts switches this platform setting off to exercise the gate.
+  await pg.psql(
+    `INSERT INTO platform_settings (id, key, value, updated_at) VALUES (gen_random_uuid(), 'files.allow_pending_downloads', 'true', now()) ON CONFLICT (key) DO NOTHING`,
+  );
   project.provide('infra', { adminUrl: pg.adminUrl, appUrl: pg.appUrl, redisUrl: redis.url });
   return async () => {
     await Promise.allSettled([pg.stop(), redis.stop()]);
