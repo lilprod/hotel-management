@@ -165,6 +165,12 @@ DECLARE
 BEGIN
   SELECT status::text INTO st FROM import_jobs WHERE id = jid;
   IF st IN ('COMPLETED', 'FAILED', 'CANCELLED') THEN
+    -- Retention (personal data): the purge job redacts the cell values of old imports, nothing else.
+    IF TG_OP = 'UPDATE' AND current_setting('hm.import_purge', true) = 'on'
+       AND (to_jsonb(NEW) - 'payload' - 'mapped' - 'errors' - 'warnings' - 'updated_at')
+           IS NOT DISTINCT FROM (to_jsonb(OLD) - 'payload' - 'mapped' - 'errors' - 'warnings' - 'updated_at') THEN
+      RETURN NEW;
+    END IF;
     RAISE EXCEPTION '% on import_rows is forbidden: the import is finished (append-only history)', TG_OP
       USING ERRCODE = 'HM001';
   END IF;
