@@ -30,5 +30,13 @@
     "range": "Value out of range.",
     "ipInvalid": "Invalid IP address or CIDR range."
   },
-  "account": "My account"
+  "account": "My account",
+  "departments": {
+    "HEB": "Accommodation",
+    "RES": "Food and beverage",
+    "HK": "Housekeeping",
+    "SPA": "Spa",
+    "ACT": "Activities",
+    "MAINT": "Maintenance"
+  }
 }

@@ -25,6 +25,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EmptyState, PageHeader } from '@hm/ui';
 
 import { useApiError } from '../../auth/useApiError';
+import { departmentLabel } from '../../lib/departments';
 import { useCan } from '../../auth/useCan';
 import { formatDayLong, get, keys, post } from '../../reservations/api';
 import type { Reservation } from '../../reservations/api';
@@ -171,7 +172,7 @@ export function FolioPage() {
   );
   const departments = (deptQuery.data?.items ?? []).filter((d) => d.isActive);
   const deptName = (code: string | null) =>
-    code ? (deptQuery.data?.items.find((d) => d.code === code)?.name ?? code) : null;
+    code ? (departmentLabel(deptQuery.data?.items.find((d) => d.code === code) ?? { code, name: null })) : null;
 
   const columns = [
     {

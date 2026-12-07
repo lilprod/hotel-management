@@ -279,7 +279,10 @@ export const METHOD_FALLBACK: Record<Lang, Record<string, string>> = {
   },
 };
 
+/** English names the first demo seeds gave to departments: treated as "not typed by the tenant". */
+export const LEGACY_DEPT_NAMES = new Set(['Housekeeping']);
+
 export const DEPT_FALLBACK: Record<Lang, Record<string, string>> = {
-  fr: { ROOM: 'Hébergement', NO_SHOW: 'Pénalités de no-show', EXTRA: 'Extras', DISCOUNT: 'Remises', OTHER: 'Autres' },
-  en: { ROOM: 'Rooms', NO_SHOW: 'No-show penalties', EXTRA: 'Extras', DISCOUNT: 'Discounts', OTHER: 'Other' },
+  fr: { HEB: 'Hébergement', RES: 'Restauration', HK: 'Ménage', SPA: 'Spa', ACT: 'Activités', MAINT: 'Maintenance', ROOM: 'Hébergement', NO_SHOW: 'Pénalités de no-show', EXTRA: 'Extras', DISCOUNT: 'Remises', OTHER: 'Autres' },
+  en: { HEB: 'Accommodation', RES: 'Food and beverage', HK: 'Housekeeping', SPA: 'Spa', ACT: 'Activities', MAINT: 'Maintenance', ROOM: 'Rooms', NO_SHOW: 'No-show penalties', EXTRA: 'Extras', DISCOUNT: 'Discounts', OTHER: 'Other' },
 };

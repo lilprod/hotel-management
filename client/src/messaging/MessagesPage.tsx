@@ -23,6 +23,7 @@ import { MESSAGING_LIMITS } from '@hm/shared';
 import { PageHeader } from '@hm/ui';
 
 import { useMeStore } from '../auth/session';
+import { departmentLabel } from '../lib/departments';
 import { useApiError } from '../auth/useApiError';
 import { useCan } from '../auth/useCan';
 import { msgApi, msgKeys, useMessagingLive } from './api';
@@ -102,7 +103,7 @@ function ConversationRow({
         <span style={{ flex: 1, minWidth: 0 }}>
           <Flex justify="space-between" gap={8}>
             <Typography.Text strong={c.unread > 0} ellipsis style={{ flex: 1 }}>
-              {c.title}
+              {c.type === 'DEPARTMENT' && c.department ? departmentLabel(c.department) : c.title}
             </Typography.Text>
             <Typography.Text type="secondary" style={{ fontSize: 12, flex: 'none' }}>
               {when(c.lastMessageAt)}
@@ -151,7 +152,7 @@ function NewConversationModal({
   const options = (people.data?.items ?? []).map((p: Person) => ({
     value: p.id,
     label: p.name,
-    desc: [p.position, p.department?.name].filter(Boolean).join(' · '),
+    desc: [p.position, p.department ? departmentLabel(p.department) : null].filter(Boolean).join(' · '),
   }));
   const done = (c: Conversation) => {
     setTitle('');

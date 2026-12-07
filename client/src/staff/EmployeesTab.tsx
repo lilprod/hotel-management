@@ -16,6 +16,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { departmentLabel } from '../lib/departments';
 import { useCan } from '../auth/useCan';
 import { hKeys, hdel, hget, hpatch, hpost, hput, qs } from './api';
 import type { Employee } from './api';
@@ -182,7 +183,7 @@ export function EmployeesTab({ propertyId }: { propertyId: string | null }) {
                 </Space>
               ),
             },
-            { title: t('department'), render: (_: unknown, e) => e.department?.name ?? '—' },
+            { title: t('department'), render: (_: unknown, e) => e.department ? departmentLabel(e.department) : '—' },
             {
               title: t('employees.position'),
               dataIndex: 'position',

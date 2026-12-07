@@ -27,7 +27,7 @@ export const LOME_SPEC: DemoTenantSpec = {
     { code: 'RES', name: 'Restauration et bar' },
     { code: 'SPA', name: 'Spa' },
     { code: 'ACT', name: 'Activités' },
-    { code: 'HK', name: 'Housekeeping' },
+    { code: 'HK', name: 'Ménage' },
     { code: 'MAINT', name: 'Maintenance' },
   ],
   roomTypes: [

@@ -25,7 +25,7 @@ export const JESS_SPEC: DemoTenantSpec = {
   departments: [
     { code: 'HEB', name: 'Hébergement' },
     { code: 'RES', name: 'Restauration' },
-    { code: 'HK', name: 'Housekeeping' },
+    { code: 'HK', name: 'Ménage' },
     { code: 'MAINT', name: 'Maintenance' },
   ],
   roomTypes: [

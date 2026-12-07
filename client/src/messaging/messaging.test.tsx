@@ -205,6 +205,26 @@ describe('MessagesPage', () => {
     await waitFor(() => expect(box).toHaveValue(''));
   });
 
+  it('shows French department names (translation by code for the legacy English default)', async () => {
+    mockApi([
+      (c) =>
+        at(c, 'GET', '/messaging/conversations')
+          ? json(200, {
+              items: [
+                conv({
+                  id: 'c9',
+                  title: 'Housekeeping',
+                  department: { id: 'd9', code: 'HK', name: 'Housekeeping' },
+                }),
+              ],
+            })
+          : undefined,
+    ]);
+    setup(<MessagesPage />);
+    const row = await screen.findByRole('button', { name: /Ménage/ });
+    expect(row).not.toHaveTextContent('Housekeeping');
+  });
+
   it('renders message text as text (no HTML) with safe links and highlighted mentions', async () => {
     mockApi([
       (c) =>

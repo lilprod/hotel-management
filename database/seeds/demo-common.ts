@@ -97,7 +97,7 @@ const ROLE_LABELS: Record<SystemRoleKey, string> = {
   ADMIN: 'Administrateur',
   MANAGER: 'Manager',
   FRONT_DESK: 'Réception',
-  HOUSEKEEPING: 'Housekeeping',
+  HOUSEKEEPING: 'Ménage',
   RESTAURANT_STAFF: 'Personnel restauration',
   SPA_STAFF: 'Personnel spa',
   MAINTENANCE: 'Maintenance',

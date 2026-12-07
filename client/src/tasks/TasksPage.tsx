@@ -266,7 +266,7 @@ export function TasksPage() {
                     {r.title}
                   </Button>
                   {r.department ? (
-                    <Typography.Text type="secondary">{r.department.name}</Typography.Text>
+                    <Typography.Text type="secondary">{departments.data?.find((d) => d.id === r.department?.id)?.name ?? r.department.name}</Typography.Text>
                   ) : null}
                 </Space>
               ),

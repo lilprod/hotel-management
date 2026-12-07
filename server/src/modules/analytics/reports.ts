@@ -19,7 +19,7 @@ import {
 import { forecast } from './forecast.js';
 import { kpiOf, n1Of, shiftYear } from './kpi.js';
 import {
-  DEPT_FALLBACK,
+  DEPT_FALLBACK, LEGACY_DEPT_NAMES,
   labelsFor,
   langOf,
   METHOD_FALLBACK,
@@ -90,7 +90,7 @@ async function departmentNames(ctx: Ctx, properties: readonly PropertyInfo[], lo
     where: { propertyId: { in: properties.map((p) => p.id) }, deletedAt: null },
     select: { code: true, name: true },
   });
-  const names = new Map(rows.map((r) => [r.code, r.name]));
+  const names = new Map(rows.filter((r) => !LEGACY_DEPT_NAMES.has(r.name)).map((r) => [r.code, r.name]));
   const fb = DEPT_FALLBACK[langOf(locale)];
   return (code: string) => names.get(code) ?? fb[code] ?? code;
 }

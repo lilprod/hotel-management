@@ -6,7 +6,7 @@ import { DEFAULT_PRIMARY, DEFAULT_SECONDARY } from '../branding/service.js';
 export const DEFAULT_DEPARTMENTS = [
   { code: 'HEB', name: 'Hébergement' },
   { code: 'RES', name: 'Restauration' },
-  { code: 'HK', name: 'Housekeeping' },
+  { code: 'HK', name: 'Ménage' },
   { code: 'MAINT', name: 'Maintenance' },
 ] as const;
 

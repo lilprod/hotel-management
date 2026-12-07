@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useApiError } from '../../auth/useApiError';
+import { departmentLabel } from '../../lib/departments';
 import { post } from './api';
 import type { Folio, FolioLine, Product } from './api';
 import { money, toMinor } from './model';
@@ -236,7 +237,7 @@ export function ChargeDialog({
                 aria-label={t('charge.department')}
                 value={dept || undefined}
                 onChange={setDept}
-                options={departments.map((d) => ({ value: d.code, label: d.name }))}
+                options={departments.map((d) => ({ value: d.code, label: departmentLabel(d) }))}
               />
             </Form.Item>
           </>

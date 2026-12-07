@@ -30,5 +30,13 @@
     "range": "Valeur hors limites.",
     "ipInvalid": "Adresse IP ou plage CIDR invalide."
   },
-  "account": "Mon compte"
+  "account": "Mon compte",
+  "departments": {
+    "HEB": "Hébergement",
+    "RES": "Restauration",
+    "HK": "Ménage",
+    "SPA": "Spa",
+    "ACT": "Activités",
+    "MAINT": "Maintenance"
+  }
 }

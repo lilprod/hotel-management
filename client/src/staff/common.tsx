@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@hm/ui';
 
 import { useApiError } from '../auth/useApiError';
+import { departmentLabel } from '../lib/departments';
 import { useRealtimeEvents } from '../reservations/realtime';
 import { HR_EVENT_TYPES, hKeys, hget } from './api';
 import type { Department, Employee } from './api';
@@ -68,7 +69,11 @@ export function useDepartments(propertyId: string | null) {
   return useQuery({
     queryKey: [...hKeys.departments, propertyId],
     queryFn: async () => (await hget<{ items: Department[] }>('/departments')).items,
-    select: (items) => (propertyId ? items.filter((d) => d.propertyId === propertyId) : items),
+    select: (items) =>
+      (propertyId ? items.filter((d) => d.propertyId === propertyId) : items).map((d) => ({
+        ...d,
+        name: departmentLabel(d),
+      })),
   });
 }
 

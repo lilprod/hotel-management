@@ -90,7 +90,7 @@ const STORES: { key: StoreKey; name: string; kind: string; dept: string | null }
   { key: 'store', name: 'Économat', kind: 'STORE', dept: null },
   { key: 'kitchen', name: 'Cuisine', kind: 'KITCHEN', dept: 'RES' },
   { key: 'bar', name: 'Bar', kind: 'BAR', dept: 'RES' },
-  { key: 'hk', name: 'Housekeeping', kind: 'HOUSEKEEPING', dept: 'HK' },
+  { key: 'hk', name: 'Ménage', kind: 'HOUSEKEEPING', dept: 'HK' },
   { key: 'maint', name: 'Maintenance', kind: 'MAINTENANCE', dept: 'MAINT' },
   { key: 'minibar', name: 'Minibar', kind: 'MINIBAR', dept: null },
 ];
