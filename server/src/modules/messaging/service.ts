@@ -477,9 +477,26 @@ export async function people(ctx: Ctx, q: In<typeof peopleQuery>) {
 
 export async function listMessages(ctx: Ctx, id: string, q: In<typeof listMessagesQuery>) {
   const conv = await loadMine(ctx, id);
+  // Cursor = id of the oldest message loaded; order is (createdAt, id) so it never depends on how ids were generated.
+  const anchor = q.before
+    ? await ctx.db.message.findFirst({
+        where: { id: q.before, conversationId: id },
+        select: { id: true, createdAt: true },
+      })
+    : null;
   const rows = await ctx.db.message.findMany({
-    where: { conversationId: id, ...(q.before ? { id: { lt: q.before } } : {}) },
-    orderBy: [{ id: 'desc' }],
+    where: {
+      conversationId: id,
+      ...(anchor
+        ? {
+            OR: [
+              { createdAt: { lt: anchor.createdAt } },
+              { createdAt: anchor.createdAt, id: { lt: anchor.id } },
+            ],
+          }
+        : {}),
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: q.limit + 1,
     include: withSender,
   });

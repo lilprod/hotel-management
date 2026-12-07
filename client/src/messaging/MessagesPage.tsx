@@ -90,7 +90,9 @@ function ConversationRow({
           padding: '12px 16px',
           border: 0,
           borderBottom: `1px solid ${token.colorBorderSecondary}`,
-          background: active ? token.colorPrimaryBg : 'transparent',
+          background: active
+            ? `color-mix(in srgb, ${token.colorPrimary} 12%, transparent)`
+            : 'transparent',
           color: token.colorText,
           cursor: 'pointer',
           font: 'inherit',
@@ -179,7 +181,7 @@ function NewConversationModal({
       open={open}
       onCancel={onClose}
       title={t('new.title')}
-      destroyOnClose
+      destroyOnHidden
       footer={
         mode === 'GROUP' ? (
           <Button
@@ -263,6 +265,11 @@ export function MessagesPage() {
   const [debounced, setDebounced] = useState('');
   const [creating, setCreating] = useState(false);
   useMessagingLive();
+  const frame = useRef<HTMLDivElement>(null);
+  // On a phone the open thread takes the whole screen (banners scroll away).
+  useEffect(() => {
+    if (mobile && selectedId) frame.current?.scrollIntoView?.({ block: 'start' });
+  }, [mobile, selectedId]);
 
   useEffect(() => {
     const id = window.setTimeout(() => setDebounced(search.trim()), 250);
@@ -312,14 +319,17 @@ export function MessagesPage() {
         />
       ) : null}
       <div
+        ref={frame}
+        data-testid="messages-frame"
         style={{
           display: 'flex',
-          height: mobile ? 'calc(100dvh - 150px)' : 'calc(100dvh - 190px)',
+          height: mobile ? 'calc(100dvh - 80px)' : 'calc(100dvh - 280px)',
           minHeight: 420,
           border: `1px solid ${token.colorBorderSecondary}`,
           borderRadius: token.borderRadiusLG,
           background: token.colorBgContainer,
           overflow: 'hidden',
+          scrollMarginTop: 72,
         }}
       >
         {showList ? (

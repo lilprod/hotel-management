@@ -132,6 +132,7 @@ const size = (n: number) =>
 function AttachmentView({ a }: { a: Attachment }) {
   const { t } = useTranslation('messages');
   const isImage = a.mimeType.startsWith('image/');
+  const [broken, setBroken] = useState(false);
   // Signed URLs last 5 minutes: refetched shortly before they expire.
   const url = useQuery({
     queryKey: ['messaging', 'attachment', a.id],
@@ -139,13 +140,14 @@ function AttachmentView({ a }: { a: Attachment }) {
     enabled: isImage,
     staleTime: 4 * 60_000,
   });
-  if (isImage && url.data)
+  if (isImage && url.data && !broken)
     return (
       <a href={url.data.url} target="_blank" rel="noopener noreferrer">
         <img
           src={url.data.url}
           alt={a.name}
           loading="lazy"
+          onError={() => setBroken(true)}
           style={{ display: 'block', maxWidth: 240, maxHeight: 180, borderRadius: 6, marginTop: 6 }}
         />
       </a>
@@ -209,7 +211,9 @@ function Bubble({
           maxWidth: 'min(560px, 88%)',
           padding: '8px 12px',
           borderRadius: 12,
-          background: mine ? token.colorPrimaryBg : token.colorFillTertiary,
+          background: mine
+            ? `color-mix(in srgb, ${token.colorPrimary} 12%, transparent)`
+            : token.colorFillTertiary,
           color: token.colorText,
         }}
       >
@@ -329,7 +333,7 @@ function MembersModal({
   const manage = conv.type === 'GROUP' && can('messaging.manage');
   const present = new Set(conv.members.map((m) => m.userId));
   return (
-    <Modal open={open} onCancel={onClose} footer={null} title={t('members')} destroyOnClose>
+    <Modal open={open} onCancel={onClose} footer={null} title={t('members')} destroyOnHidden>
       {conv.type === 'DEPARTMENT' ? (
         <Alert type="info" showIcon message={t('autoMembers')} style={{ marginBottom: 12 }} />
       ) : null}

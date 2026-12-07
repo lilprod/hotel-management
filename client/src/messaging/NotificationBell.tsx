@@ -98,7 +98,9 @@ function Panel({ onClose }: { onClose: () => void }) {
                     padding: '10px 12px',
                     border: 0,
                     borderBottom: `1px solid ${token.colorBorderSecondary}`,
-                    background: n.read ? 'transparent' : token.colorPrimaryBg,
+                    background: n.read
+                      ? 'transparent'
+                      : `color-mix(in srgb, ${token.colorPrimary} 12%, transparent)`,
                     color: token.colorText,
                     font: 'inherit',
                     cursor: 'pointer',
@@ -184,7 +186,7 @@ export function NotificationBell() {
       open={open && allowed}
       onOpenChange={setOpen}
       content={<Panel onClose={() => setOpen(false)} />}
-      destroyTooltipOnHide
+      destroyOnHidden
     >
       <Badge count={unread} overflowCount={99} size="small" offset={[-4, 4]}>
         <Button type="text" icon={<BellOutlined />} aria-label={label} disabled={!allowed} />
