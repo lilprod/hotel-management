@@ -279,6 +279,9 @@ model Tenant {
   exchangeRates           ExchangeRate[]
   importJobs              ImportJob[]
   importRows              ImportRow[]
+  importTemplates         ImportTemplate[]
+  importRefs              ImportRef[]
+  importRuns              ImportRun[]
   ledgerAccounts          LedgerAccount[]
   accountMappings         AccountMapping[]
   accountingExports       AccountingExport[]
@@ -1077,6 +1080,7 @@ model Property {
   appointments          Appointment[]
   packages              Package[]
   activities            Activity[]
+  importJobs            ImportJob[]
   assets                Asset[]
   maintenanceRequests   MaintenanceRequest[]
   preventivePlans       PreventivePlan[]
@@ -4191,9 +4195,25 @@ model ImportJob {
   createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy   String?         @map("created_by") @db.Uuid
+  /// L21: property the rows are imported into (units, rates, reservations, stock).
+  propertyId  String?         @map("property_id") @db.Uuid
+  property    Property?       @relation(fields: [propertyId], references: [id])
+  fileName    String?         @map("file_name")
+  fileHash    String?         @map("file_hash") @db.Char(64)
+  /// Parsed file: format, delimiter, encoding, headers, sample.
+  source      Json            @default("{}")
+  /// Run options: dry run, batch size, duplicate policy, template name...
+  options     Json            @default("{}")
+  batchSize   Int             @default(100) @map("batch_size")
+  /// Last row number handled by the current run (resume point).
+  cursorRow   Int             @default(0) @map("cursor_row")
+  rowCount    Int             @default(0) @map("row_count")
+  error       String?
   importRows  ImportRow[]
+  runs        ImportRun[]
 
   @@index([tenantId])
+  @@index([tenantId, createdAt])
   @@map("import_jobs")
 }
 
@@ -4210,10 +4230,78 @@ model ImportRow {
   createdEntityId String?         @map("created_entity_id") @db.Uuid
   createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  /// L21: mapped and normalised values, warnings, outcome (CREATED / UPDATED / SKIPPED) and key.
+  mapped          Json?
+  warnings        Json?
+  result          String?         @db.VarChar(12)
+  externalRef     String?         @map("external_ref") @db.VarChar(120)
 
   @@unique([jobId, rowNumber])
   @@index([tenantId])
   @@map("import_rows")
+}
+
+/// Saved column mappings of a tenant (one model per entity and name).
+model ImportTemplate {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  entity    String
+  name      String   @db.VarChar(80)
+  mapping   Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  @@unique([tenantId, entity, name])
+  @@index([tenantId])
+  @@map("import_templates")
+}
+
+/// External key of an imported entity: a re-import of the same `external_ref` updates (or skips)
+/// instead of duplicating. Append-only.
+model ImportRef {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  entity      String
+  externalRef String   @map("external_ref") @db.VarChar(120)
+  entityId    String   @map("entity_id") @db.Uuid
+  jobId       String?  @map("job_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([tenantId, entity, externalRef])
+  @@index([tenantId])
+  @@map("import_refs")
+}
+
+/// Immutable history of the import runs (real imports and simulations): who, when, which file,
+/// outcome and report. Append-only.
+model ImportRun {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  tenant     Tenant    @relation(fields: [tenantId], references: [id])
+  jobId      String    @map("job_id") @db.Uuid
+  job        ImportJob @relation(fields: [jobId], references: [id])
+  entity     String
+  mode       String    @db.VarChar(10)
+  status     String    @db.VarChar(10)
+  propertyId String?   @map("property_id") @db.Uuid
+  fileId     String?   @map("file_id") @db.Uuid
+  fileName   String?   @map("file_name")
+  fileHash   String?   @map("file_hash") @db.Char(64)
+  mapping    Json      @default("{}")
+  options    Json      @default("{}")
+  totals     Json      @default("{}")
+  report     Json      @default("{}")
+  startedAt  DateTime  @map("started_at") @db.Timestamptz(6)
+  finishedAt DateTime  @map("finished_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy  String?   @map("created_by") @db.Uuid
+
+  @@index([tenantId, createdAt])
+  @@index([jobId])
+  @@map("import_runs")
 }
 
 model LedgerAccount {
@@ -5362,6 +5450,7 @@ enum ImportRowStatus {
   INVALID
   IMPORTED
   FAILED
+  SKIPPED
 
   @@map("import_row_status")
 }
