@@ -62,6 +62,19 @@ export function runJob<D>(def: JobDefinition<D>, job: Job, services: Services): 
 }
 
 /**
+ * BullMQ refuses a custom job id containing `:` (unless it has exactly three segments, a legacy
+ * repeatable-job format): `add()` throws "Custom Id cannot contain :". Our ids embed
+ * idempotency keys such as `reservation:<id>:pre_arrival:<day>`, so `:` is mapped to `_`.
+ */
+export function safeJobId(id: string): string {
+  return id.replaceAll(':', '_');
+}
+
+function withSafeJobId(opts: JobsOptions): JobsOptions {
+  return opts.jobId ? { ...opts, jobId: safeJobId(opts.jobId) } : opts;
+}
+
+/**
  * Enqueues a tenant job for the tenant of the current context (never a client-supplied id).
  */
 export function enqueueForTenant<D extends TenantJobData>(
@@ -71,7 +84,9 @@ export function enqueueForTenant<D extends TenantJobData>(
   opts: JobsOptions = {},
 ) {
   const tenantId = requireTenantId();
-  return queues.queue(def.queue).add(def.name, { ...data, tenantId }, { ...def.options, ...opts });
+  return queues
+    .queue(def.queue)
+    .add(def.name, { ...data, tenantId }, withSafeJobId({ ...def.options, ...opts }));
 }
 
 /** Enqueues a platform (non tenant-scoped) job. */
@@ -81,5 +96,5 @@ export function enqueue<D>(
   data: D,
   opts: JobsOptions = {},
 ) {
-  return queues.queue(def.queue).add(def.name, data, { ...def.options, ...opts });
+  return queues.queue(def.queue).add(def.name, data, withSafeJobId({ ...def.options, ...opts }));
 }

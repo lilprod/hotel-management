@@ -69,6 +69,19 @@ describe('job context', () => {
     expect(result).toEqual({ ctxTenant: A.tenantId, n: 3 });
   });
 
+  it('accepts idempotency keys with ":" as job ids (BullMQ refuses them raw) and still dedupes', async () => {
+    const key = `${A.tenantId}__reservation:r1:pre_arrival:2026-12-10__pre_arrival__email`;
+    const [first, again, short] = await runWithTenant(A.tenantId, async () => [
+      await enqueueForTenant(queues, sampleJob, { n: 1 }, { jobId: key }),
+      await enqueueForTenant(queues, sampleJob, { n: 2 }, { jobId: key }),
+      await enqueueForTenant(queues, sampleJob, { n: 3 }, { jobId: 'pwreset:abc' }),
+    ]);
+    expect(first.id).toBe(key.replaceAll(':', '_'));
+    expect(again.id).toBe(first.id);
+    expect((await queues.queue(sampleJob.queue).getJob(first.id!))?.data.n).toBe(1);
+    expect(short.id).toBe('pwreset_abc');
+  });
+
   it('refuses a tenant job without tenantId', () => {
     expect(() =>
       runJob(sampleJob, { id: '1', name: 'sample', data: { n: 1 } } as never, env.services),
