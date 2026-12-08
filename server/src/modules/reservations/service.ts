@@ -1402,6 +1402,15 @@ async function closeReservation(
           cause: opts.action,
         });
     }
+    // Portal services posted at confirmation were never delivered: reverse them in the same
+    // transaction (lazy import: portal → reservations is the static direction).
+    const { reversePortalExtras } = await import('../portal/extras.js');
+    await reversePortalExtras(
+      ctx,
+      tx as never,
+      id,
+      to === 'CANCELLED' ? 'annulation de la réservation' : 'non-présentation',
+    );
     await publish(
       tx,
       to === 'CANCELLED' ? RESERVATION_EVENTS.cancelled : RESERVATION_EVENTS.noShow,

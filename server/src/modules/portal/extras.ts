@@ -1,6 +1,13 @@
 import type { FolioTaxSpec } from '../folio/tax-math.js';
-import { ensureRoomFolio, finishPosting, insertCharge, taxSpecs } from '../folio/service.js';
-import { assertOpen, lockFolio } from '../folio/repository.js';
+import {
+  ensureRoomFolio,
+  finishPosting,
+  insertCharge,
+  lineGroup,
+  taxSpecs,
+  writeReversal,
+} from '../folio/service.js';
+import { assertOpen, lineInclude, loadProperty, lockFolio } from '../folio/repository.js';
 import type { RCtx } from '../reservations/context.js';
 import type { Tx } from '../folio/repository.js';
 import { pick, type Locale } from './site.js';
@@ -134,4 +141,50 @@ export async function postPortalExtras(ctx: RCtx, tx: Tx, reservationId: string)
     },
   });
   return todo.length;
+}
+
+/**
+ * Reverses the portal services posted on the folio of a reservation that is cancelled or marked
+ * no-show (the guest never got them; the cancellation / no-show penalty is the only charge kept).
+ * Contre-passation only (immutable folio): every live `portal_extra` line and its tax/discount
+ * lines get a reversal dated on the current business day. Idempotent (already reversed lines are
+ * skipped). Runs in the caller's transaction.
+ */
+export async function reversePortalExtras(
+  ctx: RCtx,
+  tx: Tx,
+  reservationId: string,
+  reason: string,
+) {
+  const lines = await tx.folioLine.findMany({
+    where: {
+      sourceType: 'portal_extra',
+      sourceId: reservationId,
+      reversalOfId: null,
+      reversal: { is: null },
+    },
+    include: lineInclude,
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
+  let reversed = 0;
+  for (const folioId of [...new Set(lines.map((l) => l.folioId))]) {
+    const folio = await lockFolio(tx, folioId);
+    assertOpen(folio);
+    const prop = await loadProperty(tx, folio.propertyId);
+    for (const l of lines.filter((x) => x.folioId === folioId)) {
+      const group = await lineGroup(tx, folio.id, l);
+      await writeReversal(
+        ctx,
+        tx,
+        folio,
+        group,
+        `Contre-passation (${reason}) : `,
+        prop.businessDate,
+        reason,
+      );
+      reversed += 1;
+    }
+    await finishPosting(ctx, tx, folio, 'line_reversed', { portalExtrasReversed: reversed });
+  }
+  return reversed;
 }

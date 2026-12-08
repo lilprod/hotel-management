@@ -129,7 +129,11 @@ describe('one amount from quote to folio payment', () => {
         payment: { mode: 'DEPOSIT', deposit: { method: 'MIXX', reference: 'MX-AMT-1' } },
       });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
-    expect(res.body.reservation).toMatchObject({ total: plan.total, subtotal: 60000, taxTotal: 14800 });
+    expect(res.body.reservation).toMatchObject({
+      total: plan.total,
+      subtotal: 60000,
+      taxTotal: 14800,
+    });
     expect(res.body.deposit.amount).toBe(plan.depositAmount);
 
     // staff reservation view
@@ -184,7 +188,9 @@ describe('one amount from quote to folio payment', () => {
       lastName: 'Kodjo',
     });
     expect(reg.status).toBe(202);
-    await portal('post', '/auth/verify-email').send({ token: tokenFrom(mail, 'guest_email_verification') });
+    await portal('post', '/auth/verify-email').send({
+      token: tokenFrom(mail, 'guest_email_verification'),
+    });
     const login = await portal('post', '/auth/login').send({ email, password: GUEST_PW });
     const tok = login.body.accessToken as string;
     const res = await portal('post', '/bookings', tok)
@@ -200,8 +206,14 @@ describe('one amount from quote to folio payment', () => {
     const id = res.body.reservation.id as string;
     // PENDING with an open declaration: nothing more to declare
     const pending = await portal('get', `/me/reservations/${id}`, tok);
-    expect(pending.body).toMatchObject({ status: 'PENDING', total: 74800, canDeclareDeposit: false });
-    expect((await desk('post', `/portal/deposits/${res.body.deposit.id}/approve`)).status).toBe(200);
+    expect(pending.body).toMatchObject({
+      status: 'PENDING',
+      total: 74800,
+      canDeclareDeposit: false,
+    });
+    expect((await desk('post', `/portal/deposits/${res.body.deposit.id}/approve`)).status).toBe(
+      200,
+    );
 
     const confirmed = await portal('get', `/me/reservations/${id}`, tok);
     expect(confirmed.body).toMatchObject({
@@ -225,7 +237,13 @@ describe('one amount from quote to folio payment', () => {
         scopeId: A.tenantId,
         key: 'portal.booking_extras',
         value: [
-          { code: 'BREAKFAST', label: { fr: 'Petit-déjeuner', en: 'Breakfast' }, price: 3000, unit: 'PERSON_NIGHT', departmentCode: 'RES' },
+          {
+            code: 'BREAKFAST',
+            label: { fr: 'Petit-déjeuner', en: 'Breakfast' },
+            price: 3000,
+            unit: 'PERSON_NIGHT',
+            departmentCode: 'RES',
+          },
           { code: 'AIRPORT', label: { fr: 'Transfert aéroport' }, price: 15000, unit: 'STAY' },
           { code: 'NOTE_ONLY', label: { fr: 'Fleurs en chambre' } },
         ],
@@ -235,45 +253,104 @@ describe('one amount from quote to folio payment', () => {
       const arrival = day(50);
       const departure = day(52);
       const opts = await portal('get', '/site/availability').query({
-        propertyId: A.propertyId, arrival, departure, adults: 2,
+        propertyId: A.propertyId,
+        arrival,
+        departure,
+        adults: 2,
       });
       // a service without a catalogue price is not offered
-      expect(opts.body.options.extras.map((e: { code: string }) => e.code)).toEqual(['BREAKFAST', 'AIRPORT']);
+      expect(opts.body.options.extras.map((e: { code: string }) => e.code)).toEqual([
+        'BREAKFAST',
+        'AIRPORT',
+      ]);
       const std = opts.body.items.find((i: { roomTypeId: string }) => i.roomTypeId === SA.std);
       const plan = std.ratePlans.find((p: { name: string }) => p.name === 'Best available');
       // 2 persons x 2 nights x 3 000 = 12 000, + 15 000 = 27 000 on top of 74 800
       const quote = await portal('get', '/site/booking-quote').query({
-        propertyId: A.propertyId, arrival, departure, adults: 2, roomTypeId: SA.std,
-        ratePlanId: plan.ratePlanId, extras: 'BREAKFAST,AIRPORT',
+        propertyId: A.propertyId,
+        arrival,
+        departure,
+        adults: 2,
+        roomTypeId: SA.std,
+        ratePlanId: plan.ratePlanId,
+        extras: 'BREAKFAST,AIRPORT',
       });
       expect(quote.status, JSON.stringify(quote.body)).toBe(200);
-      expect(quote.body).toMatchObject({ stayTotal: 74800, extrasTotal: 27000, total: 101800, depositAmount: 30540 });
+      expect(quote.body).toMatchObject({
+        stayTotal: 74800,
+        extrasTotal: 27000,
+        total: 101800,
+        depositAmount: 30540,
+      });
       const body = {
-        propertyId: A.propertyId, arrival, departure,
+        propertyId: A.propertyId,
+        arrival,
+        departure,
         rooms: [{ roomTypeId: SA.std, ratePlanId: plan.ratePlanId, adults: 2, children: 0 }],
         guest: { firstName: 'Yao', lastName: 'Agbo', email: `yao${Date.now()}@guest.test` },
         extras: ['BREAKFAST', 'AIRPORT'],
         payment: { mode: 'DEPOSIT', deposit: { method: 'MIXX', reference: 'MX-AMT-3' } },
       };
-      const bad = await portal('post', '/bookings').set('Idempotency-Key', `amt-${Date.now()}-${seq++}`)
+      const bad = await portal('post', '/bookings')
+        .set('Idempotency-Key', `amt-${Date.now()}-${seq++}`)
         .send({ ...body, extras: ['NOTE_ONLY'] });
       expect(bad.status).toBe(422);
-      const res = await portal('post', '/bookings').set('Idempotency-Key', `amt-${Date.now()}-${seq++}`).send(body);
+      const res = await portal('post', '/bookings')
+        .set('Idempotency-Key', `amt-${Date.now()}-${seq++}`)
+        .send(body);
       expect(res.status, JSON.stringify(res.body)).toBe(201);
       expect(res.body.reservation).toMatchObject({ total: quote.body.total, extrasTotal: 27000 });
       expect(res.body.deposit.amount).toBe(quote.body.depositAmount);
       const id = res.body.reservation.id as string;
       // nothing is posted while the booking is pending
-      expect(await admin.folioLine.count({ where: { sourceType: 'portal_extra', sourceId: id } })).toBe(0);
+      expect(
+        await admin.folioLine.count({ where: { sourceType: 'portal_extra', sourceId: id } }),
+      ).toBe(0);
       const queue = await desk('get', '/portal/bookings');
-      expect(queue.body.items.find((i: { id: string }) => i.id === id).total).toBe(quote.body.total);
+      expect(queue.body.items.find((i: { id: string }) => i.id === id).total).toBe(
+        quote.body.total,
+      );
       // validating the deposit confirms the booking and posts the services, once
-      expect((await desk('post', `/portal/deposits/${res.body.deposit.id}/approve`)).status).toBe(200);
-      const lines = await admin.folioLine.findMany({ where: { sourceType: 'portal_extra', sourceId: id } });
-      expect(lines.map((l) => [l.departmentCode, Number(l.amount)]).sort()).toEqual([['EXTRA', 15000], ['RES', 12000]]);
+      expect((await desk('post', `/portal/deposits/${res.body.deposit.id}/approve`)).status).toBe(
+        200,
+      );
+      const lines = await admin.folioLine.findMany({
+        where: { sourceType: 'portal_extra', sourceId: id },
+      });
+      expect(lines.map((l) => [l.departmentCode, Number(l.amount)]).sort()).toEqual([
+        ['EXTRA', 15000],
+        ['RES', 12000],
+      ]);
       expect(Number(lines.reduce((t, l) => t + l.amount, 0n))).toBe(27000);
+      // cancelling the booking reverses the services (contre-passation, originals kept)
+      const folioId = lines[0]!.folioId;
+      const before = await admin.folioLine.count({ where: { folioId } });
+      const c = await desk('post', `/reservations/${id}/cancel`).send({
+        reasonCode: 'GUEST_REQUEST',
+        waivePenalty: true,
+      });
+      expect(c.status, JSON.stringify(c.body)).toBe(200);
+      const after = await admin.folioLine.findMany({ where: { folioId } });
+      const extrasNet = after.filter((l) => l.sourceType === 'portal_extra' && l.sourceId === id);
+      expect(extrasNet).toHaveLength(4); // 2 originals + 2 reversals
+      expect(extrasNet.filter((l) => l.reversalOfId)).toHaveLength(2);
+      expect(Number(extrasNet.reduce((t, l) => t + l.amount, 0n))).toBe(0);
+      // their tax lines are reversed too: the folio no longer owes anything for the services
+      const live = after.filter((l) => l.createdAt >= lines[0]!.createdAt);
+      expect(Number(live.reduce((t, l) => t + l.amount, 0n))).toBe(0);
+      expect(after.length).toBeGreaterThan(before);
+      // idempotent: a second cancel is refused and posts nothing more
+      expect(
+        (await desk('post', `/reservations/${id}/cancel`).send({ reasonCode: 'GUEST_REQUEST' }))
+          .status,
+      ).toBe(409);
+      expect(await admin.folioLine.count({ where: { folioId } })).toBe(after.length);
+      const folio = await admin.folio.findUniqueOrThrow({ where: { id: folioId } });
+      expect(Number(folio.balance)).toBeLessThanOrEqual(0);
     } finally {
-      await admin.setting.deleteMany({ where: { tenantId: A.tenantId, key: 'portal.booking_extras' } });
+      await admin.setting.deleteMany({
+        where: { tenantId: A.tenantId, key: 'portal.booking_extras' },
+      });
     }
   });
 });
