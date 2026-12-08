@@ -266,12 +266,48 @@ export async function assertFileServable(services: Services, fileId: string): Pr
   await assertServable(services, f);
 }
 
-/** Gate by object key (modules that keep the key, not the file id). */
-export async function assertKeyServable(services: Services, key: string): Promise<void> {
-  const full = key.startsWith('t/') ? key : `t/${requireTenantId()}/${key}`;
-  const f = await services.db.file.findFirst({
+/** Describes an object stored before the antivirus existed (no `files` row yet). */
+export interface LegacyObject {
+  mime: string;
+  originalName?: string | null;
+  isSensitive?: boolean;
+}
+
+/**
+ * Gate by object key (modules that keep the key, not the file id). An object uploaded before the
+ * antivirus has no `files` row: with `legacy`, the row is created PENDING and its scan queued,
+ * so the object is served only once it is found CLEAN (never served unscanned).
+ */
+export async function assertKeyServable(
+  services: Services,
+  key: string,
+  legacy?: LegacyObject,
+): Promise<void> {
+  const tenantId = requireTenantId();
+  const full = key.startsWith('t/') ? key : `t/${tenantId}/${key}`;
+  let f = await services.db.file.findFirst({
     where: { key: full },
-    select: { scanStatus: true },
+    select: { id: true, scanStatus: true },
   });
+  if (!f && legacy) {
+    f = await services.db.file.upsert({
+      where: { key: full },
+      create: {
+        tenantId,
+        key: full,
+        originalName: legacy.originalName?.slice(0, 200) ?? null,
+        mime: legacy.mime,
+        size: 0n,
+        isSensitive: legacy.isSensitive ?? false,
+        scanStatus: 'PENDING',
+      },
+      update: {},
+      select: { id: true, scanStatus: true },
+    });
+    if (f.scanStatus === 'PENDING') {
+      await queueFileScan(services, f.id);
+      services.logger.info('legacy file registered for scanning', { tenantId, fileId: f.id });
+    }
+  }
   await assertServable(services, f);
 }

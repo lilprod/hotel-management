@@ -553,7 +553,11 @@ export async function documentUrl(ctx: Ctx, employeeId: string, docId: string) {
     entityId: employeeId,
     after: { documentId: docId },
   });
-  await assertKeyServable(ctx.services, d.storageKey);
+  await assertKeyServable(ctx.services, d.storageKey, {
+    mime: d.mimeType,
+    originalName: d.name,
+    isSensitive: true,
+  });
   return { id: d.id, url: await factory(ctx).signedUrl(d.storageKey) };
 }
 

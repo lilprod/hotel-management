@@ -19,6 +19,7 @@ import { overrideNotificationDeps, resolveProvider } from '../src/modules/notifi
 import { getSmsSettings, saveSmsSettings } from '../src/modules/notifications/sms-settings.js';
 import { closeReservationQueues } from '../src/modules/reservations/index.js';
 import {
+  assertKeyServable,
   overrideFileScanDeps,
   reencryptAll,
   scanFile,
@@ -527,6 +528,44 @@ describe('scan of uploaded files and download gate', () => {
       expect((await call('get', A, noneTok, `/messaging/attachments/${cleanId}/url`)).status).toBe(
         403,
       );
+    } finally {
+      await setAllowPending(true);
+    }
+  });
+
+  it('an object stored before the antivirus (no files row) is registered and scanned before being served', async () => {
+    const { admin } = env.services;
+    await setAllowPending(false);
+    try {
+      const key = `t/${A.tenantId}/hr/employees/legacy/${Date.now()}.pdf`;
+      const gate = (legacy?: boolean) =>
+        runWithTenant(A.tenantId, () =>
+          assertKeyServable(
+            env.services,
+            key,
+            legacy
+              ? { mime: 'application/pdf', originalName: 'contrat.pdf', isSensitive: true }
+              : undefined,
+          ),
+        );
+      await expect(gate(true)).rejects.toMatchObject({ meta: { reason: 'FILE_SCAN_PENDING' } });
+      const row = await admin.file.findUniqueOrThrow({ where: { key } });
+      expect(row).toMatchObject({
+        tenantId: A.tenantId,
+        scanStatus: 'PENDING',
+        isSensitive: true,
+        mime: 'application/pdf',
+      });
+      // a second access neither duplicates the row nor serves it
+      await expect(gate(true)).rejects.toMatchObject({ meta: { reason: 'FILE_SCAN_PENDING' } });
+      expect(await admin.file.count({ where: { key } })).toBe(1);
+      await admin.file.update({
+        where: { key },
+        data: { scanStatus: 'CLEAN', scannedAt: new Date() },
+      });
+      await expect(gate(true)).resolves.toBeUndefined();
+      await admin.file.update({ where: { key }, data: { scanStatus: 'INFECTED' } });
+      await expect(gate(true)).rejects.toMatchObject({ meta: { reason: 'FILE_INFECTED' } });
     } finally {
       await setAllowPending(true);
     }
