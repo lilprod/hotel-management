@@ -56,6 +56,7 @@ const calls: { method: string; url: string; body?: unknown }[] = [];
 let runs: unknown[] = [];
 let suggested: Record<string, string> = UPLOAD.suggestedMapping;
 let ran = false;
+let afterRun: 'COMPLETED' | 'RUNNING' | 'CANCELLED' = 'COMPLETED';
 
 beforeEach(async () => {
   await i18n.changeLanguage('fr');
@@ -63,6 +64,7 @@ beforeEach(async () => {
   runs = [];
   suggested = UPLOAD.suggestedMapping;
   ran = false;
+  afterRun = 'COMPLETED';
   signIn({ permissions: ['imports.read', 'imports.run'] });
   vi.stubGlobal(
     'fetch',
@@ -82,6 +84,10 @@ beforeEach(async () => {
       if (url.endsWith('/run') && method === 'POST') {
         ran = true;
         return Promise.resolve(json(200, { ...JOB, status: 'RUNNING' }));
+      }
+      if (url.endsWith('/cancel') && method === 'POST') {
+        afterRun = 'CANCELLED';
+        return Promise.resolve(json(200, { ...JOB, status: 'RUNNING', cancelRequested: true }));
       }
       if (url.includes('/preview'))
         return Promise.resolve(json(200, { ...JOB, status: 'VALIDATING' }));
@@ -111,7 +117,7 @@ beforeEach(async () => {
           json(200, {
             job: {
               ...JOB,
-              status: ran ? 'COMPLETED' : 'READY',
+              status: ran ? afterRun : 'READY',
               totals: { phase: ran ? 'LIVE' : 'VALIDATE', total: 3, processed: 3, valid: 2, invalid: 1, created: 0, updated: 0, skipped: 0, failed: 0, warnings: 0, wouldCreate: 2, wouldUpdate: 0, wouldSkip: 0 },
             },
             headers: UPLOAD.headers,
@@ -240,6 +246,25 @@ describe('ImportPage', () => {
     await user.click(within(confirm).getByRole('button', { name: /Importer 2 ligne/ }));
     expect(await screen.findByText(/Import terminé/, undefined, { timeout: 6000 })).toBeInTheDocument();
   }, 15000);
+
+  it('a running import can be stopped: the report says it was stopped', async () => {
+    afterRun = 'RUNNING';
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(within(await screen.findByTestId('entity-guests')).getByRole('button', { name: 'Choisir' }));
+    await user.upload(
+      document.querySelector('input[type="file"]') as HTMLInputElement,
+      new File(['x'], 'c.csv', { type: 'text/csv' }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Contrôler le fichier' }));
+    await user.click(await screen.findByRole('button', { name: /Importer 2 ligne\(s\) valide\(s\)/ }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Importer 2 ligne/ }));
+    await user.click(await screen.findByRole('button', { name: "Arrêter l'import" }, { timeout: 6000 }));
+    const pop = await screen.findByRole('tooltip');
+    await user.click(within(pop).getByRole('button', { name: "Arrêter l'import" }));
+    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/jobs/job-1/cancel'))).toBe(true);
+    expect(await screen.findByText('Import arrêté à votre demande', undefined, { timeout: 6000 })).toBeInTheDocument();
+  }, 20000);
 
   it('is available in English', async () => {
     await i18n.changeLanguage('en');

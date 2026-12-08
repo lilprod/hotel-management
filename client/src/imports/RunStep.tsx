@@ -1,6 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Alert, App as AntApp, Button, Col, Progress, Row, Space, Statistic, Typography } from 'antd';
-import { useEffect } from 'react';
+import {
+  Alert,
+  App as AntApp,
+  Button,
+  Col,
+  Popconfirm,
+  Progress,
+  Row,
+  Space,
+  Statistic,
+  Typography,
+} from 'antd';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { importsApi } from './api';
@@ -20,10 +31,13 @@ export function RunStep({ jobId, onFinished, onCancelled }: Props) {
   const toMessage = useImportError();
   const { job, live } = useJob(jobId, { untilFinished: true });
 
+  const [stopRequested, setStopRequested] = useState(false);
+
   useEffect(() => {
     if (job?.status === 'COMPLETED') onFinished();
-    if (job?.status === 'CANCELLED') onCancelled();
-  }, [job?.status, onFinished, onCancelled]);
+    // A real import stopped on request has a report (rows already imported are kept).
+    if (job?.status === 'CANCELLED') (job.totals?.phase === 'LIVE' ? onFinished : onCancelled)();
+  }, [job?.status, job?.totals?.phase, onFinished, onCancelled]);
 
   const refresh = () => void qc.invalidateQueries({ queryKey: importKeys.job(jobId) });
   const resume = useMutation({
@@ -33,7 +47,10 @@ export function RunStep({ jobId, onFinished, onCancelled }: Props) {
   });
   const cancel = useMutation({
     mutationFn: () => importsApi.cancel(jobId),
-    onSuccess: refresh,
+    onSuccess: (r) => {
+      if (r.cancelRequested) setStopRequested(true);
+      refresh();
+    },
     onError: (e) => void message.error(toMessage(e)),
   });
 
@@ -54,7 +71,9 @@ export function RunStep({ jobId, onFinished, onCancelled }: Props) {
         status={stopped ? 'exception' : 'active'}
         aria-label={t('run.live')}
       />
-      <Typography.Paragraph type="secondary">{t('run.progress', { done, total })}</Typography.Paragraph>
+      <Typography.Paragraph type="secondary">
+        {t('run.progress', { done, total })}
+      </Typography.Paragraph>
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={12} md={6}>
           <Statistic title={t('run.created')} value={live?.created ?? totals?.created ?? 0} />
@@ -86,8 +105,28 @@ export function RunStep({ jobId, onFinished, onCancelled }: Props) {
             </Space>
           }
         />
+      ) : stopRequested ? (
+        <Alert type="warning" showIcon message={t('run.stopRequested')} />
       ) : (
-        <Alert type="info" showIcon message={t('run.keepOpen')} />
+        <Alert
+          type="info"
+          showIcon
+          message={t('run.keepOpen')}
+          action={
+            <Popconfirm
+              title={t('run.stopConfirm')}
+              description={t('run.stopConfirmText')}
+              okText={t('run.stop')}
+              okButtonProps={{ danger: true }}
+              cancelText={t('run.no')}
+              onConfirm={() => cancel.mutate()}
+            >
+              <Button danger size="small" loading={cancel.isPending}>
+                {t('run.stop')}
+              </Button>
+            </Popconfirm>
+          }
+        />
       )}
     </div>
   );

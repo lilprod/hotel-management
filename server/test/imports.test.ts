@@ -689,6 +689,33 @@ describe('batches and resume', () => {
     expect(JSON.stringify(r.body)).toMatch(/FILE_INFECTED/);
   });
 
+  it('a running real import stops on request at the end of its batch; written rows are kept', async () => {
+    const surnames = ['Kodjo', 'Lawson', 'Mensah', 'Nyaku', 'Olympio', 'Pedro', 'Quashie'];
+    const people = surnames.map((lastName, i) => ({ externalRef: `S-${i + 1}`, lastName, firstName: `Arret${i}` }));
+    const w = await prepare('guests', csv('guests', people), { options: { batchSize: 3 } });
+    await api('post', `/jobs/${w.id}/run`).send({ dryRun: false });
+    const before = await guestCount();
+    // first batch written by the worker, the import is still running
+    await runWithTenant(A.tenantId, () =>
+      runPass(env.services, { tenantId: A.tenantId, jobId: w.id, userId: A.userId, phase: 'LIVE', stopAfterBatches: 1 }),
+    );
+    const c = await api('post', `/jobs/${w.id}/cancel`);
+    expect(c.status, JSON.stringify(c.body)).toBe(200);
+    expect(c.body).toMatchObject({ status: 'RUNNING', cancelRequested: true });
+    // the worker picks the request up before its next batch
+    await drain(A, w.id, 'LIVE');
+    const j = await api('get', `/jobs/${w.id}`);
+    expect(j.body.job.status).toBe('CANCELLED');
+    expect(j.body.job.totals).toMatchObject({ created: 3 });
+    expect(await guestCount()).toBe(before + 3);
+    const runs = await env.services.admin.importRun.findMany({ where: { jobId: w.id, mode: 'LIVE' } });
+    expect(runs.map((r) => r.status)).toEqual(['CANCELLED']);
+    expect(await env.services.redis.get(`hm:import-cancel:${A.tenantId}:${w.id}`)).toBeNull();
+    // closed: frozen like any finished import
+    expect((await api('post', `/jobs/${w.id}/resume`)).status).toBe(409);
+    expect((await api('post', `/jobs/${w.id}/cancel`)).status).toBe(409);
+  });
+
   it('cancels a job that has not run; a cancelled job is frozen', async () => {
     const w = await prepare('guests', csv('guests', [{ lastName: 'Annule', firstName: 'Un' }]));
     const c = await api('post', `/jobs/${w.id}/cancel`);

@@ -122,7 +122,7 @@
     "dup": "Doublon probable de {{label}} : {{reasons}}",
     "empty": "Aucune ligne à afficher pour ce filtre.",
     "simulate": "Simuler (sans rien écrire)",
-    "simulated": "Simulation terminée : {{create}} à créer, {{update}} à mettre à jour, {{skip}} ignorées, {{invalid}} en erreur. Rien n'a été écrit.",
+    "simulated": "Simulation terminée — à créer : {{create}} · à mettre à jour : {{update}} · ignorées : {{skip}} · en erreur : {{invalid}}. Rien n'a été écrit.",
     "run": "Importer {{count}} ligne(s) valide(s)",
     "runConfirm": "Lancer l'import de {{count}} ligne(s) ?",
     "runConfirmText": "Les lignes valides seront enregistrées par les services métier. Les lignes en erreur seront ignorées et listées dans le rapport.",
@@ -149,7 +149,12 @@
     "resume": "Reprendre l'import",
     "cancel": "Abandonner",
     "keepOpen": "Vous pouvez quitter cette page : l'import continue en arrière-plan et reste visible dans l'historique.",
-    "live": "Progression en direct"
+    "live": "Progression en direct",
+    "stop": "Arrêter l'import",
+    "stopConfirm": "Arrêter l'import ?",
+    "stopConfirmText": "L'import s'arrête à la fin du lot en cours. Les lignes déjà importées sont conservées ; les autres ne seront pas importées.",
+    "stopRequested": "Arrêt demandé : l'import s'arrête à la fin du lot en cours.",
+    "no": "Continuer"
   },
   "report": {
     "heading": "Rapport d'import",
@@ -171,7 +176,9 @@
     "reason": "Motif",
     "file": "Fichier",
     "when": "Date",
-    "by": "Par"
+    "by": "Par",
+    "cancelled": "Import arrêté à votre demande",
+    "cancelledText": "Les lignes importées avant l'arrêt sont conservées ; les suivantes n'ont pas été importées."
   },
   "history": {
     "heading": "Historique des imports",

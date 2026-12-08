@@ -2,8 +2,8 @@ import { runWithTenant } from '@hm/database';
 import type { Services } from '../../core/container.js';
 import { defineJob, enqueueForTenant } from '../../jobs/context.js';
 import { now, queuesOf, systemCtx } from '../reservations/context.js';
-import { importCtx, runPass, type Phase } from './runner.js';
-import { completePass, failPass, purgeExpired } from './service.js';
+import { ImportCancelled, importCtx, runPass, type Phase } from './runner.js';
+import { cancelPass, completePass, failPass, purgeExpired } from './service.js';
 
 export const IMPORT_QUEUE = 'imports';
 
@@ -27,14 +27,30 @@ export const importRunJob = defineJob<ImportRunData>({
     try {
       await runPass(services, data);
     } catch (e) {
+      if (e instanceof ImportCancelled) {
+        const ctx =
+          (await importCtx(services, data.tenantId, data.userId)) ??
+          systemCtx(services, data.tenantId);
+        await cancelPass(ctx, data.jobId, startedAt);
+        return;
+      }
       const last = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
       if (last) {
-        const ctx = (await importCtx(services, data.tenantId, data.userId)) ?? systemCtx(services, data.tenantId);
-        await failPass(ctx, data.jobId, data.phase, startedAt, e instanceof Error ? e.message : String(e));
+        const ctx =
+          (await importCtx(services, data.tenantId, data.userId)) ??
+          systemCtx(services, data.tenantId);
+        await failPass(
+          ctx,
+          data.jobId,
+          data.phase,
+          startedAt,
+          e instanceof Error ? e.message : String(e),
+        );
       }
       throw e;
     }
-    const ctx = (await importCtx(services, data.tenantId, data.userId)) ?? systemCtx(services, data.tenantId);
+    const ctx =
+      (await importCtx(services, data.tenantId, data.userId)) ?? systemCtx(services, data.tenantId);
     await completePass(ctx, data.jobId, data.phase, startedAt);
   },
 });
@@ -62,9 +78,14 @@ export async function dispatchImportsPurge(services: Services, at: Date = now())
   const day = at.toISOString().slice(0, 10);
   for (const { tenantId } of tenants) {
     await runWithTenant(tenantId, () =>
-      enqueueForTenant(queuesOf(services), importsPurgeJob, { now: at.toISOString() }, {
-        jobId: `imports-purge__${tenantId}__${day}`,
-      }),
+      enqueueForTenant(
+        queuesOf(services),
+        importsPurgeJob,
+        { now: at.toISOString() },
+        {
+          jobId: `imports-purge__${tenantId}__${day}`,
+        },
+      ),
     );
   }
   return { enqueued: tenants.length };

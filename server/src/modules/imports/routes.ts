@@ -167,7 +167,7 @@ export const importsRouter = createModuleRouter()
   .route({
     method: 'post',
     path: '/jobs/:id/cancel',
-    summary: 'Cancels an import that has not started or has stopped',
+    summary: 'Cancels an import; a running real import stops at the end of its current batch',
     middleware: [base, run],
     request: { params: idParams },
     handler: (req) => withRCtx(req, (ctx) => svc.cancel(ctx, req.valid.params.id)),

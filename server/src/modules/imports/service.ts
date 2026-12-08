@@ -31,7 +31,7 @@ import {
 import { importRunJob } from './jobs.js';
 import { fieldLabel, renderIssue, type Locale } from './messages.js';
 import { parseImportFile, type ParsedFile } from './parse.js';
-import { buildReport, finalTotals, type Phase, type Totals } from './runner.js';
+import { buildReport, cancelKey, finalTotals, type Phase, type Totals } from './runner.js';
 import { importSettings } from './settings.js';
 import { neutralise, toCsv } from './templates.js';
 import { runOptionsSchema, type Issue, type RunOptions } from './types.js';
@@ -129,7 +129,9 @@ export async function catalogue(ctx: RCtx, locale: Locale) {
   };
   const entities = [];
   for (const def of Object.values(ENTITIES)) {
-    const available = def.feature ? await ctx.services.entitlements.has(ctx.tenantId, def.feature) : true;
+    const available = def.feature
+      ? await ctx.services.entitlements.has(ctx.tenantId, def.feature)
+      : true;
     entities.push({
       key: def.key,
       label: def[locale],
@@ -158,7 +160,10 @@ export interface CreateJobInput {
 
 /** Best saved model: the one whose columns are all present in the file and that maps the most fields. */
 async function bestModel(ctx: RCtx, entity: ImportEntity, headers: string[]) {
-  const models = await ctx.db.importTemplate.findMany({ where: { entity }, orderBy: { name: 'asc' } });
+  const models = await ctx.db.importTemplate.findMany({
+    where: { entity },
+    orderBy: { name: 'asc' },
+  });
   let best: { id: string; name: string; mapping: Mapping } | null = null;
   for (const m of models) {
     const { mapping, missingHeaders } = cleanMapping(entity, headers, m.mapping as Mapping);
@@ -169,13 +174,18 @@ async function bestModel(ctx: RCtx, entity: ImportEntity, headers: string[]) {
   return best;
 }
 
-export async function createJob(ctx: RCtx, input: CreateJobInput, file: Express.Multer.File | undefined) {
+export async function createJob(
+  ctx: RCtx,
+  input: CreateJobInput,
+  file: Express.Multer.File | undefined,
+) {
   if (!file) throw bad('file', 'A file is required', 'required');
   const def = entityDef(input.entity);
   await requireEntityFeature(ctx, input.entity);
   let propertyId: string | null = null;
   if (def.needsProperty) {
-    if (!input.propertyId) throw bad('propertyId', 'A property is required for this import', 'required');
+    if (!input.propertyId)
+      throw bad('propertyId', 'A property is required for this import', 'required');
     assertPropertyAccess(ctx, input.propertyId);
     must(await ctx.db.property.findFirst({ where: { id: input.propertyId } }), 'Property');
     propertyId = input.propertyId;
@@ -255,7 +265,9 @@ export async function createJob(ctx: RCtx, input: CreateJobInput, file: Express.
     headers: parsed.headers,
     sample: parsed.rows.slice(0, 5).map((r) => r.cells),
     suggestedMapping: model?.mapping ?? suggested,
-    suggestedFrom: model ? { kind: 'model' as const, name: model.name } : { kind: 'auto' as const, name: null },
+    suggestedFrom: model
+      ? { kind: 'model' as const, name: model.name }
+      : { kind: 'auto' as const, name: null },
     required: def.fields.filter((f) => f.required).map((f) => f.key),
   };
 }
@@ -269,7 +281,9 @@ export async function getJob(ctx: RCtx, id: string) {
     job: toJob(job),
     headers: src.headers,
     sample: src.sample ?? [],
-    required: entityDef(job.entity as ImportEntity).fields.filter((f) => f.required).map((f) => f.key),
+    required: entityDef(job.entity as ImportEntity)
+      .fields.filter((f) => f.required)
+      .map((f) => f.key),
   };
 }
 
@@ -416,7 +430,8 @@ export async function start(ctx: RCtx, id: string, body: { dryRun: boolean }) {
   const job = await loadJob(ctx, id);
   const entity = job.entity as ImportEntity;
   await requireEntityFeature(ctx, entity);
-  if (job.status !== 'READY') throw conflictOf('Validate the file before running the import', 'STATE');
+  if (job.status !== 'READY')
+    throw conflictOf('Validate the file before running the import', 'STATE');
   const totals = totalsOf(job);
   if (!totals || totals.valid === 0) throw conflictOf('No valid row to import', 'NO_VALID_ROWS');
   if (!body.dryRun) await assertFileUsable(ctx, job);
@@ -434,7 +449,10 @@ export async function start(ctx: RCtx, id: string, body: { dryRun: boolean }) {
 /** The uploaded file stays referenced by the job: an infected file (antivirus) is never imported. */
 async function assertFileUsable(ctx: RCtx, job: JobRow) {
   if (!job.fileId) return;
-  const f = await ctx.db.file.findFirst({ where: { id: job.fileId }, select: { scanStatus: true } });
+  const f = await ctx.db.file.findFirst({
+    where: { id: job.fileId },
+    select: { scanStatus: true },
+  });
   if (f?.scanStatus === 'INFECTED')
     throw conflictOf('The file was rejected by the antivirus scan', 'FILE_INFECTED');
 }
@@ -452,8 +470,22 @@ export async function resume(ctx: RCtx, id: string) {
   return toJob(await loadJob(ctx, id));
 }
 
+/**
+ * Abandons an import. A real import that is running is asked to stop at the end of its current
+ * batch (the worker then closes it as CANCELLED with its report); the rows already imported are
+ * kept (business data written through the services). Otherwise the job is closed right away.
+ */
 export async function cancel(ctx: RCtx, id: string) {
   const job = await loadJob(ctx, id);
+  if (
+    job.status === 'RUNNING' &&
+    job.error === null &&
+    Date.now() - job.updatedAt.getTime() <= 60_000
+  ) {
+    await ctx.services.redis.set(cancelKey(ctx.tenantId, id), '1', 'EX', 24 * 3600);
+    await ctx.audit({ action: 'imports.job.cancel_requested', entity: 'import_job', entityId: id });
+    return { ...toJob(job), cancelRequested: true };
+  }
   const allowed =
     job.status === 'PENDING' ||
     job.status === 'READY' ||
@@ -476,7 +508,7 @@ async function appendRun(
   ctx: RCtx,
   job: JobRow,
   mode: 'LIVE' | 'DRY_RUN',
-  status: 'COMPLETED' | 'FAILED',
+  status: 'COMPLETED' | 'FAILED' | 'CANCELLED',
   startedAt: Date,
   totals: Totals,
   report: unknown,
@@ -554,8 +586,44 @@ export async function completePass(ctx: RCtx, jobId: string, phase: Phase, start
   });
 }
 
+/** A real pass stopped on request: counters and report of what was done, job closed as CANCELLED. */
+export async function cancelPass(ctx: RCtx, jobId: string, startedAt: Date) {
+  const job = must(await ctx.db.importJob.findFirst({ where: { id: jobId } }), 'Import');
+  await ctx.services.redis.del(cancelKey(ctx.tenantId, jobId));
+  if (job.status !== 'RUNNING') return;
+  const totals = await finalTotals(ctx, jobId, 'LIVE');
+  const report = await buildReport(ctx, jobId, 'LIVE');
+  await appendRun(ctx, job, 'LIVE', 'CANCELLED', startedAt, totals, report);
+  await ctx.db.importJob.update({
+    where: { id: jobId },
+    data: {
+      status: 'CANCELLED',
+      completedAt: new Date(),
+      totals: totals as unknown as Prisma.InputJsonValue,
+      error: null,
+    },
+  });
+  await ctx.audit({
+    action: 'imports.run.cancelled',
+    entity: 'import_job',
+    entityId: jobId,
+    after: {
+      entity: job.entity,
+      created: totals.created,
+      updated: totals.updated,
+      processed: totals.processed,
+    },
+  });
+}
+
 /** The engine itself failed (after its retries): the job stays resumable, the failure is recorded. */
-export async function failPass(ctx: RCtx, jobId: string, phase: Phase, startedAt: Date, message: string) {
+export async function failPass(
+  ctx: RCtx,
+  jobId: string,
+  phase: Phase,
+  startedAt: Date,
+  message: string,
+) {
   const job = await ctx.db.importJob.findFirst({ where: { id: jobId } });
   if (!job) return;
   const error = message.slice(0, 500);
@@ -565,12 +633,21 @@ export async function failPass(ctx: RCtx, jobId: string, phase: Phase, startedAt
     await appendRun(ctx, job, 'LIVE', 'FAILED', startedAt, totals, { phase, error, errors: [] });
     return;
   }
-  await ctx.db.importJob.update({ where: { id: jobId }, data: { status: job.status === 'VALIDATING' && phase === 'DRY_RUN' ? 'READY' : 'PENDING', error } });
+  await ctx.db.importJob.update({
+    where: { id: jobId },
+    data: {
+      status: job.status === 'VALIDATING' && phase === 'DRY_RUN' ? 'READY' : 'PENDING',
+      error,
+    },
+  });
 }
 
 // ───────────────────────────── history and report ─────────────────────────────
 
-const toRun = (r: Awaited<ReturnType<Db['importRun']['findFirstOrThrow']>>, withReport: boolean) => ({
+const toRun = (
+  r: Awaited<ReturnType<Db['importRun']['findFirstOrThrow']>>,
+  withReport: boolean,
+) => ({
   id: r.id,
   jobId: r.jobId,
   entity: r.entity,
@@ -597,9 +674,13 @@ export async function listRuns(
     ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}),
   });
   const more = rows.length > q.limit;
-  const items = rows.slice(0, q.limit).filter((r) => !r.propertyId || PermissionService.reachesProperty(ctx.grants, r.propertyId));
+  const items = rows
+    .slice(0, q.limit)
+    .filter((r) => !r.propertyId || PermissionService.reachesProperty(ctx.grants, r.propertyId));
   const users = await ctx.db.user.findMany({
-    where: { id: { in: [...new Set(items.map((i) => i.createdBy).filter((x): x is string => !!x))] } },
+    where: {
+      id: { in: [...new Set(items.map((i) => i.createdBy).filter((x): x is string => !!x))] },
+    },
     select: { id: true, name: true, email: true },
   });
   const byId = new Map(users.map((u) => [u.id, u]));
@@ -662,7 +743,11 @@ export async function errorRowsCsv(ctx: RCtx, id: string, locale: Locale) {
       detail: 'The values of this import were erased (retention period)',
       meta: { reason: 'PURGED' },
     });
-  const head = [...headers, locale === 'fr' ? '_ligne' : '_line', locale === 'fr' ? '_erreurs' : '_errors'];
+  const head = [
+    ...headers,
+    locale === 'fr' ? '_ligne' : '_line',
+    locale === 'fr' ? '_erreurs' : '_errors',
+  ];
   const body = rows.map((r) => {
     const cells = (r.payload as { c: string[] }).c;
     const why = issuesOf(r.errors)
@@ -682,7 +767,13 @@ export async function errorRowsCsv(ctx: RCtx, id: string, locale: Locale) {
 
 // ───────────────────────────── saved mapping models ─────────────────────────────
 
-const toModel = (m: { id: string; entity: string; name: string; mapping: unknown; updatedAt: Date }) => ({
+const toModel = (m: {
+  id: string;
+  entity: string;
+  name: string;
+  mapping: unknown;
+  updatedAt: Date;
+}) => ({
   id: m.id,
   entity: m.entity,
   name: m.name,
@@ -704,7 +795,8 @@ export async function saveModel(
 ) {
   const keys = new Set(ENTITIES[body.entity].fields.map((f) => f.key));
   const unknown = Object.keys(body.mapping).filter((k) => !keys.has(k));
-  if (unknown.length) throw bad('mapping', `Unknown fields: ${unknown.join(', ')}`, 'UNKNOWN_FIELD');
+  if (unknown.length)
+    throw bad('mapping', `Unknown fields: ${unknown.join(', ')}`, 'UNKNOWN_FIELD');
   const m = await ctx.db.importTemplate.upsert({
     where: {
       tenantId_entity_name: { tenantId: ctx.tenantId, entity: body.entity, name: body.name },

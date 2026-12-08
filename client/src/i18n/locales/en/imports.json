@@ -122,7 +122,7 @@
     "dup": "Probable duplicate of {{label}}: {{reasons}}",
     "empty": "No row for this filter.",
     "simulate": "Simulate (write nothing)",
-    "simulated": "Simulation done: {{create}} to create, {{update}} to update, {{skip}} skipped, {{invalid}} with errors. Nothing was written.",
+    "simulated": "Simulation done — to create: {{create}} · to update: {{update}} · skipped: {{skip}} · with errors: {{invalid}}. Nothing was written.",
     "run": "Import {{count}} valid row(s)",
     "runConfirm": "Start importing {{count}} row(s)?",
     "runConfirmText": "Valid rows are saved through the business services. Rows with errors are skipped and listed in the report.",
@@ -149,7 +149,12 @@
     "resume": "Resume the import",
     "cancel": "Abandon",
     "keepOpen": "You can leave this page: the import keeps running in the background and stays visible in the history.",
-    "live": "Live progress"
+    "live": "Live progress",
+    "stop": "Stop the import",
+    "stopConfirm": "Stop the import?",
+    "stopConfirmText": "The import stops at the end of the current batch. Rows already imported are kept; the others will not be imported.",
+    "stopRequested": "Stop requested: the import stops at the end of the current batch.",
+    "no": "Keep going"
   },
   "report": {
     "heading": "Import report",
@@ -171,7 +176,9 @@
     "reason": "Reason",
     "file": "File",
     "when": "Date",
-    "by": "By"
+    "by": "By",
+    "cancelled": "Import stopped on your request",
+    "cancelledText": "Rows imported before the stop are kept; the following ones were not imported."
   },
   "history": {
     "heading": "Import history",

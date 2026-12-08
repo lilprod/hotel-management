@@ -5,13 +5,7 @@ import { apiClient } from '../auth/session';
 /** Import assistant API (`/api/v1/t/imports`): see server/src/modules/imports/routes.ts. */
 
 export type EntityKey =
-  | 'guests'
-  | 'companies'
-  | 'room_types'
-  | 'rooms'
-  | 'rates'
-  | 'reservations'
-  | 'items';
+  'guests' | 'companies' | 'room_types' | 'rooms' | 'rates' | 'reservations' | 'items';
 
 export interface CatalogueField {
   key: string;
@@ -50,13 +44,7 @@ export interface Totals {
 }
 
 export type JobStatus =
-  | 'PENDING'
-  | 'VALIDATING'
-  | 'READY'
-  | 'RUNNING'
-  | 'COMPLETED'
-  | 'FAILED'
-  | 'CANCELLED';
+  'PENDING' | 'VALIDATING' | 'READY' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
 
 export interface RunOptions {
   duplicates: 'SKIP' | 'CREATE';
@@ -162,7 +150,8 @@ const base = '/imports';
 const locale = (l: string) => (l.startsWith('en') ? 'en' : 'fr');
 
 export const importsApi = {
-  catalogue: (lang: string) => apiClient.request<Catalogue>('GET', `${base}/catalogue?locale=${locale(lang)}`),
+  catalogue: (lang: string) =>
+    apiClient.request<Catalogue>('GET', `${base}/catalogue?locale=${locale(lang)}`),
   upload(entity: EntityKey, file: File, propertyId: string | null) {
     const fd = new FormData();
     fd.append('entity', entity);
@@ -172,7 +161,10 @@ export const importsApi = {
   },
   job: (id: string) => apiClient.request<JobDetail>('GET', `${base}/jobs/${id}`),
   jobs: (limit = 10) =>
-    apiClient.request<{ items: Job[]; nextCursor: string | null }>('GET', `${base}/jobs?limit=${limit}`),
+    apiClient.request<{ items: Job[]; nextCursor: string | null }>(
+      'GET',
+      `${base}/jobs?limit=${limit}`,
+    ),
   rows: (id: string, status: string, after: number, lang: string, limit = 50) =>
     apiClient.request<RowsPage>(
       'GET',
@@ -184,7 +176,8 @@ export const importsApi = {
   ) => apiClient.post<Job>(`${base}/jobs/${id}/preview`, body),
   run: (id: string, dryRun: boolean) => apiClient.post<Job>(`${base}/jobs/${id}/run`, { dryRun }),
   resume: (id: string) => apiClient.post<Job>(`${base}/jobs/${id}/resume`, {}),
-  cancel: (id: string) => apiClient.post<Job>(`${base}/jobs/${id}/cancel`, {}),
+  cancel: (id: string) =>
+    apiClient.post<Job & { cancelRequested?: boolean }>(`${base}/jobs/${id}/cancel`, {}),
   models: (entity: EntityKey) =>
     apiClient.request<{ items: MappingModel[] }>('GET', `${base}/models?entity=${entity}`),
   runs: (limit = 50, entity?: EntityKey) =>

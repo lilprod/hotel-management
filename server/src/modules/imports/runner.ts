@@ -29,6 +29,18 @@ import { Prisma } from '@hm/database';
 
 export type Phase = 'VALIDATE' | 'DRY_RUN' | 'LIVE';
 
+/** Redis flag asking a running real import to stop at the end of its current batch. */
+export const cancelKey = (tenantId: string, jobId: string) =>
+  `hm:import-cancel:${tenantId}:${jobId}`;
+
+/** Thrown by a real pass that stopped on request (rows already written are kept). */
+export class ImportCancelled extends Error {
+  constructor() {
+    super('Import stopped on request');
+    this.name = 'ImportCancelled';
+  }
+}
+
 export interface RunData {
   tenantId: string;
   jobId: string;
@@ -74,7 +86,11 @@ const emptyTotals = (phase: Phase, total: number): Totals => ({
 });
 
 /** Request-less context of the person who started the import (their own grants and property scope). */
-export async function importCtx(services: Services, tenantId: string, userId: string): Promise<RCtx | null> {
+export async function importCtx(
+  services: Services,
+  tenantId: string,
+  userId: string,
+): Promise<RCtx | null> {
   const permVer = await services.permVersions.current(tenantId);
   const grants = await services.permissions.load(tenantId, userId, permVer);
   if (!grants) return null;
@@ -88,7 +104,13 @@ export async function importCtx(services: Services, tenantId: string, userId: st
   };
 }
 
-async function emit(ctx: RCtx, job: { id: string; entity: string }, userId: string, status: string, totals: Totals) {
+async function emit(
+  ctx: RCtx,
+  job: { id: string; entity: string },
+  userId: string,
+  status: string,
+  totals: Totals,
+) {
   await publishEvent(ctx.db as never, EVENT_PROGRESS, {
     userId,
     jobId: job.id,
@@ -123,7 +145,10 @@ export async function countRows(ctx: RCtx, jobId: string, phase: Phase): Promise
   const warned = await ctx.db.importRow.count({
     where: { jobId, NOT: { warnings: { equals: Prisma.DbNull } } },
   });
-  const t = emptyTotals(phase, groups.reduce((n, g) => n + g._count._all, 0));
+  const t = emptyTotals(
+    phase,
+    groups.reduce((n, g) => n + g._count._all, 0),
+  );
   t.warnings = warned;
   for (const g of groups) {
     const n = g._count._all;
@@ -155,7 +180,15 @@ async function planRow(p: Pass, raw: Record<string, string>, st: unknown): Promi
   try {
     return await h.plan(p.ctx, raw, st, p.run);
   } catch (e) {
-    const plan: RowPlan = { action: 'CREATE', entityId: null, errors: issuesOfError(e), warnings: [], duplicates: [], key: null, values: {} };
+    const plan: RowPlan = {
+      action: 'CREATE',
+      entityId: null,
+      errors: issuesOfError(e),
+      warnings: [],
+      duplicates: [],
+      key: null,
+      values: {},
+    };
     return plan;
   }
 }
@@ -172,7 +205,8 @@ const mappedOf = (plan: RowPlan) => ({
 export async function runPass(services: Services, data: RunData): Promise<Totals> {
   const ctx = await importCtx(services, data.tenantId, data.userId);
   if (!ctx) throw new Error('The user who started the import no longer exists');
-  if (!PermissionService.allows(ctx.grants, 'imports.run')) throw new Error('imports.run permission lost');
+  if (!PermissionService.allows(ctx.grants, 'imports.run'))
+    throw new Error('imports.run permission lost');
   const job = await ctx.db.importJob.findFirst({ where: { id: data.jobId } });
   if (!job || !isEntity(job.entity)) throw new Error('Import job not found');
   const options: RunOptions = runOptionsSchema.parse(job.options ?? {});
@@ -207,6 +241,9 @@ export async function runPass(services: Services, data: RunData): Promise<Totals
   await emit(ctx, job, data.userId, live ? 'RUNNING' : 'VALIDATING', totals);
 
   for (;;) {
+    // Stop on request between two batches: every row is atomic, the batch just written stays.
+    if (live && (await services.redis.get(cancelKey(data.tenantId, job.id))))
+      throw new ImportCancelled();
     const rows = await ctx.db.importRow.findMany({
       where: { ...where, rowNumber: { gt: cursor } },
       orderBy: { rowNumber: 'asc' },
@@ -220,11 +257,29 @@ export async function runPass(services: Services, data: RunData): Promise<Totals
       const ref = raw.externalRef?.trim() || undefined;
       let plan: RowPlan;
       if (!live && ref && seenRef.has(`${ref.toLowerCase()}`)) {
-        plan = { action: 'SKIP', entityId: null, errors: [{ field: 'externalRef', code: 'DUPLICATE_REF_IN_FILE', params: { first: seenRef.get(ref.toLowerCase())! } }], warnings: [], duplicates: [], key: null, values: {} };
+        plan = {
+          action: 'SKIP',
+          entityId: null,
+          errors: [
+            {
+              field: 'externalRef',
+              code: 'DUPLICATE_REF_IN_FILE',
+              params: { first: seenRef.get(ref.toLowerCase())! },
+            },
+          ],
+          warnings: [],
+          duplicates: [],
+          key: null,
+          values: {},
+        };
       } else {
         plan = await planRow(pass, raw, st);
         if (!live && plan.key && !plan.errors.length && seenKey.has(plan.key))
-          plan.errors.push({ field: null, code: 'DUPLICATE_KEY_IN_FILE', params: { first: seenKey.get(plan.key)! } });
+          plan.errors.push({
+            field: null,
+            code: 'DUPLICATE_KEY_IN_FILE',
+            params: { first: seenKey.get(plan.key)! },
+          });
       }
       if (!live) {
         if (ref && !seenRef.has(ref.toLowerCase())) seenRef.set(ref.toLowerCase(), row.rowNumber);
@@ -239,7 +294,9 @@ export async function runPass(services: Services, data: RunData): Promise<Totals
             status: bad ? 'INVALID' : 'VALID',
             result: !bad && data.phase === 'DRY_RUN' ? 'SIMULATED' : null,
             errors: bad ? (plan.errors as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
-            warnings: plan.warnings.length ? (plan.warnings as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+            warnings: plan.warnings.length
+              ? (plan.warnings as unknown as Prisma.InputJsonValue)
+              : Prisma.DbNull,
             mapped: mappedOf(plan) as unknown as Prisma.InputJsonValue,
             externalRef: ref ?? null,
             createdEntityId: null,
@@ -278,7 +335,9 @@ export async function runPass(services: Services, data: RunData): Promise<Totals
           status,
           result,
           errors: errors.length ? (errors as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
-          warnings: warnings.length ? (warnings as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+          warnings: warnings.length
+            ? (warnings as unknown as Prisma.InputJsonValue)
+            : Prisma.DbNull,
           mapped: mappedOf(plan) as unknown as Prisma.InputJsonValue,
           externalRef: ref ?? null,
           createdEntityId: entityId,
@@ -286,15 +345,19 @@ export async function runPass(services: Services, data: RunData): Promise<Totals
       });
     }
     // Checkpoint of the batch: resume point, counters, progress.
-    totals = live ? await countRows(ctx, job.id, data.phase) : { ...totals, processed: Math.min(totals.total, totals.processed + rows.length) };
-    await ctx.db.importJob.update({ where: { id: job.id }, data: { cursorRow: cursor, totals: totals as unknown as Prisma.InputJsonValue } });
+    totals = live
+      ? await countRows(ctx, job.id, data.phase)
+      : { ...totals, processed: Math.min(totals.total, totals.processed + rows.length) };
+    await ctx.db.importJob.update({
+      where: { id: job.id },
+      data: { cursorRow: cursor, totals: totals as unknown as Prisma.InputJsonValue },
+    });
     await emit(ctx, job, data.userId, live ? 'RUNNING' : 'VALIDATING', totals);
     batches += 1;
     if (data.stopAfterBatches && batches >= data.stopAfterBatches) return totals;
   }
   return finalTotals(ctx, job.id, data.phase);
 }
-
 
 /** Final counters from the rows; the simulation adds what each valid row would do. */
 export async function finalTotals(ctx: RCtx, jobId: string, phase: Phase): Promise<Totals> {

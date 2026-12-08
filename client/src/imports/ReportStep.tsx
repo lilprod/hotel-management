@@ -1,6 +1,18 @@
 import { DownloadOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, App as AntApp, Button, Col, Descriptions, Result, Row, Space, Statistic, Table, Typography } from 'antd';
+import {
+  Alert,
+  App as AntApp,
+  Button,
+  Col,
+  Descriptions,
+  Result,
+  Row,
+  Space,
+  Statistic,
+  Table,
+  Typography,
+} from 'antd';
 import { useTranslation } from 'react-i18next';
 
 import { importsApi, type RowView } from './api';
@@ -30,12 +42,16 @@ export function ReportStep({ jobId, onNew, onHistory }: Props) {
   });
   const totals = job?.totals;
   const errors = (totals?.invalid ?? 0) + (totals?.failed ?? 0);
+  const stopped = job?.status === 'CANCELLED';
 
   return (
     <div>
       <Result
-        status={errors ? 'warning' : 'success'}
-        title={errors ? t('report.doneWithErrors') : t('report.done')}
+        status={stopped || errors ? 'warning' : 'success'}
+        title={
+          stopped ? t('report.cancelled') : errors ? t('report.doneWithErrors') : t('report.done')
+        }
+        {...(stopped ? { subTitle: t('report.cancelledText') } : {})}
         style={{ paddingBottom: 0 }}
       />
       <Descriptions size="small" column={{ xs: 1, md: 3 }} style={{ marginBottom: 16 }}>
@@ -49,7 +65,11 @@ export function ReportStep({ jobId, onNew, onHistory }: Props) {
       </Descriptions>
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={12} md={6}>
-          <Statistic title={t('report.created')} value={totals?.created ?? 0} valueStyle={{ color: 'var(--ant-color-success)' }} />
+          <Statistic
+            title={t('report.created')}
+            value={totals?.created ?? 0}
+            valueStyle={{ color: 'var(--ant-color-success)' }}
+          />
         </Col>
         <Col xs={12} md={6}>
           <Statistic title={t('report.updated')} value={totals?.updated ?? 0} />
@@ -107,7 +127,11 @@ export function ReportStep({ jobId, onNew, onHistory }: Props) {
             <Button
               type="primary"
               icon={<DownloadOutlined />}
-              onClick={() => void importsApi.errorsCsv(jobId, i18n.language).catch((e: unknown) => void message.error(toMessage(e)))}
+              onClick={() =>
+                void importsApi
+                  .errorsCsv(jobId, i18n.language)
+                  .catch((e: unknown) => void message.error(toMessage(e)))
+              }
             >
               {t('report.downloadErrors')}
             </Button>
