@@ -4274,6 +4274,7 @@ model ImportRow {
 
   @@unique([jobId, rowNumber])
   @@index([tenantId])
+  @@index([jobId, status])
   @@map("import_rows")
 }
 
