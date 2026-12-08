@@ -114,12 +114,12 @@ const summary = (c: Call) =>
     ? json(200, { bookings: 1, deposits: 1, requests: 0, guestRequests: 0, dataRequests: 0 })
     : undefined;
 
-function wrap(ui: ReactElement) {
+function wrap(ui: ReactElement, path = '/portal') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <HmThemeProvider>
       <QueryClientProvider client={qc}>
-        <MemoryRouter>{ui}</MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
       </QueryClientProvider>
     </HmThemeProvider>,
   );
@@ -155,7 +155,9 @@ describe('portal desk', () => {
     expect(screen.getByText('Afi Ayivi')).toBeInTheDocument();
     expect(screen.getByText("À l'hôtel")).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
-    await waitFor(() => expect(calls.some((c) => c.path === '/portal/bookings/r1/confirm')).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((c) => c.path === '/portal/bookings/r1/confirm')).toBe(true),
+    );
   });
 
   it('declining needs a reason before anything is sent', async () => {
@@ -169,12 +171,18 @@ describe('portal desk', () => {
     await user.click(await screen.findByRole('button', { name: 'Refuser' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
-    expect(await within(dialog).findByText("Indiquez un motif d'au moins 3 caractères")).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText("Indiquez un motif d'au moins 3 caractères"),
+    ).toBeInTheDocument();
     expect(calls.some((c) => c.path.endsWith('/decline'))).toBe(false);
     await user.type(within(dialog).getByRole('textbox'), 'Complet');
     await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
-    await waitFor(() => expect(calls.some((c) => c.path === '/portal/bookings/r1/decline')).toBe(true));
-    expect(calls.find((c) => c.path.endsWith('/decline'))!.body).toMatchObject({ reason: 'Complet' });
+    await waitFor(() =>
+      expect(calls.some((c) => c.path === '/portal/bookings/r1/decline')).toBe(true),
+    );
+    expect(calls.find((c) => c.path.endsWith('/decline'))!.body).toMatchObject({
+      reason: 'Complet',
+    });
   });
 
   it('validates a declared deposit and rejects another with a reason', async () => {
@@ -207,18 +215,24 @@ describe('portal desk', () => {
     await user.click(validate!);
     // Confirmation first: nothing is paid until the amount and reference are confirmed.
     const confirm = await screen.findByRole('tooltip');
-    expect(within(confirm).getByText(/Valider l'acompte de .* pour RES-2026-000102/)).toBeInTheDocument();
+    expect(
+      within(confirm).getByText(/Valider l'acompte de .* pour RES-2026-000102/),
+    ).toBeInTheDocument();
     expect(within(confirm).getByText(/MX-2026-0042/)).toBeInTheDocument();
     expect(calls.some((c) => c.path === '/portal/deposits/d1/approve')).toBe(false);
     await user.click(within(confirm).getByRole('button', { name: 'Valider' }));
-    await waitFor(() => expect(calls.some((c) => c.path === '/portal/deposits/d1/approve')).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((c) => c.path === '/portal/deposits/d1/approve')).toBe(true),
+    );
 
     const rejects = screen.getAllByRole('button', { name: 'Rejeter' });
     await user.click(rejects[1]!);
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByRole('textbox'), 'Référence introuvable');
     await user.click(within(dialog).getByRole('button', { name: 'Rejeter' }));
-    await waitFor(() => expect(calls.some((c) => c.path === '/portal/deposits/d2/reject')).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((c) => c.path === '/portal/deposits/d2/reject')).toBe(true),
+    );
     expect(calls.find((c) => c.path.endsWith('/d2/reject'))!.body).toEqual({
       reason: 'Référence introuvable',
     });
@@ -276,6 +290,22 @@ describe('portal desk', () => {
         (vi.mocked(fetch).mock.calls as [string][]).some(([u]) => u.includes('status=HANDLED')),
       ).toBe(true),
     );
+  });
+
+  it('the bell link ?tab=messages opens the website messages directly', async () => {
+    mockApi([
+      summary,
+      (c) =>
+        c.method === 'GET' && c.path === '/portal/contact-messages'
+          ? json(200, { items: [MESSAGE()], nextCursor: null })
+          : undefined,
+      (c) => (c.path === '/portal/bookings' ? json(200, { items: [] }) : undefined),
+    ]);
+    wrap(<PortalDeskPage />, '/portal?tab=messages');
+    expect(
+      await screen.findByRole('tab', { name: /Messages du site/, selected: true }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Séminaire de 20 personnes')).toBeInTheDocument();
   });
 
   it('shows the messages read-only without portal.manage, in English too', async () => {

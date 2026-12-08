@@ -16,6 +16,7 @@ import {
 } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 
 import { PageHeader } from '@hm/ui';
 
@@ -78,6 +79,8 @@ export function PortalDeskPage() {
     queryFn: () => pget<DeskSummary>('/summary'),
   });
   const online = has('portal.booking');
+  // `?tab=messages` (bell links) opens a tab directly.
+  const [params, setParams] = useSearchParams();
   const count = (n: number | undefined) => <Badge count={n ?? 0} size="small" offset={[6, -2]} />;
 
   const items = [
@@ -151,10 +154,19 @@ export function PortalDeskPage() {
       : []),
   ];
 
+  const wanted = params.get('tab');
+  const activeTab = items.some((i) => i.key === wanted) ? wanted! : items[0]?.key;
+
   return (
     <>
       <PageHeader title={t('title')} subtitle={t('subtitle')} />
-      <Tabs items={items} destroyOnHidden aria-label={t('title')} />
+      <Tabs
+        items={items}
+        destroyOnHidden
+        aria-label={t('title')}
+        activeKey={activeTab}
+        onChange={(key) => setParams(key === items[0]?.key ? {} : { tab: key }, { replace: true })}
+      />
     </>
   );
 }
@@ -558,7 +570,11 @@ function MessagesTab() {
   });
   const canManage = can('portal.manage');
   const emptyKey =
-    filter === 'NEW' ? 'empty.messages' : filter === 'HANDLED' ? 'empty.messagesHandled' : 'empty.messagesAll';
+    filter === 'NEW'
+      ? 'empty.messages'
+      : filter === 'HANDLED'
+        ? 'empty.messagesHandled'
+        : 'empty.messagesAll';
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Segmented<MessageFilter>
@@ -642,7 +658,9 @@ function MessagesTab() {
         footer={
           open ? (
             <Space wrap>
-              <Button href={`mailto:${open.email}?subject=${encodeURIComponent(`Re: ${open.subject}`)}`}>
+              <Button
+                href={`mailto:${open.email}?subject=${encodeURIComponent(`Re: ${open.subject}`)}`}
+              >
                 {t('messages.reply')}
               </Button>
               {canManage && open.status === 'NEW' ? (
@@ -670,7 +688,8 @@ function MessagesTab() {
             </Typography.Text>
             {open.phone ? (
               <Typography.Text>
-                {t('messages.phone')} : <a href={`tel:${open.phone.replace(/\s+/g, '')}`}>{open.phone}</a>
+                {t('messages.phone')} :{' '}
+                <a href={`tel:${open.phone.replace(/\s+/g, '')}`}>{open.phone}</a>
               </Typography.Text>
             ) : null}
             <Typography.Paragraph

@@ -46,6 +46,7 @@ export async function createContactMessage(req: Request, body: ContactIn) {
     await publishToReception(tx, PORTAL_EVENTS.contactMessageCreated, {
       propertyId: prop.id,
       messageId: created.id,
+      subject: created.subject,
     });
     return created;
   });

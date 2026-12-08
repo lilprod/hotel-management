@@ -79,6 +79,44 @@ describe('portalBell', () => {
     });
   });
 
+  it('a website contact message rings the bell of the reception, linked to the messages tab', async () => {
+    const { admin } = env.services;
+    const reader = await staff(A, ['portal.read']);
+    const optedOut = await staff(A, ['portal.read']);
+    const noPerm = await staff(A, ['guests.read']);
+    const otherTenant = await staff(B, ['portal.read']);
+    await admin.notificationPreference.create({
+      data: {
+        tenantId: A.tenantId,
+        userId: optedOut,
+        type: 'portal.contact_message',
+        channels: [],
+      },
+    });
+    await inTenant(A.tenantId, () =>
+      portalBell(
+        event(A.tenantId, PORTAL_EVENTS.contactMessageCreated, {
+          propertyId: A.propertyId,
+          messageId: '00000000-0000-7000-8000-000000000001',
+          subject: 'Salle de séminaire',
+        }),
+        env.services,
+      ),
+    );
+    const rows = await admin.notification.findMany({
+      where: {
+        type: 'portal.contact_message',
+        userId: { in: [reader, optedOut, noPerm, otherTenant] },
+      },
+    });
+    expect(rows.map((r) => r.userId)).toEqual([reader]);
+    expect(rows[0]).toMatchObject({
+      tenantId: A.tenantId,
+      title: 'Nouveau message du site : Salle de séminaire',
+      link: '/portal?tab=messages',
+    });
+  });
+
   it('ignores unknown events and payloads without a property', async () => {
     const { admin } = env.services;
     const reader = await staff(A, ['portal.read']);

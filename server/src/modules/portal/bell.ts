@@ -5,7 +5,10 @@ import { createNotices } from '../notifications/center.js';
 import { systemCtx } from '../reservations/context.js';
 import { PORTAL_EVENTS } from './events.js';
 
-const NOTICE: Record<string, { type: string; title: (p: Record<string, unknown>) => string }> = {
+const NOTICE: Record<
+  string,
+  { type: string; title: (p: Record<string, unknown>) => string; link?: string }
+> = {
   [PORTAL_EVENTS.bookingCreated]: {
     type: 'portal.booking_created',
     title: (p) => `Réservation en ligne à traiter ${String(p['number'] ?? '')}`.trim(),
@@ -21,6 +24,14 @@ const NOTICE: Record<string, { type: string; title: (p: Record<string, unknown>)
   [PORTAL_EVENTS.guestRequestCreated]: {
     type: 'portal.guest_request',
     title: () => 'Nouvelle demande d’un client en séjour',
+  },
+  [PORTAL_EVENTS.contactMessageCreated]: {
+    type: 'portal.contact_message',
+    title: (p) => {
+      const subject = typeof p['subject'] === 'string' ? p['subject'].slice(0, 80) : '';
+      return subject ? `Nouveau message du site : ${subject}` : 'Nouveau message du site';
+    },
+    link: '/portal?tab=messages',
   },
 };
 
@@ -43,7 +54,7 @@ export async function portalBell(event: DomainEvent, services: Services): Promis
         userId: p.id,
         type: def.type,
         title: def.title(payload),
-        link: '/portal',
+        link: def.link ?? '/portal',
       })),
     ),
   );

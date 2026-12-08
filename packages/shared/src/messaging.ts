@@ -47,6 +47,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeDef[] = [
   { type: 'portal.deposit_declared', group: 'portal' },
   { type: 'portal.booking_request', group: 'portal' },
   { type: 'portal.guest_request', group: 'portal' },
+  { type: 'portal.contact_message', group: 'portal' },
   { type: 'messaging.mention', group: 'messaging' },
 ];
 

@@ -53,7 +53,7 @@ export const portalDeskModule = defineModule({
     { type: PORTAL_EVENTS.requestCreated, realtime: 'department', handler: portalBell },
     { type: PORTAL_EVENTS.guestRequestCreated, realtime: 'department', handler: portalBell },
     { type: PORTAL_EVENTS.dataRequestCreated, realtime: 'department' },
-    { type: PORTAL_EVENTS.contactMessageCreated, realtime: 'department' },
+    { type: PORTAL_EVENTS.contactMessageCreated, realtime: 'department', handler: portalBell },
     { type: PORTAL_EVENTS.guestRequestUpdated, realtime: 'guest' },
   ],
 });

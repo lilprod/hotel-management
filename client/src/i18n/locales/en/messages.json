@@ -106,6 +106,7 @@
       "portal_deposit_declared": "Deposit declared by a guest",
       "portal_booking_request": "Booking request from a guest",
       "portal_guest_request": "Request from an in-house guest",
+      "portal_contact_message": "Message received through the website contact form",
       "messaging_mention": "I am mentioned in a message"
     }
   }

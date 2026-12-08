@@ -106,6 +106,7 @@
       "portal_deposit_declared": "Acompte déclaré par un client",
       "portal_booking_request": "Demande de réservation d'un client",
       "portal_guest_request": "Demande d'un client en séjour",
+      "portal_contact_message": "Message reçu via le formulaire de contact du site",
       "messaging_mention": "Je suis mentionné dans un message"
     }
   }
