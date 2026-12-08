@@ -230,3 +230,24 @@ export const dataRequestDecision = z.object({
   action: z.enum(['APPROVE', 'REJECT']),
   note: z.string().trim().max(500).optional(),
 });
+
+// ───────────────────────────── contact form (FIX-9) ─────────────────────────────
+
+/** `POST /portal/contact`: public form of the storefront (honeypot `website`, captcha). */
+export const contactBody = z.object({
+  propertyId: uuid.optional(),
+  name: z.string().trim().min(1).max(120),
+  email,
+  phone: phone.optional(),
+  subject: z.string().trim().min(1).max(150),
+  message: z.string().trim().min(1).max(2000),
+  locale: locale.default('fr'),
+  captchaToken: z.string().max(2000).optional(),
+  website: z.string().max(200).optional(),
+});
+
+export const contactListQuery = z.object({
+  status: z.enum(['NEW', 'HANDLED', 'ALL']).default('NEW'),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  cursor: uuid.optional(),
+});

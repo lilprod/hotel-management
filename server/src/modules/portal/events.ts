@@ -16,6 +16,8 @@ export const PORTAL_EVENTS = {
   guestRequestUpdated: 'portal.guest_request.updated',
   /** A guest asked for the erasure of their data (staff validation mode). */
   dataRequestCreated: 'portal.data_request.created',
+  /** A message arrived from the public contact form of the storefront (FIX-9). */
+  contactMessageCreated: 'portal.contact_message.created',
 } as const;
 
 /** Event types the reception reacts to (realtime `department` rooms). */
@@ -24,6 +26,7 @@ export const RECEPTION_EVENTS = [
   PORTAL_EVENTS.depositDeclared,
   PORTAL_EVENTS.requestCreated,
   PORTAL_EVENTS.dataRequestCreated,
+  PORTAL_EVENTS.contactMessageCreated,
 ] as const;
 
 export const RECEPTION = ['FRONT_DESK'] as const;

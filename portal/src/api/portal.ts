@@ -322,6 +322,23 @@ export const createRequest = (body: RequestBody, key: string) =>
     headers: { 'Idempotency-Key': key },
   });
 
+/** Public contact form of the storefront (FIX-9): honeypot `website`, captcha, rate limited. */
+export interface ContactBody {
+  name: string;
+  email: string;
+  phone?: string;
+  subject: string;
+  message: string;
+  locale: Lang;
+  captchaToken?: string;
+  website?: string;
+}
+
+export const sendContactMessage = (body: ContactBody, key: string) =>
+  apiClient.post<{ id: string; status: string; createdAt: string }>('/contact', body, {
+    headers: { 'Idempotency-Key': key },
+  });
+
 export function uploadReceipt(file: File) {
   const form = new FormData();
   form.append('file', file);

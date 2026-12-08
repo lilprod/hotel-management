@@ -29,7 +29,8 @@ const data = {
 describe('default templates', () => {
   it('ships every expected code in FR and EN with whitelisted variables only', () => {
     const codes = DEFAULT_TEMPLATES.map((t) => t.code);
-    expect(codes).toHaveLength(30);
+    expect(codes).toHaveLength(31);
+    expect(codes).toContain('contact_message_received');
     for (const t of DEFAULT_TEMPLATES)
       for (const l of ['fr', 'en'] as const) {
         const c = t.content[l];
@@ -375,6 +376,10 @@ describe('guest and billing notices wired by the modules', () => {
       guest,
       hotel,
       reservation: { checkIn: '2026-12-10', checkOut: '2026-12-12', nights: 2, guests: 2 },
+    },
+    contact_message_received: {
+      hotel,
+      contact: { name: 'Yawa Kpodo', subject: 'Séminaire <b>20</b> personnes' },
     },
     payment_declaration_rejected: {
       owner: { name: 'Ama Kodjo' },

@@ -6,14 +6,18 @@
     "deposits": "Declared deposits",
     "requests": "Stay requests",
     "guestRequests": "In-stay requests",
-    "erasure": "Data erasure"
+    "erasure": "Data erasure",
+    "messages": "Website messages"
   },
   "empty": {
     "bookings": "No portal booking waiting",
     "deposits": "No deposit to validate",
     "requests": "No stay request waiting",
     "guestRequests": "No open request",
-    "erasure": "No erasure request"
+    "erasure": "No erasure request",
+    "messages": "No message to handle",
+    "messagesHandled": "No handled message",
+    "messagesAll": "No message received"
   },
   "col": {
     "number": "Booking",
@@ -92,5 +96,33 @@
   "refuseTitle": "Refuse the erasure request",
   "refuseText": "{{name}}'s request will be closed without erasure.",
   "validateConfirmTitle": "Validate the {{amount}} deposit for {{number}}?",
-  "validateConfirmBody": "Reference: {{reference}}. The payment is recorded on the folio and the reservation confirmed."
+  "validateConfirmBody": "Reference: {{reference}}. The payment is recorded on the folio and the reservation confirmed.",
+  "messages": {
+    "filter": "Filter the messages",
+    "NEW": "To handle",
+    "HANDLED": "Handled",
+    "ALL": "All",
+    "status": {
+      "NEW": "New",
+      "HANDLED": "Handled"
+    },
+    "received": "Received",
+    "from": "From",
+    "subject": "Subject",
+    "open": "Read",
+    "detailTitle": "Website message",
+    "email": "E-mail",
+    "phone": "Phone",
+    "language": "Language",
+    "handledBy": "Handled by {{name}} on {{date}}",
+    "handledAt": "Handled on {{date}}",
+    "markHandled": "Mark as handled",
+    "markedHandled": "Message marked as handled",
+    "reply": "Reply by e-mail",
+    "more": "Show more",
+    "locale": {
+      "fr": "French",
+      "en": "English"
+    }
+  }
 }

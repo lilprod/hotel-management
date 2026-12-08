@@ -14,6 +14,7 @@ export const PORTAL_EVENT_TYPES = [
   'portal.booking_request.created',
   'portal.guest_request.created',
   'portal.data_request.created',
+  'portal.contact_message.created',
 ] as const;
 
 export const pKeys = {
@@ -41,6 +42,7 @@ export interface DeskSummary {
   requests: number;
   guestRequests: number;
   dataRequests: number;
+  contactMessages: number;
 }
 
 export interface PortalBooking {
@@ -108,5 +110,25 @@ export interface DataRequestRow {
   guestName: string;
   note: string | null;
   decisionNote: string | null;
+  createdAt: string;
+}
+
+export type ContactStatus = 'NEW' | 'HANDLED';
+
+/** A message of the storefront contact form (FIX-9). */
+export interface ContactMessageRow {
+  id: string;
+  propertyId: string;
+  guestId: string | null;
+  name: string;
+  email: string;
+  phone: string | null;
+  subject: string;
+  message: string;
+  locale: string;
+  status: ContactStatus;
+  handledBy: string | null;
+  handledByName: string | null;
+  handledAt: string | null;
   createdAt: string;
 }

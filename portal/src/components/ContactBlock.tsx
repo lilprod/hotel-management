@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 
 import { useTenantBranding } from '../branding';
 import { Reveal } from '../lib/Reveal';
@@ -112,6 +113,11 @@ export function ContactBlock() {
               </div>
             ) : null}
           </dl>
+          <p className="contact-cta">
+            <Link className="button" to="/contact">
+              {t('home:contact.write')}
+            </Link>
+          </p>
         </Reveal>
         <Reveal className="contact-map" delay={120}>
           <MapIllustration label={t('home:contact.map')} pin={branding.name} />

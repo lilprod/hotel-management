@@ -13,6 +13,7 @@ export const portalRoutes: readonly PortalRoute[] = [
   { key: 'spa', path: '/spa', labelKey: 'nav:spa', feature: 'spa' },
   { key: 'restaurant', path: '/restaurant', labelKey: 'nav:restaurant', feature: 'restaurant' },
   { key: 'activities', path: '/activities', labelKey: 'nav:activities', feature: 'activities' },
+  { key: 'contact', path: '/contact', labelKey: 'nav:contact' },
   { key: 'booking', path: '/booking', labelKey: 'nav:booking' },
   { key: 'account', path: '/account', labelKey: 'nav:account' },
 ];

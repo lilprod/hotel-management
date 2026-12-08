@@ -14,6 +14,7 @@ import { RequireAccount } from './pages/auth/AuthPages';
 const HomePage = lazy(() => import('./pages/HomePage'));
 const SectionPage = lazy(() => import('./pages/SectionPage'));
 const BookingSearchPage = lazy(() => import('./pages/BookingSearchPage'));
+const ContactPage = lazy(() => import('./pages/ContactPage'));
 const AccountPage = lazy(() => import('./pages/AccountPage'));
 const lazyAuth = <K extends string>(name: K) =>
   lazy(() =>
@@ -74,6 +75,7 @@ export function App() {
             <Route path="spa" element={<SectionPage section="spa" />} />
             <Route path="restaurant" element={<SectionPage section="restaurant" />} />
             <Route path="activities" element={<SectionPage section="activities" />} />
+            <Route path="contact" element={<ContactPage />} />
             <Route path="booking" element={<BookingSearchPage />} />
             <Route
               path="account"

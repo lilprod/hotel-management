@@ -49,6 +49,7 @@ import { platformTenantsModule } from './platform-tenants/index.js';
 import { portalAuthModule } from './portal-auth/index.js';
 import {
   portalBookingsModule,
+  portalContactModule,
   portalDeskModule,
   portalMeModule,
   portalSiteModule,
@@ -126,6 +127,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   importsModule,
   portalSiteModule,
   portalBookingsModule,
+  portalContactModule,
   portalMeModule,
   portalDeskModule,
   analyticsModule,

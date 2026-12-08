@@ -10,7 +10,7 @@ import { Icon } from './Icon';
 const exploreRoutes = portalRoutes.filter((r) =>
   ['accommodations', 'spa', 'restaurant', 'activities'].includes(r.key),
 );
-const stayRoutes = portalRoutes.filter((r) => ['booking', 'account'].includes(r.key));
+const stayRoutes = portalRoutes.filter((r) => ['booking', 'contact', 'account'].includes(r.key));
 
 export function SiteFooter() {
   const { t } = useTranslation();

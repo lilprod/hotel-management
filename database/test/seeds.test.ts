@@ -130,6 +130,7 @@ async function snapshot(db: AdminClient) {
     guestAccounts: await db.guestAccount.count({ where: inTenants }),
     depositDeclarations: await db.depositDeclaration.count({ where: inTenants }),
     bookingRequests: await db.bookingRequest.count({ where: inTenants }),
+    contactMessages: await db.contactMessage.count({ where: inTenants }),
     reservationsByStatus: reservationsByStatus
       .map((r) => `${r.tenantId}:${r.status}=${r._count._all}`)
       .sort(),
@@ -1164,5 +1165,25 @@ describe('imports (demo-imports, L21)', () => {
     await expect(admin.importRun.delete({ where: { id: runs[0]!.id } })).rejects.toThrow();
     for (const other of [KPALIME_SLUG, JESS_SLUG])
       expect(await admin.importRun.count({ where: { tenantId: seedId(`tenant:${other}`) } })).toBe(0);
+  });
+});
+
+describe('contact form (demo-contact, FIX-9)', () => {
+  it('has one NEW and one HANDLED contact message for Hôtel 2 Février only, isolated by RLS', async () => {
+    const rows = await admin.contactMessage.findMany({
+      where: { tenantId: LOME_ID },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(rows.map((r) => r.status).sort()).toEqual(['HANDLED', 'NEW']);
+    const handled = rows.find((r) => r.status === 'HANDLED')!;
+    expect(handled.handledAt).not.toBeNull();
+    expect(handled.handledBy).toBe(seedId(`user:${LOME_SLUG}:owner`));
+    for (const other of [KPALIME_ID, JESS_ID])
+      expect(await admin.contactMessage.count({ where: { tenantId: other } })).toBe(0);
+    // The application role only sees its own tenant's messages.
+    const seen = await runWithTenant(JESS_ID, () => app.contactMessage.count());
+    expect(seen).toBe(0);
+    const own = await runWithTenant(LOME_ID, () => app.contactMessage.count());
+    expect(own).toBeGreaterThanOrEqual(2);
   });
 });

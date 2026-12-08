@@ -33,7 +33,8 @@ const attachmentKey = (tid: string, fileId: string) => `hm:portal-attach:${tid}:
 
 export { percentOf };
 
-async function antiAbuse(
+/** Anti-abuse of the public portal forms: rate limit (IP, e-mail), honeypot, captcha. */
+export async function antiAbuse(
   req: Request,
   scope: string,
   body: { website?: string | undefined; captchaToken?: string | undefined; email?: string },

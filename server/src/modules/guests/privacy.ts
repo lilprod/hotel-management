@@ -42,6 +42,7 @@ export async function exportGuest(ctx: RCtx, guestId: string) {
     requests,
     bookingRequests,
     dataRequests,
+    contactMessages,
   ] = await Promise.all([
     ctx.db.guestPreference.findMany({ where: byGuest, orderBy: { key: 'asc' } }),
     ctx.db.communication.findMany({
@@ -101,6 +102,16 @@ export async function exportGuest(ctx: RCtx, guestId: string) {
       where: byGuest,
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     }),
+    // Messages of the storefront contact form: linked to the profile, or sent with its e-mail.
+    ctx.db.contactMessage.findMany({
+      where: {
+        OR: [
+          byGuest,
+          ...(g.email ? [{ email: { equals: g.email, mode: 'insensitive' as const } }] : []),
+        ],
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    }),
   ]);
   const reservationIds = reservations.map((r) => r.id);
   const folios = reservationIds.length
@@ -154,6 +165,7 @@ export async function exportGuest(ctx: RCtx, guestId: string) {
     requests,
     bookingRequests,
     dataRequests,
+    contactMessages,
   };
   await ctx.audit({
     action: 'guest.export',
@@ -168,6 +180,7 @@ export async function exportGuest(ctx: RCtx, guestId: string) {
         folios: folios.length,
         bookingRequests: bookingRequests.length,
         dataRequests: dataRequests.length,
+        contactMessages: contactMessages.length,
       },
     },
   });
@@ -295,6 +308,21 @@ export async function anonymizeGuest(ctx: RCtx, guestId: string) {
         email: 'anonymized@invalid.example',
         phone: null,
         message: null,
+      },
+    });
+    await tx.contactMessage.updateMany({
+      where: {
+        OR: [
+          byGuest,
+          ...emails.map((email) => ({ email: { equals: email, mode: 'insensitive' as const } })),
+        ],
+      },
+      data: {
+        name: '[anonymisé]',
+        email: 'anonymized@invalid.example',
+        phone: null,
+        subject: '[anonymisé]',
+        message: '[anonymisé]',
       },
     });
     await tx.guestDataRequest.updateMany({

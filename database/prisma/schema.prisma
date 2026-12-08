@@ -214,6 +214,7 @@ model Tenant {
   guestRequests           GuestRequest[]
   depositDeclarations     DepositDeclaration[]
   bookingRequests         BookingRequest[]
+  contactMessages         ContactMessage[]
   guestDataRequests       GuestDataRequest[]
   reportSchedules         ReportSchedule[]
   reportDeliveries        ReportDelivery[]
@@ -1070,6 +1071,7 @@ model Property {
   purchaseOrders        PurchaseOrder[]
   guestRequests         GuestRequest[]
   bookingRequests       BookingRequest[]
+  contactMessages       ContactMessage[]
   reportSchedules       ReportSchedule[]
   departments           Department[]
   tasks                 Task[]
@@ -1373,6 +1375,7 @@ model Guest {
   guestAccount      GuestAccount?
   guestRequests     GuestRequest[]
   bookingRequests   BookingRequest[]
+  contactMessages   ContactMessage[]
   guestDataRequests GuestDataRequest[]
   guestPreferences  GuestPreference[]
   communications    Communication[]
@@ -2399,6 +2402,34 @@ model BookingRequest {
   @@index([guestId])
   @@index([reservationId])
   @@map("booking_requests")
+}
+
+/// FIX-9 — Messages of the public contact form of the storefront (anti-abuse: honeypot, captcha,
+/// rate limit). Read and marked handled by the reception (portal desk). Anonymized with the guest.
+model ContactMessage {
+  id         String               @id @default(uuid(7)) @db.Uuid
+  tenantId   String               @map("tenant_id") @db.Uuid
+  tenant     Tenant               @relation(fields: [tenantId], references: [id])
+  propertyId String               @map("property_id") @db.Uuid
+  property   Property             @relation(fields: [propertyId], references: [id])
+  guestId    String?              @map("guest_id") @db.Uuid
+  guest      Guest?               @relation(fields: [guestId], references: [id])
+  name       String               @db.VarChar(120)
+  email      String               @db.VarChar(254)
+  phone      String?              @db.VarChar(32)
+  subject    String               @db.VarChar(150)
+  message    String               @db.VarChar(2000)
+  locale     String               @default("fr") @db.VarChar(5)
+  status     ContactMessageStatus @default(NEW)
+  handledBy  String?              @map("handled_by") @db.Uuid
+  handledAt  DateTime?            @map("handled_at") @db.Timestamptz(6)
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([tenantId, status, createdAt])
+  @@index([propertyId])
+  @@index([guestId])
+  @@map("contact_messages")
 }
 
 /// L15 — Guest right-to-erasure requests (portal PC-06): validated by the staff or automatic
@@ -5161,6 +5192,13 @@ enum BookingRequestStatus {
   DECLINED
 
   @@map("booking_request_status")
+}
+
+enum ContactMessageStatus {
+  NEW
+  HANDLED
+
+  @@map("contact_message_status")
 }
 
 enum DataRequestKind {

@@ -75,6 +75,7 @@
     "hours": "Front desk",
     "map": "Schematic map showing how to reach the hotel",
     "pin": "Hotel",
-    "times": "Check-in from {{checkin}}, check-out before {{checkout}}"
+    "times": "Check-in from {{checkin}}, check-out before {{checkout}}",
+    "write": "Write to the hotel"
   }
 }

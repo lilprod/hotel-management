@@ -1,0 +1,139 @@
+/* Contact page (FIX-9): mobile first, one column; the form gets two columns on wide screens. */
+.contact-page-grid {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.contact-form,
+.contact-done {
+  display: grid;
+  gap: 1.1rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 30px 60px -40px rgb(0 0 0 / 0.35);
+}
+
+.contact-form-head {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.contact-form-title {
+  margin: 0;
+  font-size: 1.7rem;
+}
+
+.contact-form-lead,
+.contact-form .field-hint {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.contact-form textarea {
+  min-height: 9rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.contact-form textarea[aria-invalid='true'] {
+  border-color: var(--error);
+  border-width: 2px;
+}
+
+.contact-form input:focus-visible,
+.contact-form textarea:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.contact-form .form-error {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--error);
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 6%, var(--surface));
+}
+
+.contact-form .button {
+  width: 100%;
+}
+
+.contact-form .button[disabled] {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+/* Honeypot: off-screen (not display:none, which some bots skip). */
+.contact-form .hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.contact-done .icon {
+  color: var(--hm-primary-ink);
+}
+
+.contact-done p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.contact-done .button {
+  justify-self: start;
+}
+
+.contact-aside-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.contact-aside-list li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+
+.contact-aside-list a {
+  color: var(--ink);
+}
+
+@media (min-width: 48rem) {
+  .contact-form {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .contact-form-head,
+  .contact-form .field-wide,
+  .contact-form .form-error {
+    grid-column: 1 / -1;
+  }
+
+  .contact-form .button {
+    width: auto;
+    min-width: 16rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .contact-page-grid {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}

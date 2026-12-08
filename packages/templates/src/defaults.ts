@@ -822,6 +822,34 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplateDef[] = [
     },
   },
   {
+    code: 'contact_message_received',
+    audience: 'guest',
+    mandatory: false,
+    variables: ['contact.name', 'contact.subject', 'hotel.name', 'hotel.phone'],
+    content: {
+      fr: {
+        subject: 'Nous avons bien reçu votre message - {{hotel.name}}',
+        title: 'Votre message a bien été transmis',
+        paragraphs: [
+          'Bonjour {{contact.name}},',
+          '{{hotel.name}} a bien reçu votre message « {{contact.subject}} ».',
+          'La réception vous répond au plus vite. Pour une demande urgente, appelez-nous au {{hotel.phone}}.',
+        ],
+        sms: '{{hotel.name}} : message recu, la reception vous repond au plus vite. Info : {{hotel.phone}}',
+      },
+      en: {
+        subject: 'We have received your message - {{hotel.name}}',
+        title: 'Your message has been sent',
+        paragraphs: [
+          'Hello {{contact.name}},',
+          '{{hotel.name}} has received your message “{{contact.subject}}”.',
+          'The front desk will reply shortly. For anything urgent, call us on {{hotel.phone}}.',
+        ],
+        sms: '{{hotel.name}}: message received, the front desk will reply shortly. Info: {{hotel.phone}}',
+      },
+    },
+  },
+  {
     code: 'payment_declaration_rejected',
     audience: 'tenant_owner',
     mandatory: true,

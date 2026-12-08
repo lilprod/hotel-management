@@ -6,14 +6,18 @@
     "deposits": "Acomptes déclarés",
     "requests": "Demandes de séjour",
     "guestRequests": "Requêtes en séjour",
-    "erasure": "Effacement de données"
+    "erasure": "Effacement de données",
+    "messages": "Messages du site"
   },
   "empty": {
     "bookings": "Aucune réservation du portail en attente",
     "deposits": "Aucun acompte à valider",
     "requests": "Aucune demande de séjour en attente",
     "guestRequests": "Aucune requête en cours",
-    "erasure": "Aucune demande d'effacement"
+    "erasure": "Aucune demande d'effacement",
+    "messages": "Aucun message à traiter",
+    "messagesHandled": "Aucun message traité",
+    "messagesAll": "Aucun message reçu"
   },
   "col": {
     "number": "Réservation",
@@ -92,5 +96,33 @@
   "refuseTitle": "Refuser la demande d'effacement",
   "refuseText": "La demande de {{name}} sera clôturée sans effacement.",
   "validateConfirmTitle": "Valider l'acompte de {{amount}} pour {{number}} ?",
-  "validateConfirmBody": "Référence : {{reference}}. Le paiement est enregistré sur le folio et la réservation confirmée."
+  "validateConfirmBody": "Référence : {{reference}}. Le paiement est enregistré sur le folio et la réservation confirmée.",
+  "messages": {
+    "filter": "Filtrer les messages",
+    "NEW": "À traiter",
+    "HANDLED": "Traités",
+    "ALL": "Tous",
+    "status": {
+      "NEW": "Nouveau",
+      "HANDLED": "Traité"
+    },
+    "received": "Reçu le",
+    "from": "Expéditeur",
+    "subject": "Objet",
+    "open": "Lire",
+    "detailTitle": "Message du site",
+    "email": "E-mail",
+    "phone": "Téléphone",
+    "language": "Langue",
+    "handledBy": "Traité par {{name}} le {{date}}",
+    "handledAt": "Traité le {{date}}",
+    "markHandled": "Marquer comme traité",
+    "markedHandled": "Message marqué comme traité",
+    "reply": "Répondre par e-mail",
+    "more": "Afficher plus",
+    "locale": {
+      "fr": "Français",
+      "en": "Anglais"
+    }
+  }
 }

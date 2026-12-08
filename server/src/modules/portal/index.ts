@@ -1,7 +1,7 @@
 import { defineModule } from '../../core/module.js';
 import { portalBell } from './bell.js';
 import { PORTAL_EVENTS } from './events.js';
-import { bookingsRouter, deskRouter, meRouter, siteRouter } from './routes.js';
+import { bookingsRouter, contactRouter, deskRouter, meRouter, siteRouter } from './routes.js';
 import { portalSettings } from './settings.js';
 
 export { PORTAL_EVENTS } from './events.js';
@@ -27,6 +27,14 @@ export const portalBookingsModule = defineModule({
   features: ['portal.booking'],
 });
 
+/** `/api/v1/portal/contact` — public contact form of the storefront (every plan). */
+export const portalContactModule = defineModule({
+  key: 'portal-contact',
+  basePath: '/contact',
+  auth: 'optional',
+  router: { portal: contactRouter },
+});
+
 export const portalMeModule = defineModule({
   key: 'portal-me',
   basePath: '/me',
@@ -45,6 +53,7 @@ export const portalDeskModule = defineModule({
     { type: PORTAL_EVENTS.requestCreated, realtime: 'department', handler: portalBell },
     { type: PORTAL_EVENTS.guestRequestCreated, realtime: 'department', handler: portalBell },
     { type: PORTAL_EVENTS.dataRequestCreated, realtime: 'department' },
+    { type: PORTAL_EVENTS.contactMessageCreated, realtime: 'department' },
     { type: PORTAL_EVENTS.guestRequestUpdated, realtime: 'guest' },
   ],
 });

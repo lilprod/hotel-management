@@ -1,0 +1,37 @@
+{
+  "title": "Nous contacter",
+  "lead": "Une question sur votre séjour, un événement, un transfert ? Écrivez-nous, la réception vous répond au plus vite.",
+  "formTitle": "Écrire à l’hôtel",
+  "formLead": "Les champs marqués d’un astérisque sont obligatoires.",
+  "fields": {
+    "name": "Nom et prénom *",
+    "email": "E-mail *",
+    "phone": "Téléphone (facultatif)",
+    "subject": "Objet *",
+    "message": "Message *",
+    "messageHint": "{{count}} caractères restants"
+  },
+  "validation": {
+    "required": "Ce champ est obligatoire.",
+    "email": "Saisissez une adresse e-mail valide.",
+    "phone": "Saisissez un numéro de téléphone valide (ex. +228 90 00 00 00).",
+    "tooLong": "Ce texte est trop long."
+  },
+  "submit": "Envoyer le message",
+  "sending": "Envoi en cours…",
+  "done": {
+    "title": "Message envoyé",
+    "body": "Merci {{name}}, {{hotel}} a bien reçu votre message « {{subject}} ».",
+    "email": "Un accusé de réception vient de vous être envoyé à {{email}}. La réception vous répond au plus vite.",
+    "again": "Écrire un autre message"
+  },
+  "errors": {
+    "captcha": "La vérification anti-robot a échoué. Validez-la de nouveau puis renvoyez le message.",
+    "rateLimited": "Vous avez envoyé plusieurs messages en peu de temps. Patientez quelques minutes avant de réessayer.",
+    "generic": "Le message n’a pas pu être envoyé. Réessayez dans un instant ou appelez-nous."
+  },
+  "aside": {
+    "title": "Coordonnées",
+    "urgent": "Pour une demande urgente pendant votre séjour, appelez directement la réception."
+  }
+}

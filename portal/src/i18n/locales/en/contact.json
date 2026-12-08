@@ -1,0 +1,37 @@
+{
+  "title": "Contact us",
+  "lead": "A question about your stay, an event, a transfer? Write to us and the front desk will reply shortly.",
+  "formTitle": "Write to the hotel",
+  "formLead": "Fields marked with an asterisk are required.",
+  "fields": {
+    "name": "Full name *",
+    "email": "E-mail *",
+    "phone": "Phone (optional)",
+    "subject": "Subject *",
+    "message": "Message *",
+    "messageHint": "{{count}} characters left"
+  },
+  "validation": {
+    "required": "This field is required.",
+    "email": "Enter a valid e-mail address.",
+    "phone": "Enter a valid phone number (e.g. +228 90 00 00 00).",
+    "tooLong": "This text is too long."
+  },
+  "submit": "Send the message",
+  "sending": "Sending…",
+  "done": {
+    "title": "Message sent",
+    "body": "Thank you {{name}}, {{hotel}} has received your message “{{subject}}”.",
+    "email": "An acknowledgement has just been sent to {{email}}. The front desk will reply shortly.",
+    "again": "Write another message"
+  },
+  "errors": {
+    "captcha": "The anti-bot check failed. Complete it again, then resend the message.",
+    "rateLimited": "You sent several messages in a short time. Please wait a few minutes before trying again.",
+    "generic": "The message could not be sent. Try again in a moment or call us."
+  },
+  "aside": {
+    "title": "Contact details",
+    "urgent": "For anything urgent during your stay, call the front desk directly."
+  }
+}

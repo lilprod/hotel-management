@@ -6,6 +6,8 @@ export const VARIABLE_SAMPLES: Readonly<Record<string, string>> = {
   'hotel.supportEmail': 'support@hotel.example',
   'guest.firstName': 'Kossi',
   'guest.lastName': 'Mensah',
+  'contact.name': 'Yawa Kpodo',
+  'contact.subject': 'Séminaire de 20 personnes',
   'owner.name': 'Ama Kodjo',
   'user.name': 'Yao Agbo',
   'invitee.name': 'Afi Dossou',

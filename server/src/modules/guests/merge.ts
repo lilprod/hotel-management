@@ -36,6 +36,7 @@ export const MERGE_REPOINT: readonly { table: string; column: string }[] = [
   { table: 'lost_found_items', column: 'guest_id' },
   { table: 'booking_requests', column: 'guest_id' },
   { table: 'guest_data_requests', column: 'guest_id' },
+  { table: 'contact_messages', column: 'guest_id' },
 ];
 /** Tables with a uniqueness rule: merged row by row (see `buildPlan`). */
 export const MERGE_SPECIAL = [

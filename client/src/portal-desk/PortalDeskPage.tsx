@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   App,
   Badge,
@@ -7,6 +7,7 @@ import {
   Input,
   Modal,
   Popconfirm,
+  Segmented,
   Space,
   Table,
   Tabs,
@@ -23,9 +24,10 @@ import { useCan } from '../auth/useCan';
 import { formatMoney } from '../pages/settings/util';
 import { useRealtimeEvents } from '../reservations/realtime';
 import { QueryState } from '../staff/common';
-import { PORTAL_EVENT_TYPES, pKeys, pget, ppatch, ppost } from './api';
+import { PORTAL_EVENT_TYPES, pKeys, pget, ppatch, ppost, qs } from './api';
 import type {
   BookingRequestRow,
+  ContactMessageRow,
   DataRequestRow,
   DepositRow,
   DeskSummary,
@@ -39,6 +41,8 @@ const STATUS_COLOR: Record<string, string> = {
   CONFIRMED: 'green',
   APPROVED: 'green',
   CONVERTED: 'green',
+  NEW: 'gold',
+  HANDLED: 'green',
   DONE: 'green',
   OPEN: 'gold',
   IN_PROGRESS: 'blue',
@@ -110,6 +114,16 @@ export function PortalDeskPage() {
         </span>
       ),
       children: <RequestsTab />,
+    },
+    {
+      key: 'messages',
+      label: (
+        <span>
+          {t('tabs.messages')}
+          {count(summary.data?.contactMessages)}
+        </span>
+      ),
+      children: <MessagesTab />,
     },
     {
       key: 'guest-requests',
@@ -503,6 +517,185 @@ function RequestsTab() {
         ]}
       />
     </QueryState>
+  );
+}
+
+/** Received date and time of a message, in the UI locale. */
+const receivedAt = (iso: string, lang: string) =>
+  new Date(iso).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' });
+
+const MESSAGE_FILTERS = ['NEW', 'HANDLED', 'ALL'] as const;
+type MessageFilter = (typeof MESSAGE_FILTERS)[number];
+
+/** Messages of the storefront contact form (FIX-9): NEW first, detail, « mark as handled ». */
+function MessagesTab() {
+  const { message } = App.useApp();
+  const { t, i18n } = useTranslation('portalDesk');
+  const { can } = useCan();
+  const qc = useQueryClient();
+  const toMessage = useApiError();
+  const [filter, setFilter] = useState<MessageFilter>('NEW');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const query = useInfiniteQuery({
+    queryKey: [...pKeys.list('messages'), filter],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) =>
+      pget<{ items: ContactMessageRow[]; nextCursor: string | null }>(
+        `/contact-messages${qs({ status: filter, limit: 25, cursor: pageParam ?? undefined })}`,
+      ),
+    getNextPageParam: (last) => last.nextCursor,
+  });
+  const rows = query.data?.pages.flatMap((p) => p.items) ?? [];
+  const open = rows.find((r) => r.id === openId) ?? null;
+  const handle = useMutation({
+    mutationFn: (id: string) => ppost<ContactMessageRow>(`/contact-messages/${id}/handle`),
+    onSuccess: () => {
+      void message.success(t('messages.markedHandled'));
+      setOpenId(null);
+      void qc.invalidateQueries({ queryKey: pKeys.all });
+    },
+    onError: (err) => void message.error(toMessage(err)),
+  });
+  const canManage = can('portal.manage');
+  const emptyKey =
+    filter === 'NEW' ? 'empty.messages' : filter === 'HANDLED' ? 'empty.messagesHandled' : 'empty.messagesAll';
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Segmented<MessageFilter>
+        aria-label={t('messages.filter')}
+        value={filter}
+        onChange={(v) => setFilter(v)}
+        options={MESSAGE_FILTERS.map((f) => ({ value: f, label: t(`messages.${f}`) }))}
+      />
+      <QueryState
+        loading={query.isLoading}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        empty={!rows.length}
+        emptyText={t(emptyKey)}
+      >
+        <Table<ContactMessageRow>
+          rowKey="id"
+          dataSource={rows}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+          onRow={(r) => ({ onDoubleClick: () => setOpenId(r.id) })}
+          columns={[
+            {
+              title: t('messages.received'),
+              render: (_: unknown, r) => receivedAt(r.createdAt, i18n.language),
+            },
+            {
+              title: t('messages.from'),
+              render: (_: unknown, r) => (
+                <Space direction="vertical" size={0}>
+                  <Typography.Text strong>{r.name}</Typography.Text>
+                  <Typography.Text type="secondary">{r.email}</Typography.Text>
+                </Space>
+              ),
+            },
+            { title: t('messages.subject'), dataIndex: 'subject', ellipsis: true },
+            {
+              title: t('col.status'),
+              render: (_: unknown, r) => (
+                <StatusTag status={r.status} label={t(`messages.status.${r.status}`)} />
+              ),
+            },
+            {
+              title: t('col.actions'),
+              fixed: 'right' as const,
+              render: (_: unknown, r) => (
+                <Space>
+                  <Button size="small" onClick={() => setOpenId(r.id)}>
+                    {t('messages.open')}
+                  </Button>
+                  {canManage && r.status === 'NEW' ? (
+                    <Button
+                      size="small"
+                      type="primary"
+                      loading={handle.isPending && handle.variables === r.id}
+                      onClick={() => handle.mutate(r.id)}
+                    >
+                      {t('messages.markHandled')}
+                    </Button>
+                  ) : null}
+                </Space>
+              ),
+            },
+          ]}
+        />
+        {query.hasNextPage ? (
+          <Button
+            onClick={() => void query.fetchNextPage()}
+            loading={query.isFetchingNextPage}
+            style={{ marginTop: 12 }}
+          >
+            {t('messages.more')}
+          </Button>
+        ) : null}
+      </QueryState>
+      <Modal
+        open={!!open}
+        title={open ? `${t('messages.detailTitle')} · ${open.subject}` : ''}
+        onCancel={() => setOpenId(null)}
+        destroyOnHidden
+        footer={
+          open ? (
+            <Space wrap>
+              <Button href={`mailto:${open.email}?subject=${encodeURIComponent(`Re: ${open.subject}`)}`}>
+                {t('messages.reply')}
+              </Button>
+              {canManage && open.status === 'NEW' ? (
+                <Button
+                  type="primary"
+                  loading={handle.isPending}
+                  onClick={() => handle.mutate(open.id)}
+                >
+                  {t('messages.markHandled')}
+                </Button>
+              ) : null}
+            </Space>
+          ) : null
+        }
+      >
+        {open ? (
+          <Space direction="vertical" size="small" style={{ width: '100%' }}>
+            <Typography.Text type="secondary">
+              {t('messages.received')} {receivedAt(open.createdAt, i18n.language)} ·{' '}
+              {t('messages.language')} : {t(`messages.locale.${open.locale}`, open.locale)}
+            </Typography.Text>
+            <Typography.Text strong>{open.name}</Typography.Text>
+            <Typography.Text>
+              {t('messages.email')} : <a href={`mailto:${open.email}`}>{open.email}</a>
+            </Typography.Text>
+            {open.phone ? (
+              <Typography.Text>
+                {t('messages.phone')} : <a href={`tel:${open.phone.replace(/\s+/g, '')}`}>{open.phone}</a>
+              </Typography.Text>
+            ) : null}
+            <Typography.Paragraph
+              style={{ whiteSpace: 'pre-wrap', marginTop: 8, marginBottom: 0 }}
+              data-testid="contact-message-body"
+            >
+              {open.message}
+            </Typography.Paragraph>
+            {open.status === 'HANDLED' && open.handledAt ? (
+              <StatusTag
+                status="HANDLED"
+                label={
+                  open.handledByName
+                    ? t('messages.handledBy', {
+                        name: open.handledByName,
+                        date: receivedAt(open.handledAt, i18n.language),
+                      })
+                    : t('messages.handledAt', { date: receivedAt(open.handledAt, i18n.language) })
+                }
+              />
+            ) : null}
+          </Space>
+        ) : null}
+      </Modal>
+    </Space>
   );
 }
 

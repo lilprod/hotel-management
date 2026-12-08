@@ -8,6 +8,7 @@ import { withIdempotency } from '../billing/idempotency.js';
 import { withRCtx } from '../reservations/context.js';
 import * as account from './account.js';
 import * as booking from './booking.js';
+import * as contact from './contact.js';
 import * as desk from './desk.js';
 import { portalSession } from './context.js';
 import * as privacy from './privacy.js';
@@ -128,6 +129,24 @@ export const bookingsRouter = createModuleRouter()
     handler: (req) =>
       booking.uploadAttachment(req, (req as Request & { file?: never }).file as never),
   });
+
+/** `/api/v1/portal/contact` — public contact form of the storefront (FIX-9, every plan). */
+export const contactRouter = createModuleRouter().route({
+  method: 'post',
+  path: '/',
+  tags,
+  public: true,
+  summary: 'Send a message to the hotel from the storefront contact form',
+  description:
+    'Idempotency-Key required. Rate limited per IP and per e-mail, honeypot `website`, captcha (422 CAPTCHA_FAILED). The tenant comes from the host.',
+  middleware: [requireFeature('lodging.core')],
+  request: { body: s.contactBody },
+  status: 201,
+  handler: (req, res) =>
+    idempotent(req, res, 'portal.contact', 201, () =>
+      contact.createContactMessage(req, req.valid.body),
+    ),
+});
 
 // ───────────────────────────── signed-in guest ─────────────────────────────
 
@@ -483,14 +502,15 @@ export const deskRouter = createModuleRouter()
     middleware: [can('portal.read')],
     handler: (req) =>
       withRCtx(req, async (ctx) => {
-        const [bookings, deposits, requests, guestRequests, dataRequests] = await Promise.all([
+        const [bookings, deposits, requests, guestRequests, dataRequests, contactMessages] = await Promise.all([
           ctx.db.reservation.count({ where: { channel: 'PORTAL', status: 'PENDING' } }),
           ctx.db.depositDeclaration.count({ where: { status: 'SUBMITTED' } }),
           ctx.db.bookingRequest.count({ where: { status: 'PENDING' } }),
           ctx.db.guestRequest.count({ where: { status: { in: ['OPEN', 'IN_PROGRESS'] } } }),
           ctx.db.guestDataRequest.count({ where: { status: 'PENDING' } }),
+          ctx.db.contactMessage.count({ where: { status: 'NEW' } }),
         ]);
-        return { bookings, deposits, requests, guestRequests, dataRequests };
+        return { bookings, deposits, requests, guestRequests, dataRequests, contactMessages };
       }),
   })
   .route({
@@ -568,6 +588,24 @@ export const deskRouter = createModuleRouter()
     request: { params: s.idParams, body: s.requestHandleBody },
     handler: (req) =>
       withRCtx(req, (ctx) => desk.handleBookingRequest(ctx, req.valid.params.id, req.valid.body)),
+  })
+  .route({
+    method: 'get',
+    path: '/contact-messages',
+    tags: ['portal desk'],
+    summary: 'Messages of the storefront contact form (NEW by default, newest first, cursor)',
+    middleware: [can('portal.read'), lodging],
+    request: { query: s.contactListQuery },
+    handler: (req) => withRCtx(req, (ctx) => contact.listContactMessages(ctx, req.valid.query)),
+  })
+  .route({
+    method: 'post',
+    path: '/contact-messages/:id/handle',
+    tags: ['portal desk'],
+    summary: 'Mark a contact message handled (idempotent, audited)',
+    middleware: [can('portal.manage'), lodging],
+    request: { params: s.idParams },
+    handler: (req) => withRCtx(req, (ctx) => contact.handleContactMessage(ctx, req.valid.params.id)),
   })
   .route({
     method: 'get',

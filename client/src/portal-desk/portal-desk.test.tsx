@@ -11,7 +11,7 @@ import { useMeStore } from '../auth/session';
 import i18n from '../i18n';
 import { usePropertyStore } from '../reservations/property';
 import { ME, json, signIn, signOut } from '../test-utils';
-import type { DepositRow, PortalBooking } from './api';
+import type { ContactMessageRow, DepositRow, PortalBooking } from './api';
 import { PortalDeskPage } from './PortalDeskPage';
 
 vi.mock('socket.io-client', () => ({
@@ -90,6 +90,24 @@ function mockApi(handlers: ((c: Call) => Response | undefined)[]): Call[] {
   );
   return calls;
 }
+
+const MESSAGE = (over: Partial<ContactMessageRow> = {}): ContactMessageRow => ({
+  id: 'm1',
+  propertyId: 'p1',
+  guestId: null,
+  name: 'Yawa Kpodo',
+  email: 'yawa.kpodo@client.example',
+  phone: '+22890112277',
+  subject: 'Séminaire de 20 personnes',
+  message: 'Disposez-vous d’une salle équipée ?\nMerci.',
+  locale: 'fr',
+  status: 'NEW',
+  handledBy: null,
+  handledByName: null,
+  handledAt: null,
+  createdAt: '2026-12-08T08:42:00.000Z',
+  ...over,
+});
 
 const summary = (c: Call) =>
   c.path === '/portal/summary'
@@ -217,5 +235,65 @@ describe('portal desk', () => {
     expect(screen.queryByRole('tab', { name: /Acomptes déclarés/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Réservations du portail/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Effacement/ })).not.toBeInTheDocument();
+  });
+
+  it('lists the website messages, opens one and marks it handled', async () => {
+    const user = userEvent.setup();
+    const calls = mockApi([
+      summary,
+      (c) => (c.path === '/portal/bookings' ? json(200, { items: [] }) : undefined),
+      (c) =>
+        c.method === 'GET' && c.path === '/portal/contact-messages'
+          ? json(200, { items: [MESSAGE()], nextCursor: null })
+          : undefined,
+      (c) =>
+        c.method === 'POST' && c.path === '/portal/contact-messages/m1/handle'
+          ? json(200, MESSAGE({ status: 'HANDLED', handledAt: '2026-12-08T09:00:00.000Z' }))
+          : undefined,
+    ]);
+    wrap(<PortalDeskPage />);
+    await user.click(await screen.findByRole('tab', { name: /Messages du site/ }));
+    expect(await screen.findByText('Séminaire de 20 personnes')).toBeInTheDocument();
+    expect(screen.getByText('Yawa Kpodo')).toBeInTheDocument();
+    expect(screen.getByText('Nouveau')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Lire' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('contact-message-body')).toHaveTextContent(
+      'Disposez-vous d’une salle équipée ?',
+    );
+    expect(within(dialog).getByRole('link', { name: 'yawa.kpodo@client.example' })).toHaveAttribute(
+      'href',
+      'mailto:yawa.kpodo@client.example',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme traité' }));
+    await waitFor(() =>
+      expect(calls.some((c) => c.path === '/portal/contact-messages/m1/handle')).toBe(true),
+    );
+    // The filter switches the queue to the handled messages.
+    await user.click(screen.getByText('Traités'));
+    await waitFor(() =>
+      expect(
+        (vi.mocked(fetch).mock.calls as [string][]).some(([u]) => u.includes('status=HANDLED')),
+      ).toBe(true),
+    );
+  });
+
+  it('shows the messages read-only without portal.manage, in English too', async () => {
+    signIn({ permissions: ['portal.read'], features: ['lodging.core'] });
+    await i18n.changeLanguage('en');
+    mockApi([
+      summary,
+      (c) => (c.path === '/portal/booking-requests' ? json(200, { items: [] }) : undefined),
+      (c) =>
+        c.path === '/portal/contact-messages'
+          ? json(200, { items: [MESSAGE()], nextCursor: null })
+          : undefined,
+    ]);
+    const user = userEvent.setup();
+    wrap(<PortalDeskPage />);
+    await user.click(await screen.findByRole('tab', { name: /Website messages/ }));
+    expect(await screen.findByText('Séminaire de 20 personnes')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Read' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark as handled' })).not.toBeInTheDocument();
   });
 });

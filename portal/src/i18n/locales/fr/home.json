@@ -75,6 +75,7 @@
     "hours": "Réception",
     "map": "Plan schématique de l'accès à l'hôtel",
     "pin": "Hôtel",
-    "times": "Arrivée dès {{checkin}}, départ avant {{checkout}}"
+    "times": "Arrivée dès {{checkin}}, départ avant {{checkout}}",
+    "write": "Écrire à l’hôtel"
   }
 }
